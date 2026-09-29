@@ -1,0 +1,8 @@
+# Copy this file to `application-local.properties` (same folder) and fill in
+# your real values. `application-local.properties` is gitignored — it's only
+# ever on your machine.
+
+spring.datasource.url=jdbc:postgresql://localhost:5433/school-management-system
+spring.datasource.username=postgres
+spring.datasource.password=changeme
+spring.datasource.driver-class-name=org.postgresql.Driver
