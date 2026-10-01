@@ -1,0 +1,16 @@
+INSERT INTO subjects (name, code, credits) VALUES
+('Mathematics', 'MATH101', 3),
+('English Literature', 'ENG101', 3),
+('Physics', 'PHYS101', 4),
+('Chemistry', 'CHEM101', 4),
+('Biology', 'BIO101', 4),
+('Computer Science', 'CS101', 3),
+('World History', 'HIST101', 2),
+('Geography', 'GEO101', 2),
+('Economics', 'ECON101', 3),
+('Physical Education', 'PE101', 1),
+('Visual Arts', 'ART101', 1),
+('Music', 'MUS101', 1),
+('Foreign Language - Spanish', 'SPAN101', 3),
+('Computer Science - Advanced', 'CS201', 4),
+('Statistics', 'STAT101', 3);
