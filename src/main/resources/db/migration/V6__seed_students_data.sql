@@ -1,0 +1,16 @@
+INSERT INTO students (first_name, last_name, email, date_of_birth, phone_number) VALUES
+('Olivia', 'Harris', 'olivia.harris@student.school.edu', '2011-03-14', '0791020001'),
+('Liam', 'Walker', 'liam.walker@student.school.edu', '2010-07-22', '0791020002'),
+('Emma', 'Young', 'emma.young@student.school.edu', '2012-01-09', '0791020003'),
+('Noah', 'Allen', 'noah.allen@student.school.edu', '2011-11-30', '0791020004'),
+('Ava', 'King', 'ava.king@student.school.edu', '2010-05-17', '0791020005'),
+('Ethan', 'Wright', 'ethan.wright@student.school.edu', '2012-09-02', '0791020006'),
+('Sophia', 'Scott', 'sophia.scott@student.school.edu', '2011-06-25', '0791020007'),
+('Mason', 'Green', 'mason.green@student.school.edu', '2010-12-11', '0791020008'),
+('Isabella', 'Baker', 'isabella.baker@student.school.edu', '2012-04-19', '0791020009'),
+('Lucas', 'Adams', 'lucas.adams@student.school.edu', '2011-08-07', '0791020010'),
+('Mia', 'Nelson', 'mia.nelson@student.school.edu', '2010-02-28', '0791020011'),
+('Logan', 'Carter', 'logan.carter@student.school.edu', '2012-10-15', '0791020012'),
+('Amelia', 'Mitchell', 'amelia.mitchell@student.school.edu', '2011-01-23', '0791020013'),
+('Elijah', 'Perez', 'elijah.perez@student.school.edu', '2010-09-06', '0791020014'),
+('Charlotte', 'Roberts', 'charlotte.roberts@student.school.edu', '2012-07-31', '0791020015');
