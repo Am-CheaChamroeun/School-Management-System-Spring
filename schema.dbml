@@ -27,6 +27,13 @@ Table students {
   phone_number varchar
 }
 
+Table class_rooms {
+  id bigint [pk, increment]
+  name varchar [not null]
+  grade_level integer [not null]
+  capacity integer [not null]
+}
+
 // Join table for the Teacher <-> Subject many-to-many relationship.
 Table teacher_subjects {
   teacher_id bigint [not null]
