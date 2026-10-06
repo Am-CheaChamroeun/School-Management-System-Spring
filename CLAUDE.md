@@ -48,6 +48,10 @@ docker compose down              # stop Postgres
   - Application entry point: `SchoolManagementSystemApplication.java`
 - Configuration: `src/main/resources/application.properties` (currently only sets `spring.application.name`)
 
+## Database schema diagram
+
+`schema.dbml` at the repo root tracks the full DB schema (tables + relationships) for visualization in a DBML ER diagram tool. Whenever a migration in `src/main/resources/db/migration/` adds/changes a table or a relationship, update `schema.dbml` to match in the same change.
+
 ## Notes on `pom.xml`
 
 The POM contains empty overrides for `<license>`, `<developers>`, and `<scm>`. These are intentional — Maven inherits these elements from the parent POM (`spring-boot-starter-parent`), and the empty overrides suppress that inheritance. Don't "clean these up" by removing them unless actually replacing the parent POM.

@@ -64,6 +64,10 @@ public class SubjectServiceImpl implements SubjectService {
         response.setName(subject.getName());
         response.setCode(subject.getCode());
         response.setCredits(subject.getCredits());
+        response.setTeachers(
+                subject.getTeachers().stream()
+                        .map(t -> new TeacherSummary(t.getId(), t.getFirstName(), t.getLastName()))
+                        .toList());
         return response;
     }
 }

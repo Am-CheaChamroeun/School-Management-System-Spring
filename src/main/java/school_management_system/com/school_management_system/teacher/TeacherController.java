@@ -49,4 +49,9 @@ public class TeacherController {
     public void delete(@PathVariable Long id) {
         teacherService.delete(id);
     }
+
+    @PutMapping("/{id}/subjects")
+    public TeacherResponse assignSubjects(@PathVariable Long id, @Valid @RequestBody AssignSubjectsRequest request) {
+        return teacherService.assignSubjects(id, request.getSubjectIds());
+    }
 }

@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,12 +19,18 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
+import school_management_system.com.school_management_system.subject.SubjectRepository;
 
 @ExtendWith(MockitoExtension.class)
 class TeacherServiceImplTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Mock
+    private SubjectRepository subjectRepository;
 
     @InjectMocks
     private TeacherServiceImpl teacherService;
@@ -97,5 +105,41 @@ class TeacherServiceImplTest {
         teacherService.delete(1L);
 
         verify(teacherRepository).deleteById(1L);
+    }
+
+    @Test
+    void shouldAssignSubjectsToTeacher() {
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setFirstName("John");
+        teacher.setLastName("Doe");
+        teacher.setEmail("john.doe@school.com");
+
+        Subject math = new Subject();
+        math.setId(10L);
+        math.setName("Mathematics");
+
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(math));
+        when(teacherRepository.save(org.mockito.ArgumentMatchers.any(Teacher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TeacherResponse result = teacherService.assignSubjects(1L, List.of(10L));
+
+        assertThat(result.getSubjects()).hasSize(1);
+        assertThat(result.getSubjects().get(0).getName()).isEqualTo("Mathematics");
+        assertThat(teacher.getSubjects()).isEqualTo(Set.of(math));
+    }
+
+    @Test
+    void shouldThrowWhenAssigningNonExistentSubject() {
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(subjectRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> teacherService.assignSubjects(1L, List.of(999L)))
+                .isInstanceOf(SubjectNotFoundException.class)
+                .hasMessageContaining("999");
     }
 }

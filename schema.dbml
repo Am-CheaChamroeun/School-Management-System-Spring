@@ -1,0 +1,41 @@
+// Entity-Relationship diagram for school_management_system.
+// Source of truth: the Flyway migrations in src/main/resources/db/migration/.
+// Keep this file in sync whenever a migration adds/changes a table or relationship.
+// View it with any DBML visualizer (e.g. dbdiagram.io, or a VS Code DBML extension).
+
+Table subjects {
+  id bigint [pk, increment]
+  name varchar [not null]
+  code varchar [not null, unique]
+  credits integer
+}
+
+Table teachers {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  phone_number varchar
+}
+
+Table students {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  date_of_birth date
+  phone_number varchar
+}
+
+// Join table for the Teacher <-> Subject many-to-many relationship.
+Table teacher_subjects {
+  teacher_id bigint [not null]
+  subject_id bigint [not null]
+
+  indexes {
+    (teacher_id, subject_id) [pk]
+  }
+}
+
+Ref: teacher_subjects.teacher_id > teachers.id
+Ref: teacher_subjects.subject_id > subjects.id
