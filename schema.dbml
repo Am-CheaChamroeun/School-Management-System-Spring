@@ -48,3 +48,17 @@ Table teacher_subjects {
 
 Ref: teacher_subjects.teacher_id > teachers.id
 Ref: teacher_subjects.subject_id > subjects.id
+
+// Enrollment is its own entity (not a plain join table) because it carries
+// extra data (enrolled_date, status) beyond just linking student <-> subject.
+Table enrollments {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  subject_id bigint [not null, ref: > subjects.id]
+  enrolled_date date [not null]
+  status varchar [not null]
+
+  indexes {
+    (student_id, subject_id) [unique]
+  }
+}

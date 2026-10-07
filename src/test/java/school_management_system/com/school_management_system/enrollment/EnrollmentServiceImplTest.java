@@ -1,0 +1,190 @@
+package school_management_system.com.school_management_system.enrollment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
+import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.student.Student;
+import school_management_system.com.school_management_system.student.StudentNotFoundException;
+import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
+import school_management_system.com.school_management_system.subject.SubjectRepository;
+
+@ExtendWith(MockitoExtension.class)
+class EnrollmentServiceImplTest {
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private StudentRepository studentRepository;
+
+    @Mock
+    private SubjectRepository subjectRepository;
+
+    @InjectMocks
+    private EnrollmentServiceImpl enrollmentService;
+
+    @Test
+    void shouldReturnEnrollmentResponseWhenIdExists() {
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(enrollment));
+
+        EnrollmentResponse result = enrollmentService.getById(1L);
+
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getStudent().getFirstName()).isEqualTo("Olivia");
+        assertThat(result.getSubject().getName()).isEqualTo("Mathematics");
+        assertThat(result.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+    }
+
+    @Test
+    void shouldThrowWhenIdDoesNotExist() {
+        when(enrollmentRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.getById(999L))
+                .isInstanceOf(EnrollmentNotFoundException.class)
+                .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldCreateAndReturnEnrollment() {
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(1L);
+        request.setSubjectId(10L);
+        request.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        request.setStatus(EnrollmentStatus.ACTIVE);
+
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+        subject.setName("Mathematics");
+
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        EnrollmentResponse result = enrollmentService.create(request);
+
+        assertThat(result.getStudent().getId()).isEqualTo(1L);
+        assertThat(result.getSubject().getId()).isEqualTo(10L);
+        assertThat(result.getEnrolledDate()).isEqualTo(LocalDate.of(2026, 9, 1));
+        assertThat(result.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+    }
+
+    @Test
+    void shouldThrowWhenCreatingWithNonExistentStudent() {
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(999L);
+        request.setSubjectId(10L);
+        request.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        request.setStatus(EnrollmentStatus.ACTIVE);
+
+        when(studentRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.create(request))
+                .isInstanceOf(StudentNotFoundException.class)
+                .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldThrowWhenCreatingWithNonExistentSubject() {
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(1L);
+        request.setSubjectId(999L);
+        request.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        request.setStatus(EnrollmentStatus.ACTIVE);
+
+        Student student = new Student();
+        student.setId(1L);
+
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(subjectRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.create(request))
+                .isInstanceOf(SubjectNotFoundException.class)
+                .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldReturnPagedEnrollments() {
+        Enrollment enrollment = buildEnrollment();
+
+        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10), 1);
+        when(enrollmentRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        assertThat(result.getMetadata().getTotalElements()).isEqualTo(1);
+        assertThat(result.getMetadata().getPage()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldUpdateEnrollmentStatus() {
+        Enrollment enrollment = buildEnrollment();
+
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(1L);
+        request.setSubjectId(10L);
+        request.setEnrolledDate(enrollment.getEnrolledDate());
+        request.setStatus(EnrollmentStatus.COMPLETED);
+
+        when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(enrollment));
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(enrollment.getStudent()));
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(enrollment.getSubject()));
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        EnrollmentResponse result = enrollmentService.update(1L, request);
+
+        assertThat(result.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
+    }
+
+    @Test
+    void shouldDeleteEnrollment() {
+        enrollmentService.delete(1L);
+
+        verify(enrollmentRepository).deleteById(1L);
+    }
+
+    private Enrollment buildEnrollment() {
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+        subject.setName("Mathematics");
+
+        Enrollment enrollment = new Enrollment();
+        enrollment.setId(1L);
+        enrollment.setStudent(student);
+        enrollment.setSubject(subject);
+        enrollment.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        enrollment.setStatus(EnrollmentStatus.ACTIVE);
+        return enrollment;
+    }
+}
