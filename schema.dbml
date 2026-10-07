@@ -62,3 +62,16 @@ Table enrollments {
     (student_id, subject_id) [unique]
   }
 }
+
+// Attendance hangs off Enrollment rather than Student+Subject directly,
+// since an Enrollment already identifies "this student, in this subject."
+Table attendances {
+  id bigint [pk, increment]
+  enrollment_id bigint [not null, ref: > enrollments.id]
+  attendance_date date [not null]
+  status varchar [not null]
+
+  indexes {
+    (enrollment_id, attendance_date) [unique]
+  }
+}
