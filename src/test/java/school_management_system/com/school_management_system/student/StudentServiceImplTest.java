@@ -2,6 +2,7 @@ package school_management_system.com.school_management_system.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
+import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
+import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,6 +28,9 @@ class StudentServiceImplTest {
 
     @Mock
     private StudentRepository studentRepository;
+
+    @Mock
+    private ClassRoomRepository classRoomRepository;
 
     @InjectMocks
     private StudentServiceImpl studentService;
@@ -99,5 +106,42 @@ class StudentServiceImplTest {
         studentService.delete(1L);
 
         verify(studentRepository).deleteById(1L);
+    }
+
+    @Test
+    void shouldAssignClassRoomOnCreate() {
+        StudentRequest request = new StudentRequest();
+        request.setFirstName("Noah");
+        request.setLastName("Allen");
+        request.setEmail("noah.allen@student.school.edu");
+        request.setClassRoomId(2L);
+
+        ClassRoom classRoom = new ClassRoom();
+        classRoom.setId(2L);
+        classRoom.setName("Grade 5 - A");
+
+        when(classRoomRepository.findById(2L)).thenReturn(Optional.of(classRoom));
+        when(studentRepository.save(any(Student.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StudentResponse result = studentService.create(request);
+
+        assertThat(result.getClassRoom()).isNotNull();
+        assertThat(result.getClassRoom().getId()).isEqualTo(2L);
+        assertThat(result.getClassRoom().getName()).isEqualTo("Grade 5 - A");
+    }
+
+    @Test
+    void shouldThrowWhenAssigningNonExistentClassRoom() {
+        StudentRequest request = new StudentRequest();
+        request.setFirstName("Noah");
+        request.setLastName("Allen");
+        request.setEmail("noah.allen@student.school.edu");
+        request.setClassRoomId(999L);
+
+        when(classRoomRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> studentService.create(request))
+                .isInstanceOf(ClassRoomNotFoundException.class)
+                .hasMessageContaining("999");
     }
 }

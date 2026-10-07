@@ -25,6 +25,7 @@ Table students {
   email varchar [not null, unique]
   date_of_birth date
   phone_number varchar
+  class_room_id bigint [ref: > class_rooms.id]
 }
 
 Table class_rooms {

@@ -12,4 +12,5 @@ public class StudentResponse {
     private String email;
     private LocalDate dateOfBirth;
     private String phoneNumber;
+    private ClassRoomSummary classRoom;
 }

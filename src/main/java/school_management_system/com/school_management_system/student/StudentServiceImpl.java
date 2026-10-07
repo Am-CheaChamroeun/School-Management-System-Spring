@@ -4,15 +4,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
+import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 
 @Service
 public class StudentServiceImpl implements StudentService {
 
     private final StudentRepository studentRepository;
+    private final ClassRoomRepository classRoomRepository;
 
-    public StudentServiceImpl(StudentRepository studentRepository) {
+    public StudentServiceImpl(StudentRepository studentRepository, ClassRoomRepository classRoomRepository) {
         this.studentRepository = studentRepository;
+        this.classRoomRepository = classRoomRepository;
     }
 
     @Override
@@ -23,6 +28,7 @@ public class StudentServiceImpl implements StudentService {
         student.setEmail(request.getEmail());
         student.setDateOfBirth(request.getDateOfBirth());
         student.setPhoneNumber(request.getPhoneNumber());
+        student.setClassRoom(resolveClassRoom(request.getClassRoomId()));
 
         Student saved = studentRepository.save(student);
         return toResponse(saved);
@@ -52,6 +58,7 @@ public class StudentServiceImpl implements StudentService {
         student.setEmail(request.getEmail());
         student.setDateOfBirth(request.getDateOfBirth());
         student.setPhoneNumber(request.getPhoneNumber());
+        student.setClassRoom(resolveClassRoom(request.getClassRoomId()));
 
         Student saved = studentRepository.save(student);
         return toResponse(saved);
@@ -62,6 +69,14 @@ public class StudentServiceImpl implements StudentService {
         studentRepository.deleteById(id);
     }
 
+    private ClassRoom resolveClassRoom(Long classRoomId) {
+        if (classRoomId == null) {
+            return null;
+        }
+        return classRoomRepository.findById(classRoomId)
+                .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
+    }
+
     private StudentResponse toResponse(Student student) {
         StudentResponse response = new StudentResponse();
         response.setId(student.getId());
@@ -70,6 +85,11 @@ public class StudentServiceImpl implements StudentService {
         response.setEmail(student.getEmail());
         response.setDateOfBirth(student.getDateOfBirth());
         response.setPhoneNumber(student.getPhoneNumber());
+
+        ClassRoom classRoom = student.getClassRoom();
+        if (classRoom != null) {
+            response.setClassRoom(new ClassRoomSummary(classRoom.getId(), classRoom.getName()));
+        }
         return response;
     }
 }

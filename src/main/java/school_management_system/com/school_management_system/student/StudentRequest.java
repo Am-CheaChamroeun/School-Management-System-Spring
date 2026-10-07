@@ -24,4 +24,6 @@ public class StudentRequest {
     private LocalDate dateOfBirth;
 
     private String phoneNumber;
+
+    private Long classRoomId;
 }
