@@ -32,6 +32,7 @@ Table class_rooms {
   name varchar [not null]
   grade_level integer [not null]
   capacity integer [not null]
+  teacher_id bigint [ref: > teachers.id]
 }
 
 // Join table for the Teacher <-> Subject many-to-many relationship.

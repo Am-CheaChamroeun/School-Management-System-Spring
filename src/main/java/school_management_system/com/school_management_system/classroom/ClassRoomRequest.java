@@ -18,4 +18,6 @@ public class ClassRoomRequest {
     @NotNull(message = "capacity is required")
     @Positive(message = "capacity must be positive")
     private Integer capacity;
+
+    private Long teacherId;
 }
