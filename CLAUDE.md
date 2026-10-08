@@ -52,6 +52,10 @@ docker compose down              # stop Postgres
 
 `schema.dbml` at the repo root tracks the full DB schema (tables + relationships) for visualization in a DBML ER diagram tool. Whenever a migration in `src/main/resources/db/migration/` adds/changes a table or a relationship, update `schema.dbml` to match in the same change.
 
+## Postman collection
+
+`postman/school-management-system.postman_collection.json` tracks example requests for every API endpoint. Whenever an endpoint is added or its request/response shape changes (new field, new path, new error case), update this collection to match in the same change — add a new request item for new endpoints, and update existing request bodies/URLs when a DTO or route changes.
+
 ## Notes on `pom.xml`
 
 The POM contains empty overrides for `<license>`, `<developers>`, and `<scm>`. These are intentional — Maven inherits these elements from the parent POM (`spring-boot-starter-parent`), and the empty overrides suppress that inheritance. Don't "clean these up" by removing them unless actually replacing the parent POM.

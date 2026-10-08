@@ -75,3 +75,13 @@ Table attendances {
     (enrollment_id, attendance_date) [unique]
   }
 }
+
+// Grade hangs off Enrollment for the same reason Attendance does.
+// letter_grade is NOT stored here - it's computed in the Service layer from score.
+Table grades {
+  id bigint [pk, increment]
+  enrollment_id bigint [not null, ref: > enrollments.id]
+  exam_type varchar [not null]
+  score integer [not null]
+  exam_date date [not null]
+}

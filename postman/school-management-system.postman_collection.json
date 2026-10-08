@@ -310,6 +310,122 @@
       ]
     },
     {
+      "name": "Attendances",
+      "item": [
+        {
+          "name": "Create Attendance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"PRESENT\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/attendances", "host": ["{{baseUrl}}"], "path": ["api", "attendances"] }
+          }
+        },
+        {
+          "name": "Get All Attendances",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances?page=1&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "attendances"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Attendance By Id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+          }
+        },
+        {
+          "name": "Update Attendance Status",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"ABSENT\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+          }
+        },
+        {
+          "name": "Delete Attendance",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grades",
+      "item": [
+        {
+          "name": "Create Grade",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 92,\n  \"examDate\": \"2026-10-01\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
+          }
+        },
+        {
+          "name": "Get All Grades",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades?page=1&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "grades"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Grade By Id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+          }
+        },
+        {
+          "name": "Update Grade Score",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 55,\n  \"examDate\": \"2026-10-01\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+          }
+        },
+        {
+          "name": "Delete Grade",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+          }
+        }
+      ]
+    },
+    {
       "name": "Error Handling Checks",
       "item": [
         {
@@ -380,6 +496,42 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{}" },
             "url": { "raw": "{{baseUrl}}/api/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "enrollments"] }
+          }
+        },
+        {
+          "name": "Mark Attendance For Non-Existent Enrollment (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 9999,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"PRESENT\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/attendances", "host": ["{{baseUrl}}"], "path": ["api", "attendances"] }
+          }
+        },
+        {
+          "name": "Grade For Non-Existent Enrollment (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 9999,\n  \"examType\": \"QUIZ\",\n  \"score\": 80,\n  \"examDate\": \"2026-10-01\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
+          }
+        },
+        {
+          "name": "Grade Score Out Of Range (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"QUIZ\",\n  \"score\": 150,\n  \"examDate\": \"2026-10-01\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
           }
         }
       ]
