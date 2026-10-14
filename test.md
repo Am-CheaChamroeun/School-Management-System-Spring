@@ -134,3 +134,8 @@ response.setSubjects(
 This is the important part for your relationship: it takes the teacher's actual Set<Subject> (full entities, each of which also has a list of teachers inside it — remember the infinite-loop risk from before) and converts each one into a tiny SubjectSummary ({id, name} only). That's what breaks the loop and keeps the JSON response small and clean.
 
 In short: assignSubjects is the "write" operation — it updates the relationship in the database. toResponse is the "read/display" operation — it takes whatever the database now looks like and packages it into a safe, flat shape to send back to whoever called the API. Every create/update method in this class ends by calling toResponse so the client always gets the same consistent JSON shape back.
+
+
+==========
+
+what is userPrincipal, CustomerUserdetailsService do?
