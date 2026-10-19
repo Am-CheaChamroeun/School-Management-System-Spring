@@ -92,8 +92,8 @@ Table grades {
   exam_date date [not null]
 }
 
-// Timetable: classroom relation added. subject/teacher relations (plus
-// double-booking validation) land in a later pass.
+// Timetable: classroom/subject/teacher relations in place. Qualification
+// (teacher must teach subject) and double-booking validation land in a later pass.
 Table timetables {
   id bigint [pk, increment]
   title varchar [not null]
@@ -102,6 +102,8 @@ Table timetables {
   end_time time [not null]
   room varchar
   class_room_id bigint [ref: > class_rooms.id]
+  subject_id bigint [ref: > subjects.id]
+  teacher_id bigint [ref: > teachers.id]
 }
 
 // Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by

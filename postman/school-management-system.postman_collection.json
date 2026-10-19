@@ -1068,7 +1068,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\"\n}"
+              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/timetables",
@@ -1137,7 +1137,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Advanced Mathematics\",\n  \"dayOfWeek\": \"TUESDAY\",\n  \"startTime\": \"09:00:00\",\n  \"endTime\": \"10:00:00\",\n  \"room\": \"Room 202\"\n}"
+              "raw": "{\n  \"title\": \"Advanced Mathematics\",\n  \"dayOfWeek\": \"TUESDAY\",\n  \"startTime\": \"09:00:00\",\n  \"endTime\": \"10:00:00\",\n  \"room\": \"Room 202\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/timetables/1",

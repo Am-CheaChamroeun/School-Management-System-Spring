@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 
 import lombok.Data;
+import school_management_system.com.school_management_system.subject.TeacherSummary;
+import school_management_system.com.school_management_system.teacher.SubjectSummary;
 
 @Data
 public class TimetableResponse {
@@ -14,4 +16,6 @@ public class TimetableResponse {
     private LocalTime endTime;
     private String room;
     private ClassRoomSummary classRoom;
+    private SubjectSummary subject;
+    private TeacherSummary teacher;
 }

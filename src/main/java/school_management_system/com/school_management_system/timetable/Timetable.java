@@ -17,6 +17,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.teacher.Teacher;
 
 @Getter
 @Setter
@@ -41,4 +43,12 @@ public class Timetable {
     @ManyToOne
     @JoinColumn(name = "class_room_id")
     private ClassRoom classRoom;
+
+    @ManyToOne
+    @JoinColumn(name = "subject_id")
+    private Subject subject;
+
+    @ManyToOne
+    @JoinColumn(name = "teacher_id")
+    private Teacher teacher;
 }

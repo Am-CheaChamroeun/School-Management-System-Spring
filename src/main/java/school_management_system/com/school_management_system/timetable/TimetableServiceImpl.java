@@ -8,16 +8,32 @@ import school_management_system.com.school_management_system.classroom.ClassRoom
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
+import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.subject.TeacherSummary;
+import school_management_system.com.school_management_system.teacher.SubjectSummary;
+import school_management_system.com.school_management_system.teacher.Teacher;
+import school_management_system.com.school_management_system.teacher.TeacherNotFoundException;
+import school_management_system.com.school_management_system.teacher.TeacherRepository;
 
 @Service
 public class TimetableServiceImpl implements TimetableService {
 
     private final TimetableRepository timetableRepository;
     private final ClassRoomRepository classRoomRepository;
+    private final SubjectRepository subjectRepository;
+    private final TeacherRepository teacherRepository;
 
-    public TimetableServiceImpl(TimetableRepository timetableRepository, ClassRoomRepository classRoomRepository) {
+    public TimetableServiceImpl(
+            TimetableRepository timetableRepository,
+            ClassRoomRepository classRoomRepository,
+            SubjectRepository subjectRepository,
+            TeacherRepository teacherRepository) {
         this.timetableRepository = timetableRepository;
         this.classRoomRepository = classRoomRepository;
+        this.subjectRepository = subjectRepository;
+        this.teacherRepository = teacherRepository;
     }
 
     @Override
@@ -66,6 +82,8 @@ public class TimetableServiceImpl implements TimetableService {
         timetable.setEndTime(request.getEndTime());
         timetable.setRoom(request.getRoom());
         timetable.setClassRoom(resolveClassRoom(request.getClassRoomId()));
+        timetable.setSubject(resolveSubject(request.getSubjectId()));
+        timetable.setTeacher(resolveTeacher(request.getTeacherId()));
     }
 
     private ClassRoom resolveClassRoom(Long classRoomId) {
@@ -74,6 +92,22 @@ public class TimetableServiceImpl implements TimetableService {
         }
         return classRoomRepository.findById(classRoomId)
                 .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
+    }
+
+    private Subject resolveSubject(Long subjectId) {
+        if (subjectId == null) {
+            return null;
+        }
+        return subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new SubjectNotFoundException(subjectId));
+    }
+
+    private Teacher resolveTeacher(Long teacherId) {
+        if (teacherId == null) {
+            return null;
+        }
+        return teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new TeacherNotFoundException(teacherId));
     }
 
     private TimetableResponse toResponse(Timetable timetable) {
@@ -89,6 +123,17 @@ public class TimetableServiceImpl implements TimetableService {
         if (classRoom != null) {
             response.setClassRoom(new ClassRoomSummary(classRoom.getId(), classRoom.getName()));
         }
+
+        Subject subject = timetable.getSubject();
+        if (subject != null) {
+            response.setSubject(new SubjectSummary(subject.getId(), subject.getName()));
+        }
+
+        Teacher teacher = timetable.getTeacher();
+        if (teacher != null) {
+            response.setTeacher(new TeacherSummary(teacher.getId(), teacher.getFirstName(), teacher.getLastName()));
+        }
+
         return response;
     }
 }

@@ -25,4 +25,6 @@ public class TimetableRequest {
     private String room;
 
     private Long classRoomId;
+    private Long subjectId;
+    private Long teacherId;
 }
