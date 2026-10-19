@@ -92,8 +92,8 @@ Table grades {
   exam_date date [not null]
 }
 
-// Timetable is plain CRUD for now - no relations to classroom/subject/teacher
-// yet. Those FKs (plus double-booking validation) land in a later pass.
+// Timetable: classroom relation added. subject/teacher relations (plus
+// double-booking validation) land in a later pass.
 Table timetables {
   id bigint [pk, increment]
   title varchar [not null]
@@ -101,6 +101,7 @@ Table timetables {
   start_time time [not null]
   end_time time [not null]
   room varchar
+  class_room_id bigint [ref: > class_rooms.id]
 }
 
 // Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by

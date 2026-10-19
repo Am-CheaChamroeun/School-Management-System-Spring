@@ -13,4 +13,5 @@ public class TimetableResponse {
     private LocalTime startTime;
     private LocalTime endTime;
     private String room;
+    private ClassRoomSummary classRoom;
 }

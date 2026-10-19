@@ -4,15 +4,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
+import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 
 @Service
 public class TimetableServiceImpl implements TimetableService {
 
     private final TimetableRepository timetableRepository;
+    private final ClassRoomRepository classRoomRepository;
 
-    public TimetableServiceImpl(TimetableRepository timetableRepository) {
+    public TimetableServiceImpl(TimetableRepository timetableRepository, ClassRoomRepository classRoomRepository) {
         this.timetableRepository = timetableRepository;
+        this.classRoomRepository = classRoomRepository;
     }
 
     @Override
@@ -60,6 +65,15 @@ public class TimetableServiceImpl implements TimetableService {
         timetable.setStartTime(request.getStartTime());
         timetable.setEndTime(request.getEndTime());
         timetable.setRoom(request.getRoom());
+        timetable.setClassRoom(resolveClassRoom(request.getClassRoomId()));
+    }
+
+    private ClassRoom resolveClassRoom(Long classRoomId) {
+        if (classRoomId == null) {
+            return null;
+        }
+        return classRoomRepository.findById(classRoomId)
+                .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
     }
 
     private TimetableResponse toResponse(Timetable timetable) {
@@ -70,6 +84,11 @@ public class TimetableServiceImpl implements TimetableService {
         response.setStartTime(timetable.getStartTime());
         response.setEndTime(timetable.getEndTime());
         response.setRoom(timetable.getRoom());
+
+        ClassRoom classRoom = timetable.getClassRoom();
+        if (classRoom != null) {
+            response.setClassRoom(new ClassRoomSummary(classRoom.getId(), classRoom.getName()));
+        }
         return response;
     }
 }

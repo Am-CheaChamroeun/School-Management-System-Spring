@@ -23,4 +23,6 @@ public class TimetableRequest {
     private LocalTime endTime;
 
     private String room;
+
+    private Long classRoomId;
 }
