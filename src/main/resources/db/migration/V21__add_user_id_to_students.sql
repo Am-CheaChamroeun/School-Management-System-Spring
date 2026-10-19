@@ -1,0 +1,1 @@
+ALTER TABLE students ADD COLUMN user_id BIGINT UNIQUE REFERENCES users(id);

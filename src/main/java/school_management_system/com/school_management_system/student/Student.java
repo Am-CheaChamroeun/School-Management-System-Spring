@@ -8,12 +8,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.user.User;
 
 @Getter
 @Setter
@@ -35,4 +37,8 @@ public class Student {
     @ManyToOne
     @JoinColumn(name = "class_room_id")
     private ClassRoom classRoom;
+
+    @OneToOne
+    @JoinColumn(name = "user_id")
+    private User user;
 }

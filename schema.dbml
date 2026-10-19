@@ -10,14 +10,19 @@ Table subjects {
   credits integer
 }
 
+// user_id links a teacher to their login account (users table) - nullable,
+// since not every teacher has been given one yet.
 Table teachers {
   id bigint [pk, increment]
   first_name varchar [not null]
   last_name varchar [not null]
   email varchar [not null, unique]
   phone_number varchar
+  user_id bigint [unique, ref: > users.id]
 }
 
+// user_id links a student to their login account (users table) - nullable,
+// since not every student has been given one yet.
 Table students {
   id bigint [pk, increment]
   first_name varchar [not null]
@@ -26,6 +31,7 @@ Table students {
   date_of_birth date
   phone_number varchar
   class_room_id bigint [ref: > class_rooms.id]
+  user_id bigint [unique, ref: > users.id]
 }
 
 Table class_rooms {

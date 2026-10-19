@@ -1,0 +1,8 @@
+package school_management_system.com.school_management_system.user;
+
+public interface UserAccountService {
+
+    UserAccountResponse createTeacherAccount(CreateTeacherAccountRequest request);
+
+    UserAccountResponse createStudentAccount(CreateStudentAccountRequest request);
+}

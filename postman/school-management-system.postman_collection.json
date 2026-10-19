@@ -83,6 +83,35 @@
       ]
     },
     {
+      "name": "User Accounts",
+      "item": [
+        {
+          "name": "Create Teacher Account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"changeme123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/teacher-accounts", "host": ["{{baseUrl}}"], "path": ["api", "users", "teacher-accounts"] }
+          }
+        },
+        {
+          "name": "Create Student Account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": 1,\n  \"password\": \"changeme123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/student-accounts", "host": ["{{baseUrl}}"], "path": ["api", "users", "student-accounts"] }
+          }
+        }
+      ]
+    },
+    {
       "name": "Subjects",
       "item": [
         {
