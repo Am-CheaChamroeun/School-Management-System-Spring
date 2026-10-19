@@ -52,9 +52,12 @@ docker compose down              # stop Postgres
 
 `schema.dbml` at the repo root tracks the full DB schema (tables + relationships) for visualization in a DBML ER diagram tool. Whenever a migration in `src/main/resources/db/migration/` adds/changes a table or a relationship, update `schema.dbml` to match in the same change.
 
-## Postman collection
+## API documentation (Postman + Swagger)
 
-`postman/school-management-system.postman_collection.json` tracks example requests for every API endpoint. Whenever an endpoint is added or its request/response shape changes (new field, new path, new error case), update this collection to match in the same change — add a new request item for new endpoints, and update existing request bodies/URLs when a DTO or route changes.
+Two things track the API surface, and they're kept in sync differently:
+
+- **Postman** (`postman/school-management-system.postman_collection.json`) is a static file that must be hand-edited. Whenever an endpoint is added or its request/response shape changes (new field, new path, new error case), update this collection to match in the same change — add a new request item for new endpoints, and update existing request bodies/URLs when a DTO or route changes.
+- **Swagger / OpenAPI** (`springdoc-openapi`, configured in `OpenApiConfig`) is generated automatically from the controllers and DTOs at runtime — reachable at `/swagger-ui/index.html` and `/v3/api-docs`. New or changed routes show up with no manual step. The only thing worth doing by hand is adding `@Schema`/`@Operation` annotations when a field or endpoint's purpose isn't obvious from its name — that's a documentation-quality nicety, not something that can go "out of sync" like Postman can.
 
 ## Notes on `pom.xml`
 
