@@ -6,13 +6,26 @@
   "auth": {
     "type": "bearer",
     "bearer": [
-      { "key": "token", "value": "{{accessToken}}", "type": "string" }
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
     ]
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "accessToken", "value": "" },
-    { "key": "refreshToken", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -35,12 +48,27 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@school.local\",\n  \"password\": \"changeme\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
           }
         },
         {
@@ -60,24 +88,54 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            }
           }
         },
         {
           "name": "Logout",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
           }
         }
       ]
@@ -89,24 +147,54 @@
           "name": "Create Teacher Account",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"changeme123\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/users/teacher-accounts", "host": ["{{baseUrl}}"], "path": ["api", "users", "teacher-accounts"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/users/teacher-accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "teacher-accounts"
+              ]
+            }
           }
         },
         {
           "name": "Create Student Account",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentId\": 1,\n  \"password\": \"changeme123\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/users/student-accounts", "host": ["{{baseUrl}}"], "path": ["api", "users", "student-accounts"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/users/student-accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "student-accounts"
+              ]
+            }
           }
         }
       ]
@@ -118,12 +206,26 @@
           "name": "Create Subject",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Mathematics\",\n  \"code\": \"MATH101\",\n  \"credits\": 3\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/subjects", "host": ["{{baseUrl}}"], "path": ["api", "subjects"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects"
+              ]
+            }
           }
         },
         {
@@ -132,11 +234,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/subjects?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "subjects"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -145,26 +258,61 @@
           "name": "Get Subject By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/subjects/1", "host": ["{{baseUrl}}"], "path": ["api", "subjects", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Subject",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Advanced Mathematics\",\n  \"code\": \"MATH101\",\n  \"credits\": 4\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/subjects/1", "host": ["{{baseUrl}}"], "path": ["api", "subjects", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Subject",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/subjects/1", "host": ["{{baseUrl}}"], "path": ["api", "subjects", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -176,12 +324,26 @@
           "name": "Create Teacher",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.doe@school.com\",\n  \"phoneNumber\": \"0781234567\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers"
+              ]
+            }
           }
         },
         {
@@ -190,11 +352,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/teachers?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "teachers"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -203,38 +376,89 @@
           "name": "Get Teacher By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/teachers/1", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Teacher",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.doe@school.com\",\n  \"phoneNumber\": \"0781234567\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/teachers/1", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Teacher",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/teachers/1", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Assign Subjects To Teacher",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"subjectIds\": [1, 2]\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/teachers/1/subjects", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "1", "subjects"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/1/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "1",
+                "subjects"
+              ]
+            }
           }
         }
       ]
@@ -246,12 +470,26 @@
           "name": "Create Student",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Olivia\",\n  \"lastName\": \"Harris\",\n  \"email\": \"olivia.harris@student.school.edu\",\n  \"dateOfBirth\": \"2011-03-14\",\n  \"phoneNumber\": \"0791234567\",\n  \"classRoomId\": 1\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/students", "host": ["{{baseUrl}}"], "path": ["api", "students"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
           }
         },
         {
@@ -260,11 +498,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/students?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "students"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -273,26 +522,61 @@
           "name": "Get Student By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/students/1", "host": ["{{baseUrl}}"], "path": ["api", "students", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Student",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Olivia\",\n  \"lastName\": \"Harris\",\n  \"email\": \"olivia.harris@student.school.edu\",\n  \"dateOfBirth\": \"2011-03-14\",\n  \"phoneNumber\": \"0791234567\",\n  \"classRoomId\": 1\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/students/1", "host": ["{{baseUrl}}"], "path": ["api", "students", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Student",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/students/1", "host": ["{{baseUrl}}"], "path": ["api", "students", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -304,12 +588,26 @@
           "name": "Create ClassRoom",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Grade 10 - A\",\n  \"gradeLevel\": 10,\n  \"capacity\": 35,\n  \"teacherId\": 1\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/classrooms", "host": ["{{baseUrl}}"], "path": ["api", "classrooms"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms"
+              ]
+            }
           }
         },
         {
@@ -318,11 +616,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/classrooms?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "classrooms"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -331,26 +640,61 @@
           "name": "Get ClassRoom By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/classrooms/1", "host": ["{{baseUrl}}"], "path": ["api", "classrooms", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update ClassRoom",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Grade 10 - A\",\n  \"gradeLevel\": 10,\n  \"capacity\": 35,\n  \"teacherId\": 1\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/classrooms/1", "host": ["{{baseUrl}}"], "path": ["api", "classrooms", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete ClassRoom",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/classrooms/1", "host": ["{{baseUrl}}"], "path": ["api", "classrooms", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -362,12 +706,26 @@
           "name": "Create Enrollment",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "enrollments"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments"
+              ]
+            }
           }
         },
         {
@@ -376,11 +734,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/enrollments?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "enrollments"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -389,26 +758,61 @@
           "name": "Get Enrollment By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/enrollments/1", "host": ["{{baseUrl}}"], "path": ["api", "enrollments", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Enrollment Status",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"COMPLETED\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/enrollments/1", "host": ["{{baseUrl}}"], "path": ["api", "enrollments", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Enrollment",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/enrollments/1", "host": ["{{baseUrl}}"], "path": ["api", "enrollments", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -420,12 +824,26 @@
           "name": "Create Attendance",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 1,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"PRESENT\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/attendances", "host": ["{{baseUrl}}"], "path": ["api", "attendances"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances"
+              ]
+            }
           }
         },
         {
@@ -434,11 +852,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/attendances?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "attendances"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -447,26 +876,61 @@
           "name": "Get Attendance By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Attendance Status",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 1,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"ABSENT\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Attendance",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/attendances/1", "host": ["{{baseUrl}}"], "path": ["api", "attendances", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -478,12 +942,26 @@
           "name": "Create Grade",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 92,\n  \"examDate\": \"2026-10-01\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades"
+              ]
+            }
           }
         },
         {
@@ -492,11 +970,22 @@
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/grades?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "grades"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
               ]
             }
           }
@@ -505,26 +994,179 @@
           "name": "Get Grade By Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Update Grade Score",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 55,\n  \"examDate\": \"2026-10-01\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "1"
+              ]
+            }
           }
         },
         {
           "name": "Delete Grade",
           "request": {
             "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/grades/1", "host": ["{{baseUrl}}"], "path": ["api", "grades", "1"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Timetables",
+      "item": [
+        {
+          "name": "Create Timetable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Timetables",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Timetable By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Timetable",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Advanced Mathematics\",\n  \"dayOfWeek\": \"TUESDAY\",\n  \"startTime\": \"09:00:00\",\n  \"endTime\": \"10:00:00\",\n  \"room\": \"Room 202\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Timetable",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "1"
+              ]
+            }
           }
         }
       ]
@@ -536,106 +1178,253 @@
           "name": "Validation Error (400)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"\",\n  \"code\": \"\"\n}" },
-            "url": { "raw": "{{baseUrl}}/api/subjects", "host": ["{{baseUrl}}"], "path": ["api", "subjects"] }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"code\": \"\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects"
+              ]
+            }
           }
         },
         {
           "name": "Not Found (404)",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/teachers/999", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "999"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "999"
+              ]
+            }
           }
         },
         {
           "name": "Assign Non-Existent Subject (404)",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"subjectIds\": [9999]\n}" },
-            "url": { "raw": "{{baseUrl}}/api/teachers/1/subjects", "host": ["{{baseUrl}}"], "path": ["api", "teachers", "1", "subjects"] }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectIds\": [9999]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/1/subjects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "1",
+                "subjects"
+              ]
+            }
           }
         },
         {
           "name": "Assign Non-Existent Homeroom Teacher (404)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Grade 10 - A\",\n  \"gradeLevel\": 10,\n  \"capacity\": 35,\n  \"teacherId\": 9999\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/classrooms", "host": ["{{baseUrl}}"], "path": ["api", "classrooms"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms"
+              ]
+            }
           }
         },
         {
           "name": "Assign Non-Existent ClassRoom To Student (404)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"firstName\": \"Olivia\",\n  \"lastName\": \"Harris\",\n  \"email\": \"olivia.harris@student.school.edu\",\n  \"classRoomId\": 9999\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/students", "host": ["{{baseUrl}}"], "path": ["api", "students"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students"
+              ]
+            }
           }
         },
         {
           "name": "Enroll Non-Existent Student (404)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"studentId\": 9999,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "enrollments"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments"
+              ]
+            }
           }
         },
         {
           "name": "Enrollment Validation Error (400)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{}" },
-            "url": { "raw": "{{baseUrl}}/api/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "enrollments"] }
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments"
+              ]
+            }
           }
         },
         {
           "name": "Mark Attendance For Non-Existent Enrollment (404)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 9999,\n  \"attendanceDate\": \"2026-09-02\",\n  \"status\": \"PRESENT\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/attendances", "host": ["{{baseUrl}}"], "path": ["api", "attendances"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances"
+              ]
+            }
           }
         },
         {
           "name": "Grade For Non-Existent Enrollment (404)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 9999,\n  \"examType\": \"QUIZ\",\n  \"score\": 80,\n  \"examDate\": \"2026-10-01\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades"
+              ]
+            }
           }
         },
         {
           "name": "Grade Score Out Of Range (400)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"QUIZ\",\n  \"score\": 150,\n  \"examDate\": \"2026-10-01\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/grades", "host": ["{{baseUrl}}"], "path": ["api", "grades"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/grades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades"
+              ]
+            }
           }
         }
       ]

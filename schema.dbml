@@ -92,6 +92,17 @@ Table grades {
   exam_date date [not null]
 }
 
+// Timetable is plain CRUD for now - no relations to classroom/subject/teacher
+// yet. Those FKs (plus double-booking validation) land in a later pass.
+Table timetables {
+  id bigint [pk, increment]
+  title varchar [not null]
+  day_of_week varchar [not null]
+  start_time time [not null]
+  end_time time [not null]
+  room varchar
+}
+
 // Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by
 // token hash with a TTL (see auth.RedisRefreshTokenStore), not a DB table.
 Table users {

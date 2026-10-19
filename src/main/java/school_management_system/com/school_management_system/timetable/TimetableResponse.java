@@ -1,0 +1,16 @@
+package school_management_system.com.school_management_system.timetable;
+
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+
+import lombok.Data;
+
+@Data
+public class TimetableResponse {
+    private Long id;
+    private String title;
+    private DayOfWeek dayOfWeek;
+    private LocalTime startTime;
+    private LocalTime endTime;
+    private String room;
+}
