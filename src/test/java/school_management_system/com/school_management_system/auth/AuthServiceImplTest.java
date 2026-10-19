@@ -4,12 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +29,7 @@ class AuthServiceImplTest {
     private UserRepository userRepository;
 
     @Mock
-    private RefreshTokenRepository refreshTokenRepository;
+    private RefreshTokenStore refreshTokenStore;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -69,7 +67,7 @@ class AuthServiceImplTest {
         assertThat(response.accessToken()).isEqualTo("access-token");
         assertThat(response.refreshToken()).isEqualTo("refresh-token");
         assertThat(response.tokenType()).isEqualTo("Bearer");
-        verify(refreshTokenRepository).save(any(RefreshToken.class));
+        verify(refreshTokenStore).store(anyString(), eq(1L), eq(604800000L));
     }
 
     @Test
@@ -103,13 +101,9 @@ class AuthServiceImplTest {
     @Test
     void shouldRotateRefreshTokenOnRefresh() {
         User user = adminUser();
-        RefreshToken existing = new RefreshToken();
-        existing.setUser(user);
-        existing.setTokenHash("old-hash");
-        existing.setExpiresAt(LocalDateTime.now().plusDays(1));
-        existing.setRevoked(false);
 
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(existing));
+        when(refreshTokenStore.findUserId(anyString())).thenReturn(Optional.of(1L));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(jwtService.generateAccessToken(any())).thenReturn("new-access-token");
         when(jwtService.generateRefreshToken(any())).thenReturn("new-refresh-token");
         when(jwtService.getAccessTokenExpirationMs()).thenReturn(900000L);
@@ -117,67 +111,33 @@ class AuthServiceImplTest {
 
         TokenResponse response = authService.refresh(new RefreshRequest("raw-refresh-token"));
 
-        assertThat(existing.isRevoked()).isTrue();
         assertThat(response.accessToken()).isEqualTo("new-access-token");
         assertThat(response.refreshToken()).isEqualTo("new-refresh-token");
-        verify(refreshTokenRepository).save(existing);
-        verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+        verify(refreshTokenStore).revoke(anyString());
+        verify(refreshTokenStore).store(anyString(), eq(1L), eq(604800000L));
     }
 
     @Test
     void shouldThrowInvalidRefreshTokenWhenNotFound() {
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+        when(refreshTokenStore.findUserId(anyString())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.refresh(new RefreshRequest("unknown-token")))
                 .isInstanceOf(InvalidRefreshTokenException.class);
     }
 
     @Test
-    void shouldThrowInvalidRefreshTokenWhenRevoked() {
-        RefreshToken revoked = new RefreshToken();
-        revoked.setUser(adminUser());
-        revoked.setRevoked(true);
-        revoked.setExpiresAt(LocalDateTime.now().plusDays(1));
+    void shouldThrowInvalidRefreshTokenWhenUserGone() {
+        when(refreshTokenStore.findUserId(anyString())).thenReturn(Optional.of(1L));
+        when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(revoked));
-
-        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("revoked-token")))
-                .isInstanceOf(InvalidRefreshTokenException.class);
-    }
-
-    @Test
-    void shouldThrowInvalidRefreshTokenWhenExpired() {
-        RefreshToken expired = new RefreshToken();
-        expired.setUser(adminUser());
-        expired.setRevoked(false);
-        expired.setExpiresAt(LocalDateTime.now().minusMinutes(1));
-
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(expired));
-
-        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("expired-token")))
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("raw-refresh-token")))
                 .isInstanceOf(InvalidRefreshTokenException.class);
     }
 
     @Test
     void shouldRevokeTokenOnLogout() {
-        RefreshToken existing = new RefreshToken();
-        existing.setUser(adminUser());
-        existing.setRevoked(false);
-
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(existing));
-
         authService.logout(new RefreshRequest("raw-refresh-token"));
 
-        assertThat(existing.isRevoked()).isTrue();
-        verify(refreshTokenRepository).save(existing);
-    }
-
-    @Test
-    void shouldNoOpOnLogoutWhenTokenAlreadyGone() {
-        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
-
-        authService.logout(new RefreshRequest("unknown-token"));
-
-        verify(refreshTokenRepository, never()).save(any());
+        verify(refreshTokenStore).revoke(anyString());
     }
 }
