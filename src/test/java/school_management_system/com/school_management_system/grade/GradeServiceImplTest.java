@@ -14,9 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +39,9 @@ class GradeServiceImplTest {
 
     @Mock
     private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private GradeServiceImpl gradeService;
@@ -108,6 +113,18 @@ class GradeServiceImplTest {
         assertThat(result.getExamType()).isEqualTo(ExamType.MIDTERM);
         assertThat(result.getScore()).isEqualTo(92);
         assertThat(result.getLetterGrade()).isEqualTo("A");
+
+        ArgumentCaptor<GradePostedEvent> eventCaptor = ArgumentCaptor.forClass(GradePostedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+
+        GradePostedEvent event = eventCaptor.getValue();
+        assertThat(event.studentEmail()).isEqualTo("olivia.harris@student.school.edu");
+        assertThat(event.studentFirstName()).isEqualTo("Olivia");
+        assertThat(event.subjectName()).isEqualTo("Mathematics");
+        assertThat(event.examType()).isEqualTo(ExamType.MIDTERM);
+        assertThat(event.score()).isEqualTo(92);
+        assertThat(event.letterGrade()).isEqualTo("A");
+        assertThat(event.examDate()).isEqualTo(LocalDate.of(2026, 10, 1));
     }
 
     @Test
@@ -171,6 +188,7 @@ class GradeServiceImplTest {
         student.setId(1L);
         student.setFirstName("Olivia");
         student.setLastName("Harris");
+        student.setEmail("olivia.harris@student.school.edu");
 
         Subject subject = new Subject();
         subject.setId(10L);

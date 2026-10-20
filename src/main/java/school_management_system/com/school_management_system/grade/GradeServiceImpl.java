@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.grade;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -18,10 +19,15 @@ public class GradeServiceImpl implements GradeService {
 
     private final GradeRepository gradeRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public GradeServiceImpl(GradeRepository gradeRepository, EnrollmentRepository enrollmentRepository) {
+    public GradeServiceImpl(
+            GradeRepository gradeRepository,
+            EnrollmentRepository enrollmentRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.gradeRepository = gradeRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -33,6 +39,7 @@ public class GradeServiceImpl implements GradeService {
         grade.setExamDate(request.getExamDate());
 
         Grade saved = gradeRepository.save(grade);
+        eventPublisher.publishEvent(toGradePostedEvent(saved));
         return toResponse(saved);
     }
 
@@ -88,6 +95,21 @@ public class GradeServiceImpl implements GradeService {
             return "D";
         }
         return "F";
+    }
+
+    private GradePostedEvent toGradePostedEvent(Grade grade) {
+        Enrollment enrollment = grade.getEnrollment();
+        Student student = enrollment.getStudent();
+        Subject subject = enrollment.getSubject();
+
+        return new GradePostedEvent(
+                student.getEmail(),
+                student.getFirstName(),
+                subject.getName(),
+                grade.getExamType(),
+                grade.getScore(),
+                computeLetterGrade(grade.getScore()),
+                grade.getExamDate());
     }
 
     private GradeResponse toResponse(Grade grade) {
