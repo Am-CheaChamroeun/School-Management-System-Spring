@@ -92,8 +92,8 @@ Table grades {
   exam_date date [not null]
 }
 
-// Timetable: classroom/subject/teacher relations in place. Qualification
-// (teacher must teach subject) and double-booking validation land in a later pass.
+// Timetable: classroom/subject/teacher relations plus qualification and
+// double-booking validation are all enforced in the Service layer.
 Table timetables {
   id bigint [pk, increment]
   title varchar [not null]
@@ -115,4 +115,23 @@ Table users {
   role varchar [not null]
   enabled boolean [not null, default: true]
   created_at timestamp [not null]
+}
+
+// Fee/Payment: an Invoice's status is derived from its Payments (sum of
+// payments vs amount), not set directly - see invoice.InvoiceServiceImpl.
+Table invoices {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  description varchar [not null]
+  amount decimal [not null]
+  due_date date [not null]
+  status varchar [not null]
+}
+
+Table payments {
+  id bigint [pk, increment]
+  invoice_id bigint [not null, ref: > invoices.id]
+  amount decimal [not null]
+  paid_date date [not null]
+  method varchar [not null]
 }

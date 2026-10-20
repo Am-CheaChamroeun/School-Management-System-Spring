@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
+import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
+import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
+import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
 import school_management_system.com.school_management_system.timetable.ClassRoomScheduleConflictException;
 import school_management_system.com.school_management_system.timetable.InvalidTimeRangeException;
 import school_management_system.com.school_management_system.timetable.TeacherNotQualifiedException;
@@ -83,6 +86,33 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ClassRoomScheduleConflictException.class)
     public ResponseEntity<ErrorResponse> handleClassRoomScheduleConflict(ClassRoomScheduleConflictException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvoiceCancelledException.class)
+    public ResponseEntity<ErrorResponse> handleInvoiceCancelled(InvoiceCancelledException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(PaymentExceedsInvoiceAmountException.class)
+    public ResponseEntity<ErrorResponse> handlePaymentExceedsInvoiceAmount(PaymentExceedsInvoiceAmountException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvoiceHasPaymentsException.class)
+    public ResponseEntity<ErrorResponse> handleInvoiceHasPayments(InvoiceHasPaymentsException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",
