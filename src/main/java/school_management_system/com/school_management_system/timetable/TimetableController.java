@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,6 +40,16 @@ public class TimetableController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         return timetableService.getAll(page, size);
+    }
+
+    @GetMapping("/teacher/{teacherId}")
+    public List<TimetableResponse> getByTeacherId(@PathVariable Long teacherId) {
+        return timetableService.getByTeacherId(teacherId);
+    }
+
+    @GetMapping("/classroom/{classRoomId}")
+    public List<TimetableResponse> getByClassRoomId(@PathVariable Long classRoomId) {
+        return timetableService.getByClassRoomId(classRoomId);
     }
 
     @PutMapping("/{id}")

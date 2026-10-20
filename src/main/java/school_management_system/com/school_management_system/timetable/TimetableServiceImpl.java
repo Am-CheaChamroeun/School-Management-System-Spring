@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalTime;
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -60,6 +63,26 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
+    public List<TimetableResponse> getByTeacherId(Long teacherId) {
+        if (!teacherRepository.existsById(teacherId)) {
+            throw new TeacherNotFoundException(teacherId);
+        }
+        return timetableRepository.findByTeacherId(teacherId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public List<TimetableResponse> getByClassRoomId(Long classRoomId) {
+        if (!classRoomRepository.existsById(classRoomId)) {
+            throw new ClassRoomNotFoundException(classRoomId);
+        }
+        return timetableRepository.findByClassRoomId(classRoomId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
     public TimetableResponse update(Long id, TimetableRequest request) {
         Timetable timetable = timetableRepository.findById(id)
                 .orElseThrow(() -> new TimetableNotFoundException(id));
@@ -76,14 +99,76 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     private void applyRequest(Timetable timetable, TimetableRequest request) {
+        validateTimeRange(request);
+
+        Subject subject = resolveSubject(request.getSubjectId());
+        Teacher teacher = resolveTeacher(request.getTeacherId());
+        ClassRoom classRoom = resolveClassRoom(request.getClassRoomId());
+        validateTeacherTeachesSubject(teacher, subject);
+        validateNoTeacherConflict(timetable, teacher, request);
+        validateNoClassRoomConflict(timetable, classRoom, request);
+
         timetable.setTitle(request.getTitle());
         timetable.setDayOfWeek(request.getDayOfWeek());
         timetable.setStartTime(request.getStartTime());
         timetable.setEndTime(request.getEndTime());
         timetable.setRoom(request.getRoom());
-        timetable.setClassRoom(resolveClassRoom(request.getClassRoomId()));
-        timetable.setSubject(resolveSubject(request.getSubjectId()));
-        timetable.setTeacher(resolveTeacher(request.getTeacherId()));
+        timetable.setClassRoom(classRoom);
+        timetable.setSubject(subject);
+        timetable.setTeacher(teacher);
+    }
+
+    private void validateTimeRange(TimetableRequest request) {
+        if (!request.getEndTime().isAfter(request.getStartTime())) {
+            throw new InvalidTimeRangeException("endTime must be after startTime");
+        }
+    }
+
+    private void validateTeacherTeachesSubject(Teacher teacher, Subject subject) {
+        if (teacher == null || subject == null) {
+            return;
+        }
+        boolean teachesSubject = teacher.getSubjects().stream()
+                .anyMatch(s -> s.getId().equals(subject.getId()));
+        if (!teachesSubject) {
+            throw new TeacherNotQualifiedException(teacher.getId(), subject.getId());
+        }
+    }
+
+    private void validateNoTeacherConflict(Timetable timetable, Teacher teacher, TimetableRequest request) {
+        if (teacher == null) {
+            return;
+        }
+        List<Timetable> sameDay = timetableRepository.findByTeacherIdAndDayOfWeek(teacher.getId(), request.getDayOfWeek());
+        for (Timetable other : sameDay) {
+            if (other.getId().equals(timetable.getId())) {
+                continue;
+            }
+            if (overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
+                throw new TeacherScheduleConflictException(
+                        teacher.getId(), request.getDayOfWeek(), other.getStartTime(), other.getEndTime());
+            }
+        }
+    }
+
+    private void validateNoClassRoomConflict(Timetable timetable, ClassRoom classRoom, TimetableRequest request) {
+        if (classRoom == null) {
+            return;
+        }
+        List<Timetable> sameDay = timetableRepository.findByClassRoomIdAndDayOfWeek(classRoom.getId(), request.getDayOfWeek());
+        for (Timetable other : sameDay) {
+            if (other.getId().equals(timetable.getId())) {
+                continue;
+            }
+            if (overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
+                throw new ClassRoomScheduleConflictException(
+                        classRoom.getId(), request.getDayOfWeek(), other.getStartTime(), other.getEndTime());
+            }
+        }
+    }
+
+    private boolean overlaps(LocalTime startA, LocalTime endA, LocalTime startB, LocalTime endB) {
+        return startA.isBefore(endB) && startB.isBefore(endA);
     }
 
     private ClassRoom resolveClassRoom(Long classRoomId) {

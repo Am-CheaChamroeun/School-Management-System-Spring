@@ -1126,6 +1126,42 @@
           }
         },
         {
+          "name": "Get Timetables By Teacher",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/teacher/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "teacher",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Timetables By ClassRoom",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/classroom/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "classroom",
+                "1"
+              ]
+            }
+          }
+        },
+        {
           "name": "Update Timetable",
           "request": {
             "method": "PUT",

@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
+import school_management_system.com.school_management_system.timetable.ClassRoomScheduleConflictException;
+import school_management_system.com.school_management_system.timetable.InvalidTimeRangeException;
+import school_management_system.com.school_management_system.timetable.TeacherNotQualifiedException;
+import school_management_system.com.school_management_system.timetable.TeacherScheduleConflictException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -43,6 +47,42 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccountAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleAccountAlreadyExists(AccountAlreadyExistsException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidTimeRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTimeRange(InvalidTimeRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(TeacherNotQualifiedException.class)
+    public ResponseEntity<ErrorResponse> handleTeacherNotQualified(TeacherNotQualifiedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(TeacherScheduleConflictException.class)
+    public ResponseEntity<ErrorResponse> handleTeacherScheduleConflict(TeacherScheduleConflictException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(ClassRoomScheduleConflictException.class)
+    public ResponseEntity<ErrorResponse> handleClassRoomScheduleConflict(ClassRoomScheduleConflictException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",
