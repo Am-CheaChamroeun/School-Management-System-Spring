@@ -3,17 +3,25 @@ package school_management_system.com.school_management_system.invoice;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
+    private final CurrentUserProvider currentUserProvider;
 
-    public PaymentServiceImpl(PaymentRepository paymentRepository, InvoiceRepository invoiceRepository) {
+    public PaymentServiceImpl(
+            PaymentRepository paymentRepository,
+            InvoiceRepository invoiceRepository,
+            CurrentUserProvider currentUserProvider) {
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -52,9 +60,14 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public List<PaymentResponse> getPaymentsForInvoice(Long invoiceId) {
-        if (!invoiceRepository.existsById(invoiceId)) {
-            throw new InvoiceNotFoundException(invoiceId);
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new InvoiceNotFoundException(invoiceId));
+
+        if (currentUserProvider.isStudent()
+                && !invoice.getStudent().getId().equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own payments");
         }
+
         return paymentRepository.findByInvoiceId(invoiceId).stream()
                 .map(this::toResponse)
                 .toList();

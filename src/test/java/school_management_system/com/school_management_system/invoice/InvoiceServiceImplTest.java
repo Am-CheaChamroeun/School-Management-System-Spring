@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -37,6 +38,9 @@ class InvoiceServiceImplTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private InvoiceServiceImpl invoiceService;
@@ -90,6 +94,33 @@ class InvoiceServiceImplTest {
         assertThatThrownBy(() -> invoiceService.getById(999L))
                 .isInstanceOf(InvoiceNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyStudentAccessToAnotherStudentsInvoice() {
+        Invoice invoice = existingInvoice(1L, InvoiceStatus.UNPAID);
+
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> invoiceService.getById(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldScopeGetAllToOwnInvoicesForStudent() {
+        Invoice invoice = existingInvoice(1L, InvoiceStatus.UNPAID);
+
+        Page<Invoice> page = new PageImpl<>(List.of(invoice), PageRequest.of(0, 10), 1);
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(invoiceRepository.findByStudentId(1L, PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<InvoiceResponse> result = invoiceService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        verify(invoiceRepository, never()).findAll(any(PageRequest.class));
     }
 
     @Test

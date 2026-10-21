@@ -3,6 +3,7 @@ package school_management_system.com.school_management_system.attendance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentNotFoundException;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
@@ -35,6 +37,9 @@ class AttendanceServiceImplTest {
 
     @Mock
     private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private AttendanceServiceImpl attendanceService;
@@ -61,6 +66,33 @@ class AttendanceServiceImplTest {
         assertThatThrownBy(() -> attendanceService.getById(999L))
                 .isInstanceOf(AttendanceNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyStudentAccessToAnotherStudentsAttendance() {
+        Attendance attendance = buildAttendance();
+
+        when(attendanceRepository.findById(1L)).thenReturn(Optional.of(attendance));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> attendanceService.getById(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldScopeGetAllToOwnAttendanceForStudent() {
+        Attendance attendance = buildAttendance();
+
+        Page<Attendance> page = new PageImpl<>(List.of(attendance), PageRequest.of(0, 10), 1);
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(attendanceRepository.findByEnrollment_Student_Id(1L, PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<AttendanceResponse> result = attendanceService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        verify(attendanceRepository, never()).findAll(any(PageRequest.class));
     }
 
     @Test

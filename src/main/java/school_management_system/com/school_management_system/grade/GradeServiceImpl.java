@@ -3,9 +3,12 @@ package school_management_system.com.school_management_system.grade;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentNotFoundException;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
@@ -20,14 +23,17 @@ public class GradeServiceImpl implements GradeService {
     private final GradeRepository gradeRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final CurrentUserProvider currentUserProvider;
 
     public GradeServiceImpl(
             GradeRepository gradeRepository,
             EnrollmentRepository enrollmentRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            CurrentUserProvider currentUserProvider) {
         this.gradeRepository = gradeRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.eventPublisher = eventPublisher;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -47,12 +53,16 @@ public class GradeServiceImpl implements GradeService {
     public GradeResponse getById(Long id) {
         Grade grade = gradeRepository.findById(id)
                 .orElseThrow(() -> new GradeNotFoundException(id));
+        assertCanAccess(grade.getEnrollment().getStudent().getId());
         return toResponse(grade);
     }
 
     @Override
     public PageResponse<GradeResponse> getAll(int page, int size) {
-        Page<Grade> gradePage = gradeRepository.findAll(PageRequest.of(page - 1, size));
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<Grade> gradePage = currentUserProvider.isStudent()
+                ? gradeRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable)
+                : gradeRepository.findAll(pageable);
         Page<GradeResponse> responsePage = gradePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -74,6 +84,12 @@ public class GradeServiceImpl implements GradeService {
     @Override
     public void delete(Long id) {
         gradeRepository.deleteById(id);
+    }
+
+    private void assertCanAccess(Long studentId) {
+        if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own grades");
+        }
     }
 
     private Enrollment findEnrollment(Long enrollmentId) {

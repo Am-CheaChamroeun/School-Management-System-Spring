@@ -2,9 +2,12 @@ package school_management_system.com.school_management_system.attendance;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentNotFoundException;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
@@ -18,10 +21,15 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     private final AttendanceRepository attendanceRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final CurrentUserProvider currentUserProvider;
 
-    public AttendanceServiceImpl(AttendanceRepository attendanceRepository, EnrollmentRepository enrollmentRepository) {
+    public AttendanceServiceImpl(
+            AttendanceRepository attendanceRepository,
+            EnrollmentRepository enrollmentRepository,
+            CurrentUserProvider currentUserProvider) {
         this.attendanceRepository = attendanceRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -39,12 +47,16 @@ public class AttendanceServiceImpl implements AttendanceService {
     public AttendanceResponse getById(Long id) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() -> new AttendanceNotFoundException(id));
+        assertCanAccess(attendance.getEnrollment().getStudent().getId());
         return toResponse(attendance);
     }
 
     @Override
     public PageResponse<AttendanceResponse> getAll(int page, int size) {
-        Page<Attendance> attendancePage = attendanceRepository.findAll(PageRequest.of(page - 1, size));
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<Attendance> attendancePage = currentUserProvider.isStudent()
+                ? attendanceRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable)
+                : attendanceRepository.findAll(pageable);
         Page<AttendanceResponse> responsePage = attendancePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -65,6 +77,12 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Override
     public void delete(Long id) {
         attendanceRepository.deleteById(id);
+    }
+
+    private void assertCanAccess(Long studentId) {
+        if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own attendance records");
+        }
     }
 
     private Enrollment findEnrollment(Long enrollmentId) {

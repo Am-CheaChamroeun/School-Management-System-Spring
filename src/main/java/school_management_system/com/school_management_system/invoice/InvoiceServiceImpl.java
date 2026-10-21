@@ -2,9 +2,12 @@ package school_management_system.com.school_management_system.invoice;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
@@ -16,14 +19,17 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final StudentRepository studentRepository;
     private final PaymentRepository paymentRepository;
+    private final CurrentUserProvider currentUserProvider;
 
     public InvoiceServiceImpl(
             InvoiceRepository invoiceRepository,
             StudentRepository studentRepository,
-            PaymentRepository paymentRepository) {
+            PaymentRepository paymentRepository,
+            CurrentUserProvider currentUserProvider) {
         this.invoiceRepository = invoiceRepository;
         this.studentRepository = studentRepository;
         this.paymentRepository = paymentRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -43,12 +49,16 @@ public class InvoiceServiceImpl implements InvoiceService {
     public InvoiceResponse getById(Long id) {
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new InvoiceNotFoundException(id));
+        assertCanAccess(invoice.getStudent().getId());
         return toResponse(invoice);
     }
 
     @Override
     public PageResponse<InvoiceResponse> getAll(int page, int size) {
-        Page<Invoice> invoicePage = invoiceRepository.findAll(PageRequest.of(page - 1, size));
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<Invoice> invoicePage = currentUserProvider.isStudent()
+                ? invoiceRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable)
+                : invoiceRepository.findAll(pageable);
         Page<InvoiceResponse> responsePage = invoicePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -76,6 +86,12 @@ public class InvoiceServiceImpl implements InvoiceService {
             throw new InvoiceHasPaymentsException(id);
         }
         invoiceRepository.deleteById(id);
+    }
+
+    private void assertCanAccess(Long studentId) {
+        if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own invoices");
+        }
     }
 
     private Student findStudent(Long studentId) {

@@ -16,6 +16,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.student.Student;
+
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceImplTest {
 
@@ -24,6 +27,9 @@ class PaymentServiceImplTest {
 
     @Mock
     private InvoiceRepository invoiceRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private PaymentServiceImpl paymentService;
@@ -137,7 +143,7 @@ class PaymentServiceImplTest {
     @Test
     void shouldReturnPaymentsForInvoice() {
         Invoice invoice = invoice(1L, new BigDecimal("500.00"), InvoiceStatus.PARTIALLY_PAID);
-        when(invoiceRepository.existsById(1L)).thenReturn(true);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByInvoiceId(1L)).thenReturn(List.of(existingPayment(invoice, new BigDecimal("200.00"))));
 
         List<PaymentResponse> result = paymentService.getPaymentsForInvoice(1L);
@@ -148,10 +154,25 @@ class PaymentServiceImplTest {
 
     @Test
     void shouldThrowInvoiceNotFoundWhenListingPaymentsForMissingInvoice() {
-        when(invoiceRepository.existsById(999L)).thenReturn(false);
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> paymentService.getPaymentsForInvoice(999L))
                 .isInstanceOf(InvoiceNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyStudentAccessToAnotherStudentsPayments() {
+        Invoice invoice = invoice(1L, new BigDecimal("500.00"), InvoiceStatus.PARTIALLY_PAID);
+        Student student = new Student();
+        student.setId(1L);
+        invoice.setStudent(student);
+
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> paymentService.getPaymentsForInvoice(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 }

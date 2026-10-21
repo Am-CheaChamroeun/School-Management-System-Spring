@@ -3,6 +3,7 @@ package school_management_system.com.school_management_system.enrollment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -38,6 +40,9 @@ class EnrollmentServiceImplTest {
 
     @Mock
     private SubjectRepository subjectRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
@@ -63,6 +68,46 @@ class EnrollmentServiceImplTest {
         assertThatThrownBy(() -> enrollmentService.getById(999L))
                 .isInstanceOf(EnrollmentNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldAllowStudentToAccessTheirOwnEnrollment() {
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+
+        EnrollmentResponse result = enrollmentService.getById(1L);
+
+        assertThat(result.getId()).isEqualTo(1L);
+    }
+
+    @Test
+    void shouldDenyStudentAccessToAnotherStudentsEnrollment() {
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> enrollmentService.getById(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldScopeGetAllToOwnEnrollmentsForStudent() {
+        Enrollment enrollment = buildEnrollment();
+
+        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10), 1);
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(enrollmentRepository.findByStudentId(1L, PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        verify(enrollmentRepository, never()).findAll(any(PageRequest.class));
     }
 
     @Test

@@ -3,6 +3,7 @@ package school_management_system.com.school_management_system.grade;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentNotFoundException;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
@@ -42,6 +44,9 @@ class GradeServiceImplTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private GradeServiceImpl gradeService;
@@ -69,6 +74,33 @@ class GradeServiceImplTest {
         assertThatThrownBy(() -> gradeService.getById(999L))
                 .isInstanceOf(GradeNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyStudentAccessToAnotherStudentsGrade() {
+        Grade grade = buildGrade(85);
+
+        when(gradeRepository.findById(1L)).thenReturn(Optional.of(grade));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> gradeService.getById(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldScopeGetAllToOwnGradesForStudent() {
+        Grade grade = buildGrade(85);
+
+        Page<Grade> page = new PageImpl<>(List.of(grade), PageRequest.of(0, 10), 1);
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(gradeRepository.findByEnrollment_Student_Id(1L, PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<GradeResponse> result = gradeService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        verify(gradeRepository, never()).findAll(any(PageRequest.class));
     }
 
     @ParameterizedTest

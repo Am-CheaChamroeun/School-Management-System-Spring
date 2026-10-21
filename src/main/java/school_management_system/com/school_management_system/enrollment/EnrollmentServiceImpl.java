@@ -2,9 +2,12 @@ package school_management_system.com.school_management_system.enrollment;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -19,14 +22,17 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final SubjectRepository subjectRepository;
+    private final CurrentUserProvider currentUserProvider;
 
     public EnrollmentServiceImpl(
             EnrollmentRepository enrollmentRepository,
             StudentRepository studentRepository,
-            SubjectRepository subjectRepository) {
+            SubjectRepository subjectRepository,
+            CurrentUserProvider currentUserProvider) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.subjectRepository = subjectRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -45,12 +51,16 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     public EnrollmentResponse getById(Long id) {
         Enrollment enrollment = enrollmentRepository.findById(id)
                 .orElseThrow(() -> new EnrollmentNotFoundException(id));
+        assertCanAccess(enrollment.getStudent().getId());
         return toResponse(enrollment);
     }
 
     @Override
     public PageResponse<EnrollmentResponse> getAll(int page, int size) {
-        Page<Enrollment> enrollmentPage = enrollmentRepository.findAll(PageRequest.of(page - 1, size));
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<Enrollment> enrollmentPage = currentUserProvider.isStudent()
+                ? enrollmentRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable)
+                : enrollmentRepository.findAll(pageable);
         Page<EnrollmentResponse> responsePage = enrollmentPage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -72,6 +82,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public void delete(Long id) {
         enrollmentRepository.deleteById(id);
+    }
+
+    private void assertCanAccess(Long studentId) {
+        if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own enrollments");
+        }
     }
 
     private Student findStudent(Long studentId) {
