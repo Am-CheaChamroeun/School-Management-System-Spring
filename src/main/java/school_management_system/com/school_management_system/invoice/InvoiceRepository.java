@@ -13,4 +13,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByStatusInAndDueDateBefore(Collection<InvoiceStatus> statuses, LocalDate date);
 
     Page<Invoice> findByStudentId(Long studentId, Pageable pageable);
+
+    List<Invoice> findByStudentIdAndStatusIn(Long studentId, Collection<InvoiceStatus> statuses);
 }

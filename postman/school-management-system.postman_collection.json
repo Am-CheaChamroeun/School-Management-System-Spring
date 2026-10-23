@@ -519,6 +519,23 @@
           }
         },
         {
+          "name": "Get My Profile (Student)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "me"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Student By Id",
           "request": {
             "method": "GET",

@@ -6,7 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -18,10 +21,25 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
+import school_management_system.com.school_management_system.attendance.AttendanceRepository;
+import school_management_system.com.school_management_system.attendance.AttendanceStatus;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.enrollment.Enrollment;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
+import school_management_system.com.school_management_system.grade.ExamType;
+import school_management_system.com.school_management_system.grade.Grade;
+import school_management_system.com.school_management_system.grade.GradeRepository;
+import school_management_system.com.school_management_system.invoice.Invoice;
+import school_management_system.com.school_management_system.invoice.InvoiceRepository;
+import school_management_system.com.school_management_system.invoice.InvoiceStatus;
+import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.teacher.Teacher;
+import school_management_system.com.school_management_system.timetable.Timetable;
+import school_management_system.com.school_management_system.timetable.TimetableRepository;
 
 @ExtendWith(MockitoExtension.class)
 class StudentServiceImplTest {
@@ -31,6 +49,21 @@ class StudentServiceImplTest {
 
     @Mock
     private ClassRoomRepository classRoomRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private TimetableRepository timetableRepository;
+
+    @Mock
+    private GradeRepository gradeRepository;
+
+    @Mock
+    private AttendanceRepository attendanceRepository;
+
+    @Mock
+    private InvoiceRepository invoiceRepository;
 
     @InjectMocks
     private StudentServiceImpl studentService;
@@ -128,6 +161,80 @@ class StudentServiceImplTest {
         assertThat(result.getClassRoom()).isNotNull();
         assertThat(result.getClassRoom().getId()).isEqualTo(2L);
         assertThat(result.getClassRoom().getName()).isEqualTo("Grade 5 - A");
+    }
+
+    @Test
+    void shouldBuildMeResponseForLoggedInStudent() {
+        ClassRoom classRoom = new ClassRoom();
+        classRoom.setId(2L);
+        classRoom.setName("Grade 5 - A");
+
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+        student.setEmail("olivia.harris@student.school.edu");
+        student.setClassRoom(classRoom);
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+        subject.setName("Mathematics");
+
+        Teacher teacher = new Teacher();
+        teacher.setId(20L);
+        teacher.setFirstName("Jane");
+        teacher.setLastName("Smith");
+
+        Timetable timetable = new Timetable();
+        timetable.setId(30L);
+        timetable.setTitle("Math Class");
+        timetable.setDayOfWeek(DayOfWeek.MONDAY);
+        timetable.setStartTime(LocalTime.of(9, 0));
+        timetable.setEndTime(LocalTime.of(10, 0));
+        timetable.setClassRoom(classRoom);
+        timetable.setSubject(subject);
+        timetable.setTeacher(teacher);
+
+        Enrollment enrollment = new Enrollment();
+        enrollment.setId(5L);
+        enrollment.setStudent(student);
+        enrollment.setSubject(subject);
+        enrollment.setStatus(EnrollmentStatus.ACTIVE);
+
+        Grade grade = new Grade();
+        grade.setId(40L);
+        grade.setEnrollment(enrollment);
+        grade.setExamType(ExamType.MIDTERM);
+        grade.setScore(88);
+        grade.setExamDate(LocalDate.of(2026, 10, 1));
+
+        Invoice invoice = new Invoice();
+        invoice.setId(50L);
+        invoice.setStudent(student);
+        invoice.setDescription("Term fee");
+        invoice.setStatus(InvoiceStatus.UNPAID);
+        invoice.setDueDate(LocalDate.of(2026, 11, 1));
+
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(timetableRepository.findByClassRoomId(2L)).thenReturn(List.of(timetable));
+        when(gradeRepository.findByEnrollment_Student_Id(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PageImpl<>(List.of(grade)));
+        when(attendanceRepository.countByEnrollment_Student_Id(1L)).thenReturn(10L);
+        when(attendanceRepository.countByEnrollment_Student_IdAndStatus(1L, AttendanceStatus.PRESENT)).thenReturn(9L);
+        when(invoiceRepository.findByStudentIdAndStatusIn(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(invoice));
+
+        StudentMeResponse result = studentService.getMe();
+
+        assertThat(result.getProfile().getId()).isEqualTo(1L);
+        assertThat(result.getWeeklyTimetable()).hasSize(1);
+        assertThat(result.getWeeklyTimetable().get(0).getTeacher().getFirstName()).isEqualTo("Jane");
+        assertThat(result.getRecentGrades()).hasSize(1);
+        assertThat(result.getRecentGrades().get(0).getLetterGrade()).isEqualTo("B");
+        assertThat(result.getAttendanceRate()).isEqualTo(90.0);
+        assertThat(result.getOutstandingInvoices()).hasSize(1);
+        assertThat(result.getOutstandingInvoices().get(0).getStatus()).isEqualTo(InvoiceStatus.UNPAID);
     }
 
     @Test
