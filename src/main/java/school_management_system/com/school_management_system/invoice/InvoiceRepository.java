@@ -19,4 +19,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByStudentIdAndStatusIn(Long studentId, Collection<InvoiceStatus> statuses);
 
     List<Invoice> findByStatus(InvoiceStatus status);
+
+    boolean existsByStudent_IdAndFeeStructure_Id(Long studentId, Long feeStructureId);
 }

@@ -116,6 +116,10 @@ public class InvoiceServiceImpl implements InvoiceService {
         Student student = invoice.getStudent();
         response.setStudent(new StudentSummary(student.getId(), student.getFirstName(), student.getLastName()));
 
+        if (invoice.getFeeStructure() != null) {
+            response.setFeeStructureId(invoice.getFeeStructure().getId());
+        }
+
         response.setDescription(invoice.getDescription());
         response.setAmount(invoice.getAmount());
         response.setDueDate(invoice.getDueDate());

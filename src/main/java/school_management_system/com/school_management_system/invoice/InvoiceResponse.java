@@ -10,6 +10,7 @@ import school_management_system.com.school_management_system.enrollment.StudentS
 public class InvoiceResponse {
     private Long id;
     private StudentSummary student;
+    private Long feeStructureId;
     private String description;
     private BigDecimal amount;
     private LocalDate dueDate;
