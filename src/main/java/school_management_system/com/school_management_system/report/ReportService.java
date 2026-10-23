@@ -11,4 +11,10 @@ public interface ReportService {
 
     @PreAuthorize("hasRole('ADMIN')")
     AttendanceSummaryResponse getAttendanceSummary(LocalDate from, LocalDate to);
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    byte[] generateReportCard(Long studentId, Long termId);
+
+    @PreAuthorize("hasRole('STUDENT')")
+    byte[] generateMyReportCard(Long termId);
 }

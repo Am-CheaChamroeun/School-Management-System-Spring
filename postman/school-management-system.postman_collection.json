@@ -765,6 +765,30 @@
           }
         },
         {
+          "name": "Get My Report Card (Student)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/me/report-card?termId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "me",
+                "report-card"
+              ],
+              "query": [
+                {
+                  "key": "termId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Student By Id",
           "request": {
             "method": "GET",
@@ -777,6 +801,30 @@
                 "api",
                 "students",
                 "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Report Card For Student (Admin/Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/report-card?termId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "report-card"
+              ],
+              "query": [
+                {
+                  "key": "termId",
+                  "value": "1"
+                }
               ]
             }
           }
