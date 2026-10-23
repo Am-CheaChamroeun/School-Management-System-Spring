@@ -160,6 +160,46 @@ class GradeServiceImplTest {
     }
 
     @Test
+    void shouldDenyTeacherCreatingGradeForSubjectTheyDoNotTeach() {
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(5L);
+        request.setExamType(ExamType.MIDTERM);
+        request.setScore(92);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> gradeService.create(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(gradeRepository, never()).save(any(Grade.class));
+    }
+
+    @Test
+    void shouldAllowTeacherCreatingGradeForSubjectTheyTeach() {
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(5L);
+        request.setExamType(ExamType.MIDTERM);
+        request.setScore(92);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        GradeResponse result = gradeService.create(request);
+
+        assertThat(result.getScore()).isEqualTo(92);
+    }
+
+    @Test
     void shouldThrowWhenCreatingWithNonExistentEnrollment() {
         GradeRequest request = new GradeRequest();
         request.setEnrollmentId(999L);

@@ -117,6 +117,44 @@ class AttendanceServiceImplTest {
     }
 
     @Test
+    void shouldDenyTeacherMarkingAttendanceForSubjectTheyDoNotTeach() {
+        AttendanceRequest request = new AttendanceRequest();
+        request.setEnrollmentId(5L);
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setStatus(AttendanceStatus.PRESENT);
+
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> attendanceService.create(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(attendanceRepository, never()).save(any(Attendance.class));
+    }
+
+    @Test
+    void shouldAllowTeacherMarkingAttendanceForSubjectTheyTeach() {
+        AttendanceRequest request = new AttendanceRequest();
+        request.setEnrollmentId(5L);
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setStatus(AttendanceStatus.PRESENT);
+
+        Enrollment enrollment = buildEnrollment();
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(attendanceRepository.save(any(Attendance.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AttendanceResponse result = attendanceService.create(request);
+
+        assertThat(result.getStatus()).isEqualTo(AttendanceStatus.PRESENT);
+    }
+
+    @Test
     void shouldThrowWhenCreatingWithNonExistentEnrollment() {
         AttendanceRequest request = new AttendanceRequest();
         request.setEnrollmentId(999L);

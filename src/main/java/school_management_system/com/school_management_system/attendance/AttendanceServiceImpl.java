@@ -34,8 +34,11 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     public AttendanceResponse create(AttendanceRequest request) {
+        Enrollment enrollment = findEnrollment(request.getEnrollmentId());
+        assertTeacherOwnsSubject(enrollment.getSubject());
+
         Attendance attendance = new Attendance();
-        attendance.setEnrollment(findEnrollment(request.getEnrollmentId()));
+        attendance.setEnrollment(enrollment);
         attendance.setAttendanceDate(request.getAttendanceDate());
         attendance.setStatus(request.getStatus());
 
@@ -66,7 +69,10 @@ public class AttendanceServiceImpl implements AttendanceService {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() -> new AttendanceNotFoundException(id));
 
-        attendance.setEnrollment(findEnrollment(request.getEnrollmentId()));
+        Enrollment enrollment = findEnrollment(request.getEnrollmentId());
+        assertTeacherOwnsSubject(enrollment.getSubject());
+
+        attendance.setEnrollment(enrollment);
         attendance.setAttendanceDate(request.getAttendanceDate());
         attendance.setStatus(request.getStatus());
 
@@ -82,6 +88,12 @@ public class AttendanceServiceImpl implements AttendanceService {
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own attendance records");
+        }
+    }
+
+    private void assertTeacherOwnsSubject(Subject subject) {
+        if (currentUserProvider.isTeacher() && !currentUserProvider.teacherTeachesSubject(subject.getId())) {
+            throw new AccessDeniedException("Teachers can only mark attendance for subjects they teach");
         }
     }
 

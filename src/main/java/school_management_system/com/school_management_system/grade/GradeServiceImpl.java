@@ -38,8 +38,11 @@ public class GradeServiceImpl implements GradeService {
 
     @Override
     public GradeResponse create(GradeRequest request) {
+        Enrollment enrollment = findEnrollment(request.getEnrollmentId());
+        assertTeacherOwnsSubject(enrollment.getSubject());
+
         Grade grade = new Grade();
-        grade.setEnrollment(findEnrollment(request.getEnrollmentId()));
+        grade.setEnrollment(enrollment);
         grade.setExamType(request.getExamType());
         grade.setScore(request.getScore());
         grade.setExamDate(request.getExamDate());
@@ -72,7 +75,10 @@ public class GradeServiceImpl implements GradeService {
         Grade grade = gradeRepository.findById(id)
                 .orElseThrow(() -> new GradeNotFoundException(id));
 
-        grade.setEnrollment(findEnrollment(request.getEnrollmentId()));
+        Enrollment enrollment = findEnrollment(request.getEnrollmentId());
+        assertTeacherOwnsSubject(enrollment.getSubject());
+
+        grade.setEnrollment(enrollment);
         grade.setExamType(request.getExamType());
         grade.setScore(request.getScore());
         grade.setExamDate(request.getExamDate());
@@ -89,6 +95,12 @@ public class GradeServiceImpl implements GradeService {
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own grades");
+        }
+    }
+
+    private void assertTeacherOwnsSubject(Subject subject) {
+        if (currentUserProvider.isTeacher() && !currentUserProvider.teacherTeachesSubject(subject.getId())) {
+            throw new AccessDeniedException("Teachers can only post grades for subjects they teach");
         }
     }
 
