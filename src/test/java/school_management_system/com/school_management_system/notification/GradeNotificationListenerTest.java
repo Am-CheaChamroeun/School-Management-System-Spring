@@ -1,6 +1,8 @@
 package school_management_system.com.school_management_system.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDate;
@@ -21,6 +23,9 @@ class GradeNotificationListenerTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private GradeNotificationListener listener;
 
@@ -29,6 +34,7 @@ class GradeNotificationListenerTest {
         GradePostedEvent event = new GradePostedEvent(
                 "olivia.harris@student.school.edu",
                 "Olivia",
+                7L,
                 "Mathematics",
                 ExamType.MIDTERM,
                 92,
@@ -50,5 +56,24 @@ class GradeNotificationListenerTest {
                 .contains("92")
                 .contains("A")
                 .contains("2026-10-01");
+
+        verify(notificationService).notify(7L, NotificationType.GRADE_POSTED, bodyCaptor.getValue());
+    }
+
+    @Test
+    void shouldSkipInAppNotificationWhenStudentHasNoLinkedAccount() {
+        GradePostedEvent event = new GradePostedEvent(
+                "olivia.harris@student.school.edu",
+                "Olivia",
+                null,
+                "Mathematics",
+                ExamType.MIDTERM,
+                92,
+                "A",
+                LocalDate.of(2026, 10, 1));
+
+        listener.onGradePosted(event);
+
+        verify(notificationService, never()).notify(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyString());
     }
 }

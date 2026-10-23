@@ -135,6 +135,7 @@ public class GradeServiceImpl implements GradeService {
         return new GradePostedEvent(
                 student.getEmail(),
                 student.getFirstName(),
+                student.getUser() != null ? student.getUser().getId() : null,
                 subject.getName(),
                 grade.getExamType(),
                 grade.getScore(),

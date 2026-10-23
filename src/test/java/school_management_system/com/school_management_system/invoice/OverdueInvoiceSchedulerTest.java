@@ -3,6 +3,7 @@ package school_management_system.com.school_management_system.invoice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,11 +18,19 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import school_management_system.com.school_management_system.notification.NotificationService;
+import school_management_system.com.school_management_system.notification.NotificationType;
+import school_management_system.com.school_management_system.student.Student;
+import school_management_system.com.school_management_system.user.User;
+
 @ExtendWith(MockitoExtension.class)
 class OverdueInvoiceSchedulerTest {
 
     @Mock
     private InvoiceRepository invoiceRepository;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private OverdueInvoiceScheduler scheduler;
@@ -32,6 +41,10 @@ class OverdueInvoiceSchedulerTest {
         invoice.setAmount(new BigDecimal("100.00"));
         invoice.setDueDate(LocalDate.of(2026, 1, 1));
         invoice.setStatus(status);
+
+        Student student = new Student();
+        student.setId(id);
+        invoice.setStudent(student);
         return invoice;
     }
 
@@ -48,6 +61,26 @@ class OverdueInvoiceSchedulerTest {
         assertThat(unpaid.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
         assertThat(partiallyPaid.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
         verify(invoiceRepository).saveAll(List.of(unpaid, partiallyPaid));
+    }
+
+    @Test
+    void shouldNotifyStudentsWithLinkedAccountsWhenInvoiceBecomesOverdue() {
+        Invoice withAccount = invoice(1L, InvoiceStatus.UNPAID);
+        User user = new User();
+        user.setId(55L);
+        withAccount.getStudent().setUser(user);
+
+        Invoice withoutAccount = invoice(2L, InvoiceStatus.UNPAID);
+
+        when(invoiceRepository.findByStatusInAndDueDateBefore(anyList(), any(LocalDate.class)))
+                .thenReturn(List.of(withAccount, withoutAccount));
+
+        scheduler.flagOverdueInvoices();
+
+        verify(notificationService, org.mockito.Mockito.times(1)).notify(
+                org.mockito.ArgumentMatchers.eq(55L),
+                org.mockito.ArgumentMatchers.eq(NotificationType.INVOICE_OVERDUE),
+                anyString());
     }
 
     @Test

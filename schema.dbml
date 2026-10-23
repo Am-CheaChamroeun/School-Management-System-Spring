@@ -135,3 +135,15 @@ Table payments {
   paid_date date [not null]
   method varchar [not null]
 }
+
+// recipient_id is a plain FK to users.id (not a JPA relation on the entity) -
+// the repository queries by id directly, matching how the event
+// listener/scheduler that create these already only have a user id on hand.
+Table in_app_notifications {
+  id bigint [pk, increment]
+  recipient_id bigint [not null, ref: > users.id]
+  type varchar [not null]
+  message varchar [not null]
+  read boolean [not null, default: false]
+  created_at timestamp [not null]
+}

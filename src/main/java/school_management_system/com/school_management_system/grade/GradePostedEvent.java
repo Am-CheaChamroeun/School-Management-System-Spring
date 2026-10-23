@@ -12,6 +12,7 @@ import java.time.LocalDate;
 public record GradePostedEvent(
         String studentEmail,
         String studentFirstName,
+        Long studentUserId,
         String subjectName,
         ExamType examType,
         int score,

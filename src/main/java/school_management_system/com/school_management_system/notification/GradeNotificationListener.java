@@ -16,9 +16,11 @@ import school_management_system.com.school_management_system.grade.GradePostedEv
 public class GradeNotificationListener {
 
     private final EmailService emailService;
+    private final NotificationService notificationService;
 
-    public GradeNotificationListener(EmailService emailService) {
+    public GradeNotificationListener(EmailService emailService, NotificationService notificationService) {
         this.emailService = emailService;
+        this.notificationService = notificationService;
     }
 
     @Async
@@ -31,5 +33,9 @@ public class GradeNotificationListener {
                 + "Date: " + event.examDate();
 
         emailService.send(event.studentEmail(), subject, body);
+
+        if (event.studentUserId() != null) {
+            notificationService.notify(event.studentUserId(), NotificationType.GRADE_POSTED, body);
+        }
     }
 }
