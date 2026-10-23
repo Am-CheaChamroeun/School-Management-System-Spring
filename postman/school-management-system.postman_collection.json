@@ -748,7 +748,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
+              "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"termId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/enrollments",
@@ -817,7 +817,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"COMPLETED\"\n}"
+              "raw": "{\n  \"studentId\": 1,\n  \"subjectId\": 1,\n  \"termId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"COMPLETED\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/enrollments/1",
@@ -844,6 +844,149 @@
               "path": [
                 "api",
                 "enrollments",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Terms",
+      "item": [
+        {
+          "name": "Create Term",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fall 2026\",\n  \"startDate\": \"2026-09-01\",\n  \"endDate\": \"2026-12-15\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Terms",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Current Term",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "current"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Term By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Term",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fall 2026\",\n  \"startDate\": \"2026-09-01\",\n  \"endDate\": \"2026-12-18\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activate Term",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "activate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Term",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
                 "1"
               ]
             }
@@ -1669,7 +1812,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 9999,\n  \"subjectId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
+              "raw": "{\n  \"studentId\": 9999,\n  \"subjectId\": 1,\n  \"termId\": 1,\n  \"enrolledDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/enrollments",

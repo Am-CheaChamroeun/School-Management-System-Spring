@@ -14,6 +14,7 @@ import school_management_system.com.school_management_system.auth.InvalidRefresh
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
+import school_management_system.com.school_management_system.term.InvalidTermDateRangeException;
 import school_management_system.com.school_management_system.timetable.ClassRoomScheduleConflictException;
 import school_management_system.com.school_management_system.timetable.InvalidTimeRangeException;
 import school_management_system.com.school_management_system.timetable.TeacherNotQualifiedException;
@@ -60,6 +61,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidTimeRangeException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTimeRange(InvalidTimeRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidTermDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTermDateRange(InvalidTermDateRangeException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Bad Request",

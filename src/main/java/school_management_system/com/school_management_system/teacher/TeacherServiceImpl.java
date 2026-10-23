@@ -21,6 +21,7 @@ import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
 import school_management_system.com.school_management_system.subject.TeacherSummary;
+import school_management_system.com.school_management_system.term.TermRepository;
 import school_management_system.com.school_management_system.timetable.ClassRoomSummary;
 import school_management_system.com.school_management_system.timetable.Timetable;
 import school_management_system.com.school_management_system.timetable.TimetableRepository;
@@ -35,6 +36,7 @@ import school_management_system.com.school_management_system.timetable.Timetable
       private final TimetableRepository timetableRepository;
       private final EnrollmentRepository enrollmentRepository;
       private final GradeRepository gradeRepository;
+      private final TermRepository termRepository;
 
       public TeacherServiceImpl(
               TeacherRepository teacherRepository,
@@ -42,13 +44,15 @@ import school_management_system.com.school_management_system.timetable.Timetable
               CurrentUserProvider currentUserProvider,
               TimetableRepository timetableRepository,
               EnrollmentRepository enrollmentRepository,
-              GradeRepository gradeRepository) {
+              GradeRepository gradeRepository,
+              TermRepository termRepository) {
           this.teacherRepository = teacherRepository;
           this.subjectRepository = subjectRepository;
           this.currentUserProvider = currentUserProvider;
           this.timetableRepository = timetableRepository;
           this.enrollmentRepository = enrollmentRepository;
           this.gradeRepository = gradeRepository;
+          this.termRepository = termRepository;
       }
 
       @Override
@@ -88,9 +92,7 @@ import school_management_system.com.school_management_system.timetable.Timetable
                   .collect(Collectors.toSet());
 
           List<Timetable> allTeaching = timetableRepository.findByTeacherId(teacherId);
-          List<Enrollment> activeEnrollments = subjectIds.isEmpty()
-                  ? List.of()
-                  : enrollmentRepository.findBySubject_IdInAndStatus(subjectIds, EnrollmentStatus.ACTIVE);
+          List<Enrollment> activeEnrollments = findActiveEnrollmentsThisTerm(subjectIds);
 
           TeacherMeResponse response = new TeacherMeResponse();
           response.setProfile(toResponse(teacher));
@@ -142,6 +144,16 @@ import school_management_system.com.school_management_system.timetable.Timetable
       }
 
     //   ========================= Private Helper Methods ========================
+
+      private List<Enrollment> findActiveEnrollmentsThisTerm(Set<Long> subjectIds) {
+          if (subjectIds.isEmpty()) {
+              return List.of();
+          }
+          return termRepository.findByCurrentTrue()
+                  .map(currentTerm -> enrollmentRepository.findBySubject_IdInAndStatusAndTerm_Id(
+                          subjectIds, EnrollmentStatus.ACTIVE, currentTerm.getId()))
+                  .orElse(List.of());
+      }
 
       private List<TimetableResponse> buildTodaysSchedule(Long teacherId) {
           DayOfWeek today = LocalDate.now().getDayOfWeek();

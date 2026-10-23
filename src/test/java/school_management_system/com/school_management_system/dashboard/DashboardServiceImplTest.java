@@ -9,6 +9,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,8 @@ import school_management_system.com.school_management_system.invoice.InvoiceRepo
 import school_management_system.com.school_management_system.invoice.InvoiceStatus;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.teacher.TeacherRepository;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermRepository;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceImplTest {
@@ -48,6 +51,9 @@ class DashboardServiceImplTest {
     @Mock
     private AttendanceRepository attendanceRepository;
 
+    @Mock
+    private TermRepository termRepository;
+
     @InjectMocks
     private DashboardServiceImpl dashboardService;
 
@@ -67,10 +73,15 @@ class DashboardServiceImplTest {
         LocalDate startOfWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate endOfWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
 
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+
         when(studentRepository.count()).thenReturn(120L);
         when(teacherRepository.count()).thenReturn(15L);
         when(classRoomRepository.count()).thenReturn(8L);
-        when(enrollmentRepository.countByStatus(EnrollmentStatus.ACTIVE)).thenReturn(300L);
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(enrollmentRepository.countByStatusAndTerm_Id(EnrollmentStatus.ACTIVE, 5L)).thenReturn(300L);
         when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of(overdueA, overdueB));
         when(attendanceRepository.countByAttendanceDateBetween(startOfWeek, endOfWeek)).thenReturn(100L);
         when(attendanceRepository.countByAttendanceDateBetweenAndStatus(startOfWeek, endOfWeek, AttendanceStatus.PRESENT))
@@ -88,11 +99,25 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    void shouldReturnZeroActiveEnrollmentsWhenNoCurrentTermIsSet() {
+        when(studentRepository.count()).thenReturn(0L);
+        when(teacherRepository.count()).thenReturn(0L);
+        when(classRoomRepository.count()).thenReturn(0L);
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
+        when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of());
+        when(attendanceRepository.countByAttendanceDateBetween(any(), any())).thenReturn(0L);
+
+        AdminDashboardResponse result = dashboardService.getAdminDashboard();
+
+        assertThat(result.getActiveEnrollments()).isEqualTo(0L);
+    }
+
+    @Test
     void shouldReturnNullAttendanceRateWhenNoRecordsThisWeek() {
         when(studentRepository.count()).thenReturn(0L);
         when(teacherRepository.count()).thenReturn(0L);
         when(classRoomRepository.count()).thenReturn(0L);
-        when(enrollmentRepository.countByStatus(EnrollmentStatus.ACTIVE)).thenReturn(0L);
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
         when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of());
         when(attendanceRepository.countByAttendanceDateBetween(any(), any())).thenReturn(0L);
 

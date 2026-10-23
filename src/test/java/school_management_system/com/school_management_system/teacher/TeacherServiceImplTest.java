@@ -32,6 +32,8 @@ import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermRepository;
 import school_management_system.com.school_management_system.timetable.Timetable;
 import school_management_system.com.school_management_system.timetable.TimetableRepository;
 
@@ -55,6 +57,9 @@ class TeacherServiceImplTest {
 
     @Mock
     private GradeRepository gradeRepository;
+
+    @Mock
+    private TermRepository termRepository;
 
     @InjectMocks
     private TeacherServiceImpl teacherService;
@@ -205,11 +210,16 @@ class TeacherServiceImplTest {
         enrollmentB.setSubject(math);
         enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
 
+        Term currentTerm = new Term();
+        currentTerm.setId(7L);
+        currentTerm.setCurrent(true);
+
         when(currentUserProvider.getOwnTeacherId()).thenReturn(1L);
         when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
         when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of(todayEntry));
         when(timetableRepository.findByTeacherIdAndDayOfWeek(1L, today)).thenReturn(List.of(todayEntry));
-        when(enrollmentRepository.findBySubject_IdInAndStatus(Set.of(10L), EnrollmentStatus.ACTIVE))
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(enrollmentRepository.findBySubject_IdInAndStatusAndTerm_Id(Set.of(10L), EnrollmentStatus.ACTIVE, 7L))
                 .thenReturn(List.of(enrollmentA, enrollmentB));
         when(gradeRepository.existsByEnrollment_Id(200L)).thenReturn(true);
         when(gradeRepository.existsByEnrollment_Id(201L)).thenReturn(false);
@@ -222,6 +232,33 @@ class TeacherServiceImplTest {
         assertThat(result.getClassRoomsTaught().get(0).getName()).isEqualTo("Grade 5 - A");
         assertThat(result.getTotalStudents()).isEqualTo(2);
         assertThat(result.getPendingGradeCount()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldReturnZeroStudentsWhenNoCurrentTermIsSet() {
+        Subject math = new Subject();
+        math.setId(10L);
+        math.setName("Mathematics");
+
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setFirstName("John");
+        teacher.setLastName("Doe");
+        teacher.setEmail("john.doe@school.com");
+        teacher.setSubjects(Set.of(math));
+
+        DayOfWeek today = LocalDate.now().getDayOfWeek();
+
+        when(currentUserProvider.getOwnTeacherId()).thenReturn(1L);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of());
+        when(timetableRepository.findByTeacherIdAndDayOfWeek(1L, today)).thenReturn(List.of());
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
+
+        TeacherMeResponse result = teacherService.getMe();
+
+        assertThat(result.getTotalStudents()).isEqualTo(0);
+        assertThat(result.getPendingGradeCount()).isEqualTo(0);
     }
 
     @Test

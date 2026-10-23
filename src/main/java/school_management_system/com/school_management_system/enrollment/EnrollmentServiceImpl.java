@@ -15,6 +15,9 @@ import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
 import school_management_system.com.school_management_system.teacher.SubjectSummary;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermNotFoundException;
+import school_management_system.com.school_management_system.term.TermRepository;
 
 @Service
 public class EnrollmentServiceImpl implements EnrollmentService {
@@ -22,16 +25,19 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final SubjectRepository subjectRepository;
+    private final TermRepository termRepository;
     private final CurrentUserProvider currentUserProvider;
 
     public EnrollmentServiceImpl(
             EnrollmentRepository enrollmentRepository,
             StudentRepository studentRepository,
             SubjectRepository subjectRepository,
+            TermRepository termRepository,
             CurrentUserProvider currentUserProvider) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.subjectRepository = subjectRepository;
+        this.termRepository = termRepository;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -40,6 +46,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         Enrollment enrollment = new Enrollment();
         enrollment.setStudent(findStudent(request.getStudentId()));
         enrollment.setSubject(findSubject(request.getSubjectId()));
+        enrollment.setTerm(findTerm(request.getTermId()));
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
 
@@ -72,6 +79,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         enrollment.setStudent(findStudent(request.getStudentId()));
         enrollment.setSubject(findSubject(request.getSubjectId()));
+        enrollment.setTerm(findTerm(request.getTermId()));
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
 
@@ -102,6 +110,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orElseThrow(() -> new SubjectNotFoundException(subjectId));
     }
 
+    private Term findTerm(Long termId) {
+        return termRepository.findById(termId)
+                .orElseThrow(() -> new TermNotFoundException(termId));
+    }
+
     private EnrollmentResponse toResponse(Enrollment enrollment) {
         EnrollmentResponse response = new EnrollmentResponse();
         response.setId(enrollment.getId());
@@ -111,6 +124,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         Subject subject = enrollment.getSubject();
         response.setSubject(new SubjectSummary(subject.getId(), subject.getName()));
+
+        Term term = enrollment.getTerm();
+        if (term != null) {
+            response.setTerm(new TermSummary(term.getId(), term.getName()));
+        }
 
         response.setEnrolledDate(enrollment.getEnrolledDate());
         response.setStatus(enrollment.getStatus());

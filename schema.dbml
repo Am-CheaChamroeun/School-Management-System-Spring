@@ -57,16 +57,30 @@ Ref: teacher_subjects.subject_id > subjects.id
 
 // Enrollment is its own entity (not a plain join table) because it carries
 // extra data (enrolled_date, status) beyond just linking student <-> subject.
+// term_id is nullable - enrollments created before Term existed have none.
+// Uniqueness is scoped to include term_id so a student can retake a subject
+// in a later term (it was (student_id, subject_id) only before Term existed).
 Table enrollments {
   id bigint [pk, increment]
   student_id bigint [not null, ref: > students.id]
   subject_id bigint [not null, ref: > subjects.id]
+  term_id bigint [ref: > terms.id]
   enrolled_date date [not null]
   status varchar [not null]
 
   indexes {
-    (student_id, subject_id) [unique]
+    (student_id, subject_id, term_id) [unique]
   }
+}
+
+// Exactly one Term can have is_current = true at a time - enforced in
+// TermServiceImpl.activate(), not the DB.
+Table terms {
+  id bigint [pk, increment]
+  name varchar [not null]
+  start_date date [not null]
+  end_date date [not null]
+  is_current boolean [not null, default: false]
 }
 
 // Attendance hangs off Enrollment rather than Student+Subject directly,

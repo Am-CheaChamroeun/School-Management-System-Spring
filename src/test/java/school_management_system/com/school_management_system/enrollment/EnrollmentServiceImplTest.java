@@ -28,6 +28,9 @@ import school_management_system.com.school_management_system.student.StudentRepo
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermNotFoundException;
+import school_management_system.com.school_management_system.term.TermRepository;
 
 @ExtendWith(MockitoExtension.class)
 class EnrollmentServiceImplTest {
@@ -40,6 +43,9 @@ class EnrollmentServiceImplTest {
 
     @Mock
     private SubjectRepository subjectRepository;
+
+    @Mock
+    private TermRepository termRepository;
 
     @Mock
     private CurrentUserProvider currentUserProvider;
@@ -115,6 +121,7 @@ class EnrollmentServiceImplTest {
         EnrollmentRequest request = new EnrollmentRequest();
         request.setStudentId(1L);
         request.setSubjectId(10L);
+        request.setTermId(5L);
         request.setEnrolledDate(LocalDate.of(2026, 9, 1));
         request.setStatus(EnrollmentStatus.ACTIVE);
 
@@ -127,16 +134,46 @@ class EnrollmentServiceImplTest {
         subject.setId(10L);
         subject.setName("Mathematics");
 
+        Term term = new Term();
+        term.setId(5L);
+        term.setName("Fall 2026");
+
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
         when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(termRepository.findById(5L)).thenReturn(Optional.of(term));
         when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         EnrollmentResponse result = enrollmentService.create(request);
 
         assertThat(result.getStudent().getId()).isEqualTo(1L);
         assertThat(result.getSubject().getId()).isEqualTo(10L);
+        assertThat(result.getTerm().getId()).isEqualTo(5L);
         assertThat(result.getEnrolledDate()).isEqualTo(LocalDate.of(2026, 9, 1));
         assertThat(result.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+    }
+
+    @Test
+    void shouldThrowWhenCreatingWithNonExistentTerm() {
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(1L);
+        request.setSubjectId(10L);
+        request.setTermId(999L);
+        request.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        request.setStatus(EnrollmentStatus.ACTIVE);
+
+        Student student = new Student();
+        student.setId(1L);
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(termRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.create(request))
+                .isInstanceOf(TermNotFoundException.class)
+                .hasMessageContaining("999");
     }
 
     @Test
@@ -194,12 +231,14 @@ class EnrollmentServiceImplTest {
         EnrollmentRequest request = new EnrollmentRequest();
         request.setStudentId(1L);
         request.setSubjectId(10L);
+        request.setTermId(5L);
         request.setEnrolledDate(enrollment.getEnrolledDate());
         request.setStatus(EnrollmentStatus.COMPLETED);
 
         when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(enrollment));
         when(studentRepository.findById(1L)).thenReturn(Optional.of(enrollment.getStudent()));
         when(subjectRepository.findById(10L)).thenReturn(Optional.of(enrollment.getSubject()));
+        when(termRepository.findById(5L)).thenReturn(Optional.of(enrollment.getTerm()));
         when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         EnrollmentResponse result = enrollmentService.update(1L, request);
@@ -224,10 +263,15 @@ class EnrollmentServiceImplTest {
         subject.setId(10L);
         subject.setName("Mathematics");
 
+        Term term = new Term();
+        term.setId(5L);
+        term.setName("Fall 2026");
+
         Enrollment enrollment = new Enrollment();
         enrollment.setId(1L);
         enrollment.setStudent(student);
         enrollment.setSubject(subject);
+        enrollment.setTerm(term);
         enrollment.setEnrolledDate(LocalDate.of(2026, 9, 1));
         enrollment.setStatus(EnrollmentStatus.ACTIVE);
         return enrollment;

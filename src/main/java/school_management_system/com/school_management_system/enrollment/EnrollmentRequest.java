@@ -14,6 +14,9 @@ public class EnrollmentRequest {
     @NotNull(message = "subjectId is required")
     private Long subjectId;
 
+    @NotNull(message = "termId is required")
+    private Long termId;
+
     @NotNull(message = "enrolledDate is required")
     private LocalDate enrolledDate;
 

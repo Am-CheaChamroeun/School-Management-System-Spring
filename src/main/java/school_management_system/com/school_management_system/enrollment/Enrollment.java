@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.subject.Subject;
+import school_management_system.com.school_management_system.term.Term;
 
 @Getter
 @Setter
@@ -36,6 +37,12 @@ public class Enrollment {
     @ManyToOne
     @JoinColumn(name = "subject_id")
     private Subject subject;
+
+    // Nullable - enrollments created before the Term concept existed have no
+    // term on them, and that's fine; only new enrollments are required to set one.
+    @ManyToOne
+    @JoinColumn(name = "term_id")
+    private Term term;
 
     private LocalDate enrolledDate;
 

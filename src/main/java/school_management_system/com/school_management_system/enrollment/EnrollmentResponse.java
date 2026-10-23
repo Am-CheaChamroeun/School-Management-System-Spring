@@ -10,6 +10,7 @@ public class EnrollmentResponse {
     private Long id;
     private StudentSummary student;
     private SubjectSummary subject;
+    private TermSummary term;
     private LocalDate enrolledDate;
     private EnrollmentStatus status;
 }
