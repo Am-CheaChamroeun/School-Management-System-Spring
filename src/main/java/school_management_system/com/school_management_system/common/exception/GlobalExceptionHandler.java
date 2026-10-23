@@ -17,7 +17,10 @@ import school_management_system.com.school_management_system.auth.InvalidPasswor
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
+import school_management_system.com.school_management_system.examperiod.ExamPeriodOutsideTermRangeException;
+import school_management_system.com.school_management_system.examperiod.InvalidExamPeriodDateRangeException;
 import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
+import school_management_system.com.school_management_system.holiday.InvalidHolidayDateRangeException;
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
@@ -219,6 +222,33 @@ public class GlobalExceptionHandler {
                 "Conflict",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidHolidayDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidHolidayDateRange(InvalidHolidayDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidExamPeriodDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidExamPeriodDateRange(InvalidExamPeriodDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(ExamPeriodOutsideTermRangeException.class)
+    public ResponseEntity<ErrorResponse> handleExamPeriodOutsideTermRange(ExamPeriodOutsideTermRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
     // @PreAuthorize throws this from inside the controller call (via AOP), so it

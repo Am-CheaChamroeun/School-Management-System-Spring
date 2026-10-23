@@ -1,4 +1,4 @@
-package school_management_system.com.school_management_system.invoice;
+package school_management_system.com.school_management_system.feestructure;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

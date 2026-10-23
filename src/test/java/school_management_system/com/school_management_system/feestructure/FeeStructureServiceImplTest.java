@@ -1,4 +1,4 @@
-package school_management_system.com.school_management_system.invoice;
+package school_management_system.com.school_management_system.feestructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

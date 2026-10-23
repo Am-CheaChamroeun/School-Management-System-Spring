@@ -1,8 +1,10 @@
-package school_management_system.com.school_management_system.invoice;
+package school_management_system.com.school_management_system.examperiod;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,26 +15,28 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import school_management_system.com.school_management_system.grade.ExamType;
 import school_management_system.com.school_management_system.term.Term;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "fee_structures")
-public class FeeStructure {
+@Table(name = "exam_periods")
+public class ExamPeriod {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Integer gradeLevel;
-
     @ManyToOne
     @JoinColumn(name = "term_id")
     private Term term;
 
-    private String description;
+    @Enumerated(EnumType.STRING)
+    private ExamType examType;
 
-    private BigDecimal amount;
+    private String name;
+    private LocalDate startDate;
+    private LocalDate endDate;
 }

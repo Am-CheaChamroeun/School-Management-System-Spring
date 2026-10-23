@@ -1,4 +1,4 @@
-package school_management_system.com.school_management_system.invoice;
+package school_management_system.com.school_management_system.feestructure;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;

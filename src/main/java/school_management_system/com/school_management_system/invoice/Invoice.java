@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import school_management_system.com.school_management_system.feestructure.FeeStructure;
 import school_management_system.com.school_management_system.student.Student;
 
 @Getter

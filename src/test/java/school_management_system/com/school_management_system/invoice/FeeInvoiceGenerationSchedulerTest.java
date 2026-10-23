@@ -18,6 +18,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import school_management_system.com.school_management_system.feestructure.FeeStructure;
+import school_management_system.com.school_management_system.feestructure.FeeStructureRepository;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.term.Term;

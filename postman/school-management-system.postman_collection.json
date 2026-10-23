@@ -1454,6 +1454,228 @@
       ]
     },
     {
+      "name": "Holidays",
+      "item": [
+        {
+          "name": "Create Holiday (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pchum Ben\",\n  \"startDate\": \"2026-10-10\",\n  \"endDate\": \"2026-10-12\",\n  \"description\": \"Ancestors' festival\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/holidays",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "holidays"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Holidays",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/holidays",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "holidays"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Holiday By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/holidays/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "holidays",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Holiday (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pchum Ben\",\n  \"startDate\": \"2026-10-09\",\n  \"endDate\": \"2026-10-11\",\n  \"description\": \"Ancestors' festival (revised)\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/holidays/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "holidays",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Holiday (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/holidays/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "holidays",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exam Periods",
+      "item": [
+        {
+          "name": "Create Exam Period (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"termId\": 1,\n  \"examType\": \"FINAL\",\n  \"name\": \"Final Exams Week\",\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2026-12-05\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-periods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-periods"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Exam Periods",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-periods?termId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-periods"
+              ],
+              "query": [
+                {
+                  "key": "termId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Exam Period By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-periods/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-periods",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Exam Period (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"termId\": 1,\n  \"examType\": \"FINAL\",\n  \"name\": \"Final Exams Week (revised)\",\n  \"startDate\": \"2026-12-02\",\n  \"endDate\": \"2026-12-06\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-periods/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-periods",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Exam Period (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-periods/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-periods",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Attendances",
       "item": [
         {
