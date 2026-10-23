@@ -58,6 +58,8 @@ public class SubjectServiceImpl implements SubjectService {
         subjectRepository.deleteById(id);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private SubjectResponse toResponse(Subject subject) {
         SubjectResponse response = new SubjectResponse();
         response.setId(subject.getId());

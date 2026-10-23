@@ -64,6 +64,8 @@ public class UserAccountServiceImpl implements UserAccountService {
         return toResponse(user);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private User createUser(String email, String rawPassword, Role role) {
         User user = new User();
         user.setEmail(email);

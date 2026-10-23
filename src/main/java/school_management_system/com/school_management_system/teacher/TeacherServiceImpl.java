@@ -141,6 +141,8 @@ import school_management_system.com.school_management_system.timetable.Timetable
           return toResponse(saved);
       }
 
+    //   ========================= Private Helper Methods ========================
+
       private List<TimetableResponse> buildTodaysSchedule(Long teacherId) {
           DayOfWeek today = LocalDate.now().getDayOfWeek();
           return timetableRepository.findByTeacherIdAndDayOfWeek(teacherId, today).stream()

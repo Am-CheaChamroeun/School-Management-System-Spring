@@ -73,6 +73,8 @@ public class PaymentServiceImpl implements PaymentService {
                 .toList();
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private BigDecimal sumPayments(Long invoiceId) {
         return paymentRepository.findByInvoiceId(invoiceId).stream()
                 .map(Payment::getAmount)

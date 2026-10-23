@@ -58,6 +58,8 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenStore.revoke(RefreshTokenHasher.hash(request.refreshToken()));
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private TokenResponse issueTokenPair(User user) {
         UserPrincipal principal = new UserPrincipal(user);
         String accessToken = jwtService.generateAccessToken(principal);

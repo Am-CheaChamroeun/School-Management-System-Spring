@@ -98,6 +98,8 @@ public class TimetableServiceImpl implements TimetableService {
         timetableRepository.deleteById(id);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private void applyRequest(Timetable timetable, TimetableRequest request) {
         validateTimeRange(request);
 

@@ -88,6 +88,8 @@ public class InvoiceServiceImpl implements InvoiceService {
         invoiceRepository.deleteById(id);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own invoices");

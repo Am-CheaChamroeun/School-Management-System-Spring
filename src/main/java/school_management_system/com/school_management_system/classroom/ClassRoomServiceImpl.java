@@ -66,6 +66,8 @@ public class ClassRoomServiceImpl implements ClassRoomService {
         classRoomRepository.deleteById(id);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private Teacher resolveTeacher(Long teacherId) {
         if (teacherId == null) {
             return null;

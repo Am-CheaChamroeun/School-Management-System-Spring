@@ -130,6 +130,8 @@ public class StudentServiceImpl implements StudentService {
         studentRepository.deleteById(id);
     }
 
+    //   ========================= Private Helper Methods ========================
+
     private ClassRoom resolveClassRoom(Long classRoomId) {
         if (classRoomId == null) {
             return null;
