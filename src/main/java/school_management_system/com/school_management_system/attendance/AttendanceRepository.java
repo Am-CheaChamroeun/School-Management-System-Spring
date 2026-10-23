@@ -17,4 +17,10 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     long countByAttendanceDateBetween(LocalDate startInclusive, LocalDate endInclusive);
 
     long countByAttendanceDateBetweenAndStatus(LocalDate startInclusive, LocalDate endInclusive, AttendanceStatus status);
+
+    long countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetween(
+            Long classRoomId, LocalDate startInclusive, LocalDate endInclusive);
+
+    long countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetweenAndStatus(
+            Long classRoomId, LocalDate startInclusive, LocalDate endInclusive, AttendanceStatus status);
 }
