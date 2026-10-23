@@ -1,0 +1,83 @@
+package school_management_system.com.school_management_system.dashboard;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+import school_management_system.com.school_management_system.attendance.AttendanceRepository;
+import school_management_system.com.school_management_system.attendance.AttendanceStatus;
+import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
+import school_management_system.com.school_management_system.invoice.Invoice;
+import school_management_system.com.school_management_system.invoice.InvoiceRepository;
+import school_management_system.com.school_management_system.invoice.InvoiceStatus;
+import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.teacher.TeacherRepository;
+
+@Service
+public class DashboardServiceImpl implements DashboardService {
+
+    private final StudentRepository studentRepository;
+    private final TeacherRepository teacherRepository;
+    private final ClassRoomRepository classRoomRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final AttendanceRepository attendanceRepository;
+
+    public DashboardServiceImpl(
+            StudentRepository studentRepository,
+            TeacherRepository teacherRepository,
+            ClassRoomRepository classRoomRepository,
+            EnrollmentRepository enrollmentRepository,
+            InvoiceRepository invoiceRepository,
+            AttendanceRepository attendanceRepository) {
+        this.studentRepository = studentRepository;
+        this.teacherRepository = teacherRepository;
+        this.classRoomRepository = classRoomRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.invoiceRepository = invoiceRepository;
+        this.attendanceRepository = attendanceRepository;
+    }
+
+    @Override
+    public AdminDashboardResponse getAdminDashboard() {
+        List<Invoice> overdueInvoices = invoiceRepository.findByStatus(InvoiceStatus.OVERDUE);
+
+        AdminDashboardResponse response = new AdminDashboardResponse();
+        response.setTotalStudents(studentRepository.count());
+        response.setTotalTeachers(teacherRepository.count());
+        response.setTotalClassRooms(classRoomRepository.count());
+        response.setActiveEnrollments(enrollmentRepository.countByStatus(EnrollmentStatus.ACTIVE));
+        response.setOverdueInvoiceCount(overdueInvoices.size());
+        response.setOverdueInvoiceTotalAmount(sumAmounts(overdueInvoices));
+        response.setWeeklyAttendanceRate(computeWeeklyAttendanceRate());
+        return response;
+    }
+
+    //   ========================= Private Helper Methods ========================
+
+    private BigDecimal sumAmounts(List<Invoice> invoices) {
+        return invoices.stream()
+                .map(Invoice::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private Double computeWeeklyAttendanceRate() {
+        LocalDate today = LocalDate.now();
+        LocalDate startOfWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate endOfWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+
+        long total = attendanceRepository.countByAttendanceDateBetween(startOfWeek, endOfWeek);
+        if (total == 0) {
+            return null;
+        }
+        long present = attendanceRepository.countByAttendanceDateBetweenAndStatus(
+                startOfWeek, endOfWeek, AttendanceStatus.PRESENT);
+        return Math.round((present * 10000.0 / total)) / 100.0;
+    }
+}

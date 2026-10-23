@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.attendance;
 
+import java.time.LocalDate;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,4 +13,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     long countByEnrollment_Student_Id(Long studentId);
 
     long countByEnrollment_Student_IdAndStatus(Long studentId, AttendanceStatus status);
+
+    long countByAttendanceDateBetween(LocalDate startInclusive, LocalDate endInclusive);
+
+    long countByAttendanceDateBetweenAndStatus(LocalDate startInclusive, LocalDate endInclusive, AttendanceStatus status);
 }
