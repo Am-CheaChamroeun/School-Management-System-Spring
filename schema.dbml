@@ -233,3 +233,21 @@ Table guardian_students {
 
 Ref: guardian_students.guardian_id > guardians.id
 Ref: guardian_students.student_id > students.id
+
+// Exactly one of student_id / teacher_id is set, matching requester_role -
+// enforced by a CHECK constraint rather than two separate tables, since the
+// workflow (submit -> admin approves/rejects) is identical for both roles.
+Table leave_requests {
+  id bigint [pk, increment]
+  requester_role varchar [not null]
+  student_id bigint [ref: > students.id]
+  teacher_id bigint [ref: > teachers.id]
+  start_date date [not null]
+  end_date date [not null]
+  reason varchar [not null]
+  status varchar [not null]
+  reviewer_user_id bigint [ref: > users.id]
+  review_note varchar
+  created_at timestamp [not null]
+  decided_at timestamp
+}

@@ -21,6 +21,8 @@ import school_management_system.com.school_management_system.grade.BulkGradeSubj
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
+import school_management_system.com.school_management_system.leave.InvalidLeaveDateRangeException;
+import school_management_system.com.school_management_system.leave.LeaveRequestAlreadyDecidedException;
 import school_management_system.com.school_management_system.term.InvalidTermDateRangeException;
 import school_management_system.com.school_management_system.timetable.ClassRoomScheduleConflictException;
 import school_management_system.com.school_management_system.timetable.InvalidTimeRangeException;
@@ -194,6 +196,24 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvoiceHasPaymentsException.class)
     public ResponseEntity<ErrorResponse> handleInvoiceHasPayments(InvoiceHasPaymentsException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidLeaveDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidLeaveDateRange(InvalidLeaveDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(LeaveRequestAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleLeaveRequestAlreadyDecided(LeaveRequestAlreadyDecidedException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",
