@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -18,10 +21,19 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
+import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.enrollment.Enrollment;
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
+import school_management_system.com.school_management_system.grade.GradeRepository;
+import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.timetable.Timetable;
+import school_management_system.com.school_management_system.timetable.TimetableRepository;
 
 @ExtendWith(MockitoExtension.class)
 class TeacherServiceImplTest {
@@ -31,6 +43,18 @@ class TeacherServiceImplTest {
 
     @Mock
     private SubjectRepository subjectRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private TimetableRepository timetableRepository;
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private GradeRepository gradeRepository;
 
     @InjectMocks
     private TeacherServiceImpl teacherService;
@@ -128,6 +152,76 @@ class TeacherServiceImplTest {
         assertThat(result.getSubjects()).hasSize(1);
         assertThat(result.getSubjects().get(0).getName()).isEqualTo("Mathematics");
         assertThat(teacher.getSubjects()).isEqualTo(Set.of(math));
+    }
+
+    @Test
+    void shouldBuildMeResponseForLoggedInTeacher() {
+        Subject math = new Subject();
+        math.setId(10L);
+        math.setName("Mathematics");
+
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setFirstName("John");
+        teacher.setLastName("Doe");
+        teacher.setEmail("john.doe@school.com");
+        teacher.setSubjects(Set.of(math));
+
+        ClassRoom classRoom = new ClassRoom();
+        classRoom.setId(2L);
+        classRoom.setName("Grade 5 - A");
+
+        DayOfWeek today = LocalDate.now().getDayOfWeek();
+
+        Timetable todayEntry = new Timetable();
+        todayEntry.setId(30L);
+        todayEntry.setTitle("Math Class");
+        todayEntry.setDayOfWeek(today);
+        todayEntry.setStartTime(LocalTime.of(9, 0));
+        todayEntry.setEndTime(LocalTime.of(10, 0));
+        todayEntry.setClassRoom(classRoom);
+        todayEntry.setSubject(math);
+        todayEntry.setTeacher(teacher);
+
+        Student studentA = new Student();
+        studentA.setId(100L);
+        studentA.setFirstName("Olivia");
+        studentA.setLastName("Harris");
+
+        Student studentB = new Student();
+        studentB.setId(101L);
+        studentB.setFirstName("Liam");
+        studentB.setLastName("Walker");
+
+        Enrollment enrollmentA = new Enrollment();
+        enrollmentA.setId(200L);
+        enrollmentA.setStudent(studentA);
+        enrollmentA.setSubject(math);
+        enrollmentA.setStatus(EnrollmentStatus.ACTIVE);
+
+        Enrollment enrollmentB = new Enrollment();
+        enrollmentB.setId(201L);
+        enrollmentB.setStudent(studentB);
+        enrollmentB.setSubject(math);
+        enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
+
+        when(currentUserProvider.getOwnTeacherId()).thenReturn(1L);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of(todayEntry));
+        when(timetableRepository.findByTeacherIdAndDayOfWeek(1L, today)).thenReturn(List.of(todayEntry));
+        when(enrollmentRepository.findBySubject_IdInAndStatus(Set.of(10L), EnrollmentStatus.ACTIVE))
+                .thenReturn(List.of(enrollmentA, enrollmentB));
+        when(gradeRepository.existsByEnrollment_Id(200L)).thenReturn(true);
+        when(gradeRepository.existsByEnrollment_Id(201L)).thenReturn(false);
+
+        TeacherMeResponse result = teacherService.getMe();
+
+        assertThat(result.getProfile().getId()).isEqualTo(1L);
+        assertThat(result.getTodaysSchedule()).hasSize(1);
+        assertThat(result.getClassRoomsTaught()).hasSize(1);
+        assertThat(result.getClassRoomsTaught().get(0).getName()).isEqualTo("Grade 5 - A");
+        assertThat(result.getTotalStudents()).isEqualTo(2);
+        assertThat(result.getPendingGradeCount()).isEqualTo(1);
     }
 
     @Test

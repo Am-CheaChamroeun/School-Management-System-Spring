@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.teacher;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -8,20 +10,45 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.enrollment.Enrollment;
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
+import school_management_system.com.school_management_system.grade.GradeRepository;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.subject.TeacherSummary;
+import school_management_system.com.school_management_system.timetable.ClassRoomSummary;
+import school_management_system.com.school_management_system.timetable.Timetable;
+import school_management_system.com.school_management_system.timetable.TimetableRepository;
+import school_management_system.com.school_management_system.timetable.TimetableResponse;
 
 @Service
   public class TeacherServiceImpl implements TeacherService {
 
       private final TeacherRepository teacherRepository;
       private final SubjectRepository subjectRepository;
+      private final CurrentUserProvider currentUserProvider;
+      private final TimetableRepository timetableRepository;
+      private final EnrollmentRepository enrollmentRepository;
+      private final GradeRepository gradeRepository;
 
-      public TeacherServiceImpl(TeacherRepository teacherRepository, SubjectRepository subjectRepository) {
+      public TeacherServiceImpl(
+              TeacherRepository teacherRepository,
+              SubjectRepository subjectRepository,
+              CurrentUserProvider currentUserProvider,
+              TimetableRepository timetableRepository,
+              EnrollmentRepository enrollmentRepository,
+              GradeRepository gradeRepository) {
           this.teacherRepository = teacherRepository;
           this.subjectRepository = subjectRepository;
+          this.currentUserProvider = currentUserProvider;
+          this.timetableRepository = timetableRepository;
+          this.enrollmentRepository = enrollmentRepository;
+          this.gradeRepository = gradeRepository;
       }
 
       @Override
@@ -48,6 +75,35 @@ import school_management_system.com.school_management_system.subject.SubjectRepo
           Page<Teacher> teacherPage = teacherRepository.findAll(PageRequest.of(page - 1, size));
           Page<TeacherResponse> responsePage = teacherPage.map(this::toResponse);
           return PageResponse.from(responsePage);
+      }
+
+      @Override
+      public TeacherMeResponse getMe() {
+          Long teacherId = currentUserProvider.getOwnTeacherId();
+          Teacher teacher = teacherRepository.findById(teacherId)
+                  .orElseThrow(() -> new TeacherNotFoundException(teacherId));
+
+          Set<Long> subjectIds = teacher.getSubjects().stream()
+                  .map(Subject::getId)
+                  .collect(Collectors.toSet());
+
+          List<Timetable> allTeaching = timetableRepository.findByTeacherId(teacherId);
+          List<Enrollment> activeEnrollments = subjectIds.isEmpty()
+                  ? List.of()
+                  : enrollmentRepository.findBySubject_IdInAndStatus(subjectIds, EnrollmentStatus.ACTIVE);
+
+          TeacherMeResponse response = new TeacherMeResponse();
+          response.setProfile(toResponse(teacher));
+          response.setTodaysSchedule(buildTodaysSchedule(teacherId));
+          response.setClassRoomsTaught(buildClassRoomsTaught(allTeaching));
+          response.setTotalStudents(activeEnrollments.stream()
+                  .map(e -> e.getStudent().getId())
+                  .distinct()
+                  .count());
+          response.setPendingGradeCount(activeEnrollments.stream()
+                  .filter(e -> !gradeRepository.existsByEnrollment_Id(e.getId()))
+                  .count());
+          return response;
       }
 
       @Override
@@ -83,6 +139,51 @@ import school_management_system.com.school_management_system.subject.SubjectRepo
 
           Teacher saved = teacherRepository.save(teacher);
           return toResponse(saved);
+      }
+
+      private List<TimetableResponse> buildTodaysSchedule(Long teacherId) {
+          DayOfWeek today = LocalDate.now().getDayOfWeek();
+          return timetableRepository.findByTeacherIdAndDayOfWeek(teacherId, today).stream()
+                  .sorted((a, b) -> a.getStartTime().compareTo(b.getStartTime()))
+                  .map(this::toTimetableResponse)
+                  .toList();
+      }
+
+      private List<ClassRoomSummary> buildClassRoomsTaught(List<Timetable> timetables) {
+          return timetables.stream()
+                  .map(Timetable::getClassRoom)
+                  .filter(classRoom -> classRoom != null)
+                  .collect(Collectors.toMap(ClassRoom::getId, classRoom -> classRoom, (a, b) -> a, java.util.LinkedHashMap::new))
+                  .values().stream()
+                  .map(classRoom -> new ClassRoomSummary(classRoom.getId(), classRoom.getName()))
+                  .toList();
+      }
+
+      private TimetableResponse toTimetableResponse(Timetable timetable) {
+          TimetableResponse response = new TimetableResponse();
+          response.setId(timetable.getId());
+          response.setTitle(timetable.getTitle());
+          response.setDayOfWeek(timetable.getDayOfWeek());
+          response.setStartTime(timetable.getStartTime());
+          response.setEndTime(timetable.getEndTime());
+          response.setRoom(timetable.getRoom());
+
+          ClassRoom classRoom = timetable.getClassRoom();
+          if (classRoom != null) {
+              response.setClassRoom(new ClassRoomSummary(classRoom.getId(), classRoom.getName()));
+          }
+
+          Subject subject = timetable.getSubject();
+          if (subject != null) {
+              response.setSubject(new SubjectSummary(subject.getId(), subject.getName()));
+          }
+
+          Teacher teacher = timetable.getTeacher();
+          if (teacher != null) {
+              response.setTeacher(new TeacherSummary(teacher.getId(), teacher.getFirstName(), teacher.getLastName()));
+          }
+
+          return response;
       }
 
       private TeacherResponse toResponse(Teacher teacher) {

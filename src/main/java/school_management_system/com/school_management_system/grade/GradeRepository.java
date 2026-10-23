@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface GradeRepository extends JpaRepository<Grade, Long> {
 
     Page<Grade> findByEnrollment_Student_Id(Long studentId, Pageable pageable);
+
+    boolean existsByEnrollment_Id(Long enrollmentId);
 }

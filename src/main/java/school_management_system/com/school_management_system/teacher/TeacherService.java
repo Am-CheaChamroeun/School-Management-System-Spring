@@ -15,6 +15,9 @@ public interface TeacherService {
 
       PageResponse<TeacherResponse> getAll(int page, int size);
 
+      @PreAuthorize("hasRole('TEACHER')")
+      TeacherMeResponse getMe();
+
       @PreAuthorize("hasRole('ADMIN')")
       TeacherResponse update(Long id, TeacherRequest request);
 

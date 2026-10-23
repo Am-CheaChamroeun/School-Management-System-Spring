@@ -28,6 +28,11 @@ public class TeacherController {
         return teacherService.create(request);
     }
 
+    @GetMapping("/me")
+    public TeacherMeResponse getMe() {
+        return teacherService.getMe();
+    }
+
     @GetMapping("/{id}")
     public TeacherResponse getById(@PathVariable Long id) {
         return teacherService.getById(id);

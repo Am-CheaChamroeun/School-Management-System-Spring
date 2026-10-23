@@ -373,6 +373,23 @@
           }
         },
         {
+          "name": "Get My Profile (Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/teachers/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teachers",
+                "me"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Teacher By Id",
           "request": {
             "method": "GET",
