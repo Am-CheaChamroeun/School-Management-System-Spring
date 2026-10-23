@@ -10,20 +10,23 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import school_management_system.com.school_management_system.notification.EmailService;
 import school_management_system.com.school_management_system.user.Role;
 import school_management_system.com.school_management_system.user.User;
 import school_management_system.com.school_management_system.user.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
+
+    private static final long PASSWORD_RESET_TOKEN_EXPIRATION_MS = 900000L;
 
     @Mock
     private UserRepository userRepository;
@@ -32,13 +35,25 @@ class AuthServiceImplTest {
     private RefreshTokenStore refreshTokenStore;
 
     @Mock
+    private PasswordResetTokenStore passwordResetTokenStore;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
     private JwtService jwtService;
 
-    @InjectMocks
+    @Mock
+    private EmailService emailService;
+
     private AuthServiceImpl authService;
+
+    @BeforeEach
+    void setUp() {
+        authService = new AuthServiceImpl(
+                userRepository, refreshTokenStore, passwordResetTokenStore, passwordEncoder, jwtService, emailService,
+                PASSWORD_RESET_TOKEN_EXPIRATION_MS);
+    }
 
     private User adminUser() {
         User user = new User();
@@ -139,5 +154,48 @@ class AuthServiceImplTest {
         authService.logout(new RefreshRequest("raw-refresh-token"));
 
         verify(refreshTokenStore).revoke(anyString());
+    }
+
+    @Test
+    void shouldEmailResetTokenWhenEmailExists() {
+        User user = adminUser();
+
+        when(userRepository.findByEmail("admin@school.local")).thenReturn(Optional.of(user));
+
+        authService.forgotPassword(new ForgotPasswordRequest("admin@school.local"));
+
+        verify(passwordResetTokenStore).store(anyString(), eq(1L), eq(PASSWORD_RESET_TOKEN_EXPIRATION_MS));
+        verify(emailService).send(eq("admin@school.local"), anyString(), anyString());
+    }
+
+    @Test
+    void shouldDoNothingWhenForgotPasswordEmailDoesNotExist() {
+        when(userRepository.findByEmail("nobody@school.local")).thenReturn(Optional.empty());
+
+        authService.forgotPassword(new ForgotPasswordRequest("nobody@school.local"));
+
+        verify(emailService, org.mockito.Mockito.never()).send(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void shouldResetPasswordWithValidTokenAndInvalidateIt() {
+        User user = adminUser();
+
+        when(passwordResetTokenStore.findUserId(anyString())).thenReturn(Optional.of(1L));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("new-password123")).thenReturn("new-hashed");
+
+        authService.resetPassword(new ResetPasswordRequest("raw-reset-token", "new-password123"));
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hashed");
+        verify(passwordResetTokenStore).invalidate(anyString());
+    }
+
+    @Test
+    void shouldThrowInvalidPasswordResetTokenWhenTokenNotFound() {
+        when(passwordResetTokenStore.findUserId(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.resetPassword(new ResetPasswordRequest("unknown-token", "new-password123")))
+                .isInstanceOf(InvalidPasswordResetTokenException.class);
     }
 }

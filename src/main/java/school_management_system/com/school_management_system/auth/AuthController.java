@@ -31,4 +31,14 @@ public class AuthController {
     public void logout(@Valid @RequestBody RefreshRequest request) {
         authService.logout(request);
     }
+
+    @PostMapping("/forgot-password")
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+    }
+
+    @PostMapping("/reset-password")
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+    }
 }

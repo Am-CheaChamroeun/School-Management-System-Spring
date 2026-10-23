@@ -104,6 +104,18 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    public StudentResponse updateOwnPhoneNumber(UpdateOwnPhoneNumberRequest request) {
+        Long studentId = currentUserProvider.getOwnStudentId();
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new StudentNotFoundException(studentId));
+
+        student.setPhoneNumber(request.getPhoneNumber());
+
+        Student saved = studentRepository.save(student);
+        return toResponse(saved);
+    }
+
+    @Override
     public StudentMeResponse getSummaryForGuardian(Long studentId) {
         if (!currentUserProvider.getOwnStudentIds().contains(studentId)) {
             throw new AccessDeniedException("Parents can only view their own children's summaries");

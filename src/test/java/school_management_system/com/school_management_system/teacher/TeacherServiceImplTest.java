@@ -262,6 +262,26 @@ class TeacherServiceImplTest {
     }
 
     @Test
+    void shouldUpdateOwnPhoneNumber() {
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setFirstName("John");
+        teacher.setLastName("Doe");
+        teacher.setPhoneNumber("0000000000");
+
+        UpdateOwnPhoneNumberRequest request = new UpdateOwnPhoneNumberRequest();
+        request.setPhoneNumber("0781234567");
+
+        when(currentUserProvider.getOwnTeacherId()).thenReturn(1L);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(teacherRepository.save(org.mockito.ArgumentMatchers.any(Teacher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TeacherResponse result = teacherService.updateOwnPhoneNumber(request);
+
+        assertThat(result.getPhoneNumber()).isEqualTo("0781234567");
+    }
+
+    @Test
     void shouldThrowWhenAssigningNonExistentSubject() {
         Teacher teacher = new Teacher();
         teacher.setId(1L);

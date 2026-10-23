@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,6 +43,11 @@ public class StudentController {
     @GetMapping("/me/report-card")
     public ResponseEntity<byte[]> getMyReportCard(@RequestParam Long termId) {
         return pdfResponse(reportService.generateMyReportCard(termId), "report-card.pdf");
+    }
+
+    @PatchMapping("/me")
+    public StudentResponse updateOwnPhoneNumber(@Valid @RequestBody UpdateOwnPhoneNumberRequest request) {
+        return studentService.updateOwnPhoneNumber(request);
     }
 
     @GetMapping("/{id}")

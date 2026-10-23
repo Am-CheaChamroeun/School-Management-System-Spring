@@ -7,4 +7,6 @@ public interface UserAccountService {
     UserAccountResponse createStudentAccount(CreateStudentAccountRequest request);
 
     UserAccountResponse createGuardianAccount(CreateGuardianAccountRequest request);
+
+    void changeOwnPassword(ChangePasswordRequest request);
 }

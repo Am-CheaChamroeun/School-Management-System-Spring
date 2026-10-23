@@ -267,6 +267,26 @@ class StudentServiceImplTest {
     }
 
     @Test
+    void shouldUpdateOwnPhoneNumber() {
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+        student.setPhoneNumber("0000000000");
+
+        UpdateOwnPhoneNumberRequest request = new UpdateOwnPhoneNumberRequest();
+        request.setPhoneNumber("0791234567");
+
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(studentRepository.save(any(Student.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StudentResponse result = studentService.updateOwnPhoneNumber(request);
+
+        assertThat(result.getPhoneNumber()).isEqualTo("0791234567");
+    }
+
+    @Test
     void shouldThrowWhenAssigningNonExistentClassRoom() {
         StudentRequest request = new StudentRequest();
         request.setFirstName("Noah");

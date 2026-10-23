@@ -2,10 +2,12 @@ package school_management_system.com.school_management_system.user;
 
 import java.time.LocalDateTime;
 
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.exception.AccountAlreadyExistsException;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.guardian.Guardian;
 import school_management_system.com.school_management_system.guardian.GuardianNotFoundException;
 import school_management_system.com.school_management_system.guardian.GuardianRepository;
@@ -24,18 +26,21 @@ public class UserAccountServiceImpl implements UserAccountService {
     private final StudentRepository studentRepository;
     private final GuardianRepository guardianRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CurrentUserProvider currentUserProvider;
 
     public UserAccountServiceImpl(
             UserRepository userRepository,
             TeacherRepository teacherRepository,
             StudentRepository studentRepository,
             GuardianRepository guardianRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            CurrentUserProvider currentUserProvider) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.passwordEncoder = passwordEncoder;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -84,6 +89,20 @@ public class UserAccountServiceImpl implements UserAccountService {
         guardianRepository.save(guardian);
 
         return toResponse(user);
+    }
+
+    @Override
+    public void changeOwnPassword(ChangePasswordRequest request) {
+        Long userId = currentUserProvider.getPrincipal().getId();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("Authenticated user not found: " + userId));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BadCredentialsException("Current password is incorrect");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
     }
 
     //   ========================= Private Helper Methods ========================

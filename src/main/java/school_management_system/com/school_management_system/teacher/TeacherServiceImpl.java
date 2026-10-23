@@ -109,6 +109,18 @@ import school_management_system.com.school_management_system.timetable.Timetable
       }
 
       @Override
+      public TeacherResponse updateOwnPhoneNumber(UpdateOwnPhoneNumberRequest request) {
+          Long teacherId = currentUserProvider.getOwnTeacherId();
+          Teacher teacher = teacherRepository.findById(teacherId)
+                  .orElseThrow(() -> new TeacherNotFoundException(teacherId));
+
+          teacher.setPhoneNumber(request.getPhoneNumber());
+
+          Teacher saved = teacherRepository.save(teacher);
+          return toResponse(saved);
+      }
+
+      @Override
       public TeacherResponse update(Long id, TeacherRequest request) {
           Teacher teacher = teacherRepository.findById(id)
                   .orElseThrow(() -> new TeacherNotFoundException(id));

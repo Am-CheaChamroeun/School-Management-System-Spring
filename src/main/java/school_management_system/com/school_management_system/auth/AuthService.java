@@ -7,4 +7,8 @@ public interface AuthService {
     TokenResponse refresh(RefreshRequest request);
 
     void logout(RefreshRequest request);
+
+    void forgotPassword(ForgotPasswordRequest request);
+
+    void resetPassword(ResetPasswordRequest request);
 }

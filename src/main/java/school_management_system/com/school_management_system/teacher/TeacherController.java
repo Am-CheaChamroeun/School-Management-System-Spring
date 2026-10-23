@@ -3,6 +3,7 @@ package school_management_system.com.school_management_system.teacher;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +32,11 @@ public class TeacherController {
     @GetMapping("/me")
     public TeacherMeResponse getMe() {
         return teacherService.getMe();
+    }
+
+    @PatchMapping("/me")
+    public TeacherResponse updateOwnPhoneNumber(@Valid @RequestBody UpdateOwnPhoneNumberRequest request) {
+        return teacherService.updateOwnPhoneNumber(request);
     }
 
     @GetMapping("/{id}")

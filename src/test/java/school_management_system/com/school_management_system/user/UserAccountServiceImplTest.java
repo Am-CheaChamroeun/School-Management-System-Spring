@@ -12,15 +12,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import school_management_system.com.school_management_system.common.exception.AccountAlreadyExistsException;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.teacher.Teacher;
 import school_management_system.com.school_management_system.teacher.TeacherNotFoundException;
 import school_management_system.com.school_management_system.teacher.TeacherRepository;
+import school_management_system.com.school_management_system.user.UserPrincipal;
 
 @ExtendWith(MockitoExtension.class)
 class UserAccountServiceImplTest {
@@ -36,6 +39,9 @@ class UserAccountServiceImplTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private UserAccountServiceImpl userAccountService;
@@ -128,5 +134,39 @@ class UserAccountServiceImplTest {
         assertThatThrownBy(() -> userAccountService.createStudentAccount(
                 new CreateStudentAccountRequest(2L, "password123")))
                 .isInstanceOf(AccountAlreadyExistsException.class);
+    }
+
+    @Test
+    void shouldChangeOwnPasswordWhenCurrentPasswordMatches() {
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("user@school.edu");
+        user.setPasswordHash("old-hashed");
+        user.setRole(Role.STUDENT);
+
+        when(currentUserProvider.getPrincipal()).thenReturn(new UserPrincipal(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password", "old-hashed")).thenReturn(true);
+        when(passwordEncoder.encode("new-password123")).thenReturn("new-hashed");
+
+        userAccountService.changeOwnPassword(new ChangePasswordRequest("old-password", "new-password123"));
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hashed");
+    }
+
+    @Test
+    void shouldThrowWhenCurrentPasswordIsWrong() {
+        User user = new User();
+        user.setId(1L);
+        user.setPasswordHash("old-hashed");
+        user.setRole(Role.STUDENT);
+
+        when(currentUserProvider.getPrincipal()).thenReturn(new UserPrincipal(user));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "old-hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> userAccountService.changeOwnPassword(
+                new ChangePasswordRequest("wrong-password", "new-password123")))
+                .isInstanceOf(BadCredentialsException.class);
     }
 }
