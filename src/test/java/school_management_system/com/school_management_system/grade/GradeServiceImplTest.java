@@ -200,6 +200,129 @@ class GradeServiceImplTest {
     }
 
     @Test
+    void shouldCreateBulkGradesForMultipleStudentsInOneSubject() {
+        Enrollment enrollmentA = buildEnrollment();
+
+        Student studentB = new Student();
+        studentB.setId(2L);
+        studentB.setFirstName("Liam");
+        studentB.setLastName("Walker");
+        studentB.setEmail("liam.walker@student.school.edu");
+
+        Enrollment enrollmentB = new Enrollment();
+        enrollmentB.setId(6L);
+        enrollmentB.setStudent(studentB);
+        enrollmentB.setSubject(enrollmentA.getSubject());
+        enrollmentB.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
+
+        BulkGradeEntry entryA = new BulkGradeEntry();
+        entryA.setEnrollmentId(5L);
+        entryA.setScore(92);
+
+        BulkGradeEntry entryB = new BulkGradeEntry();
+        entryB.setEnrollmentId(6L);
+        entryB.setScore(65);
+
+        BulkGradeRequest request = new BulkGradeRequest();
+        request.setExamType(ExamType.MIDTERM);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+        request.setEntries(List.of(entryA, entryB));
+
+        when(enrollmentRepository.findAllById(List.of(5L, 6L))).thenReturn(List.of(enrollmentA, enrollmentB));
+        when(gradeRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<GradeResponse> result = gradeService.createBulk(request);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getScore()).isEqualTo(92);
+        assertThat(result.get(0).getLetterGrade()).isEqualTo("A");
+        assertThat(result.get(1).getScore()).isEqualTo(65);
+        assertThat(result.get(1).getLetterGrade()).isEqualTo("D");
+
+        verify(eventPublisher, org.mockito.Mockito.times(2)).publishEvent(any(GradePostedEvent.class));
+    }
+
+    @Test
+    void shouldThrowWhenBulkGradeEntriesSpanMultipleSubjects() {
+        Enrollment enrollmentA = buildEnrollment();
+
+        Subject otherSubject = new Subject();
+        otherSubject.setId(11L);
+        otherSubject.setName("Science");
+
+        Student studentB = new Student();
+        studentB.setId(2L);
+
+        Enrollment enrollmentB = new Enrollment();
+        enrollmentB.setId(6L);
+        enrollmentB.setStudent(studentB);
+        enrollmentB.setSubject(otherSubject);
+        enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
+
+        BulkGradeEntry entryA = new BulkGradeEntry();
+        entryA.setEnrollmentId(5L);
+        entryA.setScore(90);
+
+        BulkGradeEntry entryB = new BulkGradeEntry();
+        entryB.setEnrollmentId(6L);
+        entryB.setScore(80);
+
+        BulkGradeRequest request = new BulkGradeRequest();
+        request.setExamType(ExamType.MIDTERM);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+        request.setEntries(List.of(entryA, entryB));
+
+        when(enrollmentRepository.findAllById(List.of(5L, 6L))).thenReturn(List.of(enrollmentA, enrollmentB));
+
+        assertThatThrownBy(() -> gradeService.createBulk(request))
+                .isInstanceOf(BulkGradeSubjectMismatchException.class);
+
+        verify(gradeRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldThrowWhenBulkGradeEntryReferencesNonExistentEnrollment() {
+        BulkGradeEntry entry = new BulkGradeEntry();
+        entry.setEnrollmentId(999L);
+        entry.setScore(90);
+
+        BulkGradeRequest request = new BulkGradeRequest();
+        request.setExamType(ExamType.MIDTERM);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+        request.setEntries(List.of(entry));
+
+        when(enrollmentRepository.findAllById(List.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> gradeService.createBulk(request))
+                .isInstanceOf(EnrollmentNotFoundException.class)
+                .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyBulkGradesForTeacherNotTeachingTheSubject() {
+        Enrollment enrollment = buildEnrollment();
+
+        BulkGradeEntry entry = new BulkGradeEntry();
+        entry.setEnrollmentId(5L);
+        entry.setScore(90);
+
+        BulkGradeRequest request = new BulkGradeRequest();
+        request.setExamType(ExamType.MIDTERM);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+        request.setEntries(List.of(entry));
+
+        when(enrollmentRepository.findAllById(List.of(5L))).thenReturn(List.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> gradeService.createBulk(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(gradeRepository, never()).saveAll(any());
+    }
+
+    @Test
     void shouldThrowWhenCreatingWithNonExistentEnrollment() {
         GradeRequest request = new GradeRequest();
         request.setEnrollmentId(999L);

@@ -1,5 +1,11 @@
 package school_management_system.com.school_management_system.grade;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -50,6 +56,31 @@ public class GradeServiceImpl implements GradeService {
         Grade saved = gradeRepository.save(grade);
         eventPublisher.publishEvent(toGradePostedEvent(saved));
         return toResponse(saved);
+    }
+
+    @Override
+    public List<GradeResponse> createBulk(BulkGradeRequest request) {
+        List<Long> enrollmentIds = request.getEntries().stream()
+                .map(BulkGradeEntry::getEnrollmentId)
+                .toList();
+        Map<Long, Enrollment> enrollmentsById = findEnrollments(enrollmentIds);
+        Subject subject = assertSingleSubject(enrollmentsById.values());
+        assertTeacherOwnsSubject(subject);
+
+        List<Grade> grades = request.getEntries().stream()
+                .map(entry -> {
+                    Grade grade = new Grade();
+                    grade.setEnrollment(enrollmentsById.get(entry.getEnrollmentId()));
+                    grade.setExamType(request.getExamType());
+                    grade.setScore(entry.getScore());
+                    grade.setExamDate(request.getExamDate());
+                    return grade;
+                })
+                .toList();
+
+        List<Grade> saved = gradeRepository.saveAll(grades);
+        saved.forEach(grade -> eventPublisher.publishEvent(toGradePostedEvent(grade)));
+        return saved.stream().map(this::toResponse).toList();
     }
 
     @Override
@@ -109,6 +140,24 @@ public class GradeServiceImpl implements GradeService {
     private Enrollment findEnrollment(Long enrollmentId) {
         return enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+    }
+
+    private Map<Long, Enrollment> findEnrollments(List<Long> enrollmentIds) {
+        List<Enrollment> enrollments = enrollmentRepository.findAllById(enrollmentIds);
+        if (enrollments.size() != enrollmentIds.stream().distinct().count()) {
+            Set<Long> foundIds = enrollments.stream().map(Enrollment::getId).collect(Collectors.toSet());
+            Long missingId = enrollmentIds.stream().filter(id -> !foundIds.contains(id)).findFirst().orElseThrow();
+            throw new EnrollmentNotFoundException(missingId);
+        }
+        return enrollments.stream().collect(Collectors.toMap(Enrollment::getId, enrollment -> enrollment));
+    }
+
+    private Subject assertSingleSubject(Collection<Enrollment> enrollments) {
+        Set<Long> subjectIds = enrollments.stream().map(e -> e.getSubject().getId()).collect(Collectors.toSet());
+        if (subjectIds.size() != 1) {
+            throw new BulkGradeSubjectMismatchException();
+        }
+        return enrollments.iterator().next().getSubject();
     }
 
     private String computeLetterGrade(int score) {

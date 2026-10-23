@@ -1,5 +1,11 @@
 package school_management_system.com.school_management_system.attendance;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -44,6 +50,30 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         Attendance saved = attendanceRepository.save(attendance);
         return toResponse(saved);
+    }
+
+    @Override
+    public List<AttendanceResponse> createBulk(BulkAttendanceRequest request) {
+        List<Long> enrollmentIds = request.getEntries().stream()
+                .map(BulkAttendanceEntry::getEnrollmentId)
+                .toList();
+        Map<Long, Enrollment> enrollmentsById = findEnrollments(enrollmentIds);
+        Subject subject = assertSingleSubject(enrollmentsById.values());
+        assertTeacherOwnsSubject(subject);
+
+        List<Attendance> attendances = request.getEntries().stream()
+                .map(entry -> {
+                    Attendance attendance = new Attendance();
+                    attendance.setEnrollment(enrollmentsById.get(entry.getEnrollmentId()));
+                    attendance.setAttendanceDate(request.getAttendanceDate());
+                    attendance.setStatus(entry.getStatus());
+                    return attendance;
+                })
+                .toList();
+
+        return attendanceRepository.saveAll(attendances).stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override
@@ -102,6 +132,24 @@ public class AttendanceServiceImpl implements AttendanceService {
     private Enrollment findEnrollment(Long enrollmentId) {
         return enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+    }
+
+    private Map<Long, Enrollment> findEnrollments(List<Long> enrollmentIds) {
+        List<Enrollment> enrollments = enrollmentRepository.findAllById(enrollmentIds);
+        if (enrollments.size() != enrollmentIds.stream().distinct().count()) {
+            Set<Long> foundIds = enrollments.stream().map(Enrollment::getId).collect(Collectors.toSet());
+            Long missingId = enrollmentIds.stream().filter(id -> !foundIds.contains(id)).findFirst().orElseThrow();
+            throw new EnrollmentNotFoundException(missingId);
+        }
+        return enrollments.stream().collect(Collectors.toMap(Enrollment::getId, enrollment -> enrollment));
+    }
+
+    private Subject assertSingleSubject(Collection<Enrollment> enrollments) {
+        Set<Long> subjectIds = enrollments.stream().map(e -> e.getSubject().getId()).collect(Collectors.toSet());
+        if (subjectIds.size() != 1) {
+            throw new BulkAttendanceSubjectMismatchException();
+        }
+        return enrollments.iterator().next().getSubject();
     }
 
     private AttendanceResponse toResponse(Attendance attendance) {

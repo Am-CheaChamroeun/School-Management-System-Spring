@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.grade;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,11 @@ public class GradeController {
     @PostMapping
     public GradeResponse create(@Valid @RequestBody GradeRequest request) {
         return gradeService.create(request);
+    }
+
+    @PostMapping("/bulk")
+    public List<GradeResponse> createBulk(@Valid @RequestBody BulkGradeRequest request) {
+        return gradeService.createBulk(request);
     }
 
     @GetMapping("/{id}")

@@ -1104,6 +1104,33 @@
           }
         },
         {
+          "name": "Create Bulk Attendance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attendanceDate\": \"2026-09-02\",\n  \"entries\": [\n    { \"enrollmentId\": 1, \"status\": \"PRESENT\" },\n    { \"enrollmentId\": 2, \"status\": \"ABSENT\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances/bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances",
+                "bulk"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get All Attendances",
           "request": {
             "method": "GET",
@@ -1217,6 +1244,33 @@
               "path": [
                 "api",
                 "grades"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Bulk Grades",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examType\": \"MIDTERM\",\n  \"examDate\": \"2026-10-01\",\n  \"entries\": [\n    { \"enrollmentId\": 1, \"score\": 92 },\n    { \"enrollmentId\": 2, \"score\": 78 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "bulk"
               ]
             }
           }

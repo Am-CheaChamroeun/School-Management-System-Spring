@@ -155,6 +155,122 @@ class AttendanceServiceImplTest {
     }
 
     @Test
+    void shouldCreateBulkAttendanceForMultipleStudentsInOneSubject() {
+        Enrollment enrollmentA = buildEnrollment();
+
+        Student studentB = new Student();
+        studentB.setId(2L);
+        studentB.setFirstName("Liam");
+        studentB.setLastName("Walker");
+
+        Enrollment enrollmentB = new Enrollment();
+        enrollmentB.setId(6L);
+        enrollmentB.setStudent(studentB);
+        enrollmentB.setSubject(enrollmentA.getSubject());
+        enrollmentB.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
+
+        BulkAttendanceEntry entryA = new BulkAttendanceEntry();
+        entryA.setEnrollmentId(5L);
+        entryA.setStatus(AttendanceStatus.PRESENT);
+
+        BulkAttendanceEntry entryB = new BulkAttendanceEntry();
+        entryB.setEnrollmentId(6L);
+        entryB.setStatus(AttendanceStatus.ABSENT);
+
+        BulkAttendanceRequest request = new BulkAttendanceRequest();
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setEntries(List.of(entryA, entryB));
+
+        when(enrollmentRepository.findAllById(List.of(5L, 6L))).thenReturn(List.of(enrollmentA, enrollmentB));
+        when(attendanceRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<AttendanceResponse> result = attendanceService.createBulk(request);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getStudent().getId()).isEqualTo(1L);
+        assertThat(result.get(0).getStatus()).isEqualTo(AttendanceStatus.PRESENT);
+        assertThat(result.get(1).getStudent().getId()).isEqualTo(2L);
+        assertThat(result.get(1).getStatus()).isEqualTo(AttendanceStatus.ABSENT);
+    }
+
+    @Test
+    void shouldThrowWhenBulkEntriesSpanMultipleSubjects() {
+        Enrollment enrollmentA = buildEnrollment();
+
+        Subject otherSubject = new Subject();
+        otherSubject.setId(11L);
+        otherSubject.setName("Science");
+
+        Student studentB = new Student();
+        studentB.setId(2L);
+
+        Enrollment enrollmentB = new Enrollment();
+        enrollmentB.setId(6L);
+        enrollmentB.setStudent(studentB);
+        enrollmentB.setSubject(otherSubject);
+        enrollmentB.setStatus(EnrollmentStatus.ACTIVE);
+
+        BulkAttendanceEntry entryA = new BulkAttendanceEntry();
+        entryA.setEnrollmentId(5L);
+        entryA.setStatus(AttendanceStatus.PRESENT);
+
+        BulkAttendanceEntry entryB = new BulkAttendanceEntry();
+        entryB.setEnrollmentId(6L);
+        entryB.setStatus(AttendanceStatus.PRESENT);
+
+        BulkAttendanceRequest request = new BulkAttendanceRequest();
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setEntries(List.of(entryA, entryB));
+
+        when(enrollmentRepository.findAllById(List.of(5L, 6L))).thenReturn(List.of(enrollmentA, enrollmentB));
+
+        assertThatThrownBy(() -> attendanceService.createBulk(request))
+                .isInstanceOf(BulkAttendanceSubjectMismatchException.class);
+
+        verify(attendanceRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldThrowWhenBulkEntryReferencesNonExistentEnrollment() {
+        BulkAttendanceEntry entry = new BulkAttendanceEntry();
+        entry.setEnrollmentId(999L);
+        entry.setStatus(AttendanceStatus.PRESENT);
+
+        BulkAttendanceRequest request = new BulkAttendanceRequest();
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setEntries(List.of(entry));
+
+        when(enrollmentRepository.findAllById(List.of(999L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> attendanceService.createBulk(request))
+                .isInstanceOf(EnrollmentNotFoundException.class)
+                .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldDenyBulkAttendanceForTeacherNotTeachingTheSubject() {
+        Enrollment enrollment = buildEnrollment();
+
+        BulkAttendanceEntry entry = new BulkAttendanceEntry();
+        entry.setEnrollmentId(5L);
+        entry.setStatus(AttendanceStatus.PRESENT);
+
+        BulkAttendanceRequest request = new BulkAttendanceRequest();
+        request.setAttendanceDate(LocalDate.of(2026, 9, 2));
+        request.setEntries(List.of(entry));
+
+        when(enrollmentRepository.findAllById(List.of(5L))).thenReturn(List.of(enrollment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> attendanceService.createBulk(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        verify(attendanceRepository, never()).saveAll(any());
+    }
+
+    @Test
     void shouldThrowWhenCreatingWithNonExistentEnrollment() {
         AttendanceRequest request = new AttendanceRequest();
         request.setEnrollmentId(999L);

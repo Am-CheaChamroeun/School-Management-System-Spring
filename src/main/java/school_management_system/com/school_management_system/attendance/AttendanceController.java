@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.attendance;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,11 @@ public class AttendanceController {
     @PostMapping
     public AttendanceResponse create(@Valid @RequestBody AttendanceRequest request) {
         return attendanceService.create(request);
+    }
+
+    @PostMapping("/bulk")
+    public List<AttendanceResponse> createBulk(@Valid @RequestBody BulkAttendanceRequest request) {
+        return attendanceService.createBulk(request);
     }
 
     @GetMapping("/{id}")

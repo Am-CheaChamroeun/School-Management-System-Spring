@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import school_management_system.com.school_management_system.assignment.AlreadySubmittedException;
 import school_management_system.com.school_management_system.assignment.AssignmentTeacherNotQualifiedException;
+import school_management_system.com.school_management_system.attendance.BulkAttendanceSubjectMismatchException;
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
+import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
@@ -106,6 +108,24 @@ public class GlobalExceptionHandler {
                 "Conflict",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(BulkAttendanceSubjectMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleBulkAttendanceSubjectMismatch(BulkAttendanceSubjectMismatchException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(BulkGradeSubjectMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleBulkGradeSubjectMismatch(BulkGradeSubjectMismatchException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
     @ExceptionHandler(InvalidTermDateRangeException.class)
