@@ -26,4 +26,9 @@ public class UserAccountController {
     public UserAccountResponse createStudentAccount(@Valid @RequestBody CreateStudentAccountRequest request) {
         return userAccountService.createStudentAccount(request);
     }
+
+    @PostMapping("/guardian-accounts")
+    public UserAccountResponse createGuardianAccount(@Valid @RequestBody CreateGuardianAccountRequest request) {
+        return userAccountService.createGuardianAccount(request);
+    }
 }

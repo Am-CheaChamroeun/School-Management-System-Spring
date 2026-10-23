@@ -10,6 +10,7 @@ import java.time.LocalDate;
  * still inside the original request, avoids that entirely.
  */
 public record GradePostedEvent(
+        Long studentId,
         String studentEmail,
         String studentFirstName,
         Long studentUserId,

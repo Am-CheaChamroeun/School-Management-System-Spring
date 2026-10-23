@@ -196,6 +196,33 @@
               ]
             }
           }
+        },
+        {
+          "name": "Create Guardian Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guardianId\": 1,\n  \"password\": \"changeme123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/guardian-accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "guardian-accounts"
+              ]
+            }
+          }
         }
       ]
     },
@@ -491,6 +518,174 @@
                 "teachers",
                 "1",
                 "subjects"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guardians",
+      "item": [
+        {
+          "name": "Create Guardian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Mark\",\n  \"lastName\": \"Harris\",\n  \"email\": \"mark.harris@parent.school.edu\",\n  \"phoneNumber\": \"0781234567\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Guardians",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Guardian By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Guardian",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Mark\",\n  \"lastName\": \"Harris\",\n  \"email\": \"mark.harris@parent.school.edu\",\n  \"phoneNumber\": \"0781234567\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Guardian",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Assign Students To Guardian",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentIds\": [1, 2]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/guardians/1/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "guardians",
+                "1",
+                "students"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Parent",
+      "item": [
+        {
+          "name": "Get My Children (Parent)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/parents/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "parents",
+                "me"
               ]
             }
           }

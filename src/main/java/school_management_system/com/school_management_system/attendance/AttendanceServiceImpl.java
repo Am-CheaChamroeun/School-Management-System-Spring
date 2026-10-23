@@ -87,9 +87,14 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Override
     public PageResponse<AttendanceResponse> getAll(int page, int size) {
         Pageable pageable = PageRequest.of(page - 1, size);
-        Page<Attendance> attendancePage = currentUserProvider.isStudent()
-                ? attendanceRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable)
-                : attendanceRepository.findAll(pageable);
+        Page<Attendance> attendancePage;
+        if (currentUserProvider.isStudent()) {
+            attendancePage = attendanceRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable);
+        } else if (currentUserProvider.isParent()) {
+            attendancePage = attendanceRepository.findByEnrollment_Student_IdIn(currentUserProvider.getOwnStudentIds(), pageable);
+        } else {
+            attendancePage = attendanceRepository.findAll(pageable);
+        }
         Page<AttendanceResponse> responsePage = attendancePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -120,6 +125,9 @@ public class AttendanceServiceImpl implements AttendanceService {
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own attendance records");
+        }
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only access their own children's attendance records");
         }
     }
 

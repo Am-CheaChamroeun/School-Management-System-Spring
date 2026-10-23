@@ -1,6 +1,7 @@
 package school_management_system.com.school_management_system.attendance;
 
 import java.time.LocalDate;
+import java.util.Collection;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     Page<Attendance> findByEnrollment_Student_Id(Long studentId, Pageable pageable);
+
+    Page<Attendance> findByEnrollment_Student_IdIn(Collection<Long> studentIds, Pageable pageable);
 
     long countByEnrollment_Student_Id(Long studentId);
 

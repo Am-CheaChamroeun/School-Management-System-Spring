@@ -5,4 +5,6 @@ public interface UserAccountService {
     UserAccountResponse createTeacherAccount(CreateTeacherAccountRequest request);
 
     UserAccountResponse createStudentAccount(CreateStudentAccountRequest request);
+
+    UserAccountResponse createGuardianAccount(CreateGuardianAccountRequest request);
 }

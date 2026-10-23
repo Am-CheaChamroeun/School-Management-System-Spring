@@ -1,9 +1,14 @@
 package school_management_system.com.school_management_system.common.security;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import school_management_system.com.school_management_system.guardian.Guardian;
+import school_management_system.com.school_management_system.guardian.GuardianRepository;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.teacher.Teacher;
@@ -12,19 +17,25 @@ import school_management_system.com.school_management_system.user.Role;
 import school_management_system.com.school_management_system.user.UserPrincipal;
 
 /**
- * Central place to ask "who is calling right now, and if they're a student
- * or teacher, which Student/Teacher row is theirs" - keeps that lookup out
- * of every service that needs to scope data to the logged-in user.
+ * Central place to ask "who is calling right now, and if they're a student,
+ * teacher, or parent, which Student/Teacher/Guardian row is theirs" - keeps
+ * that lookup out of every service that needs to scope data to the logged-in
+ * user.
  */
 @Component
 public class CurrentUserProvider {
 
     private final StudentRepository studentRepository;
     private final TeacherRepository teacherRepository;
+    private final GuardianRepository guardianRepository;
 
-    public CurrentUserProvider(StudentRepository studentRepository, TeacherRepository teacherRepository) {
+    public CurrentUserProvider(
+            StudentRepository studentRepository,
+            TeacherRepository teacherRepository,
+            GuardianRepository guardianRepository) {
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
+        this.guardianRepository = guardianRepository;
     }
 
     public UserPrincipal getPrincipal() {
@@ -55,5 +66,23 @@ public class CurrentUserProvider {
 
     public boolean teacherTeachesSubject(Long subjectId) {
         return teacherRepository.existsByIdAndSubjects_Id(getOwnTeacherId(), subjectId);
+    }
+
+    public boolean isParent() {
+        return getPrincipal().getRole() == Role.PARENT;
+    }
+
+    public Long getOwnGuardianId() {
+        Long userId = getPrincipal().getId();
+        return guardianRepository.findByUserId(userId)
+                .map(Guardian::getId)
+                .orElseThrow(() -> new AccessDeniedException("No guardian record linked to this account"));
+    }
+
+    public Set<Long> getOwnStudentIds() {
+        Long userId = getPrincipal().getId();
+        Guardian guardian = guardianRepository.findByUserId(userId)
+                .orElseThrow(() -> new AccessDeniedException("No guardian record linked to this account"));
+        return guardian.getStudents().stream().map(Student::getId).collect(Collectors.toSet());
     }
 }

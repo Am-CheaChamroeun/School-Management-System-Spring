@@ -94,9 +94,14 @@ public class GradeServiceImpl implements GradeService {
     @Override
     public PageResponse<GradeResponse> getAll(int page, int size) {
         Pageable pageable = PageRequest.of(page - 1, size);
-        Page<Grade> gradePage = currentUserProvider.isStudent()
-                ? gradeRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable)
-                : gradeRepository.findAll(pageable);
+        Page<Grade> gradePage;
+        if (currentUserProvider.isStudent()) {
+            gradePage = gradeRepository.findByEnrollment_Student_Id(currentUserProvider.getOwnStudentId(), pageable);
+        } else if (currentUserProvider.isParent()) {
+            gradePage = gradeRepository.findByEnrollment_Student_IdIn(currentUserProvider.getOwnStudentIds(), pageable);
+        } else {
+            gradePage = gradeRepository.findAll(pageable);
+        }
         Page<GradeResponse> responsePage = gradePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -128,6 +133,9 @@ public class GradeServiceImpl implements GradeService {
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own grades");
+        }
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only access their own children's grades");
         }
     }
 
@@ -182,6 +190,7 @@ public class GradeServiceImpl implements GradeService {
         Subject subject = enrollment.getSubject();
 
         return new GradePostedEvent(
+                student.getId(),
                 student.getEmail(),
                 student.getFirstName(),
                 student.getUser() != null ? student.getUser().getId() : null,

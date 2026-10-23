@@ -16,6 +16,9 @@ public interface StudentService {
     @PreAuthorize("hasRole('STUDENT')")
     StudentMeResponse getMe();
 
+    @PreAuthorize("hasRole('PARENT')")
+    StudentMeResponse getSummaryForGuardian(Long studentId);
+
     @PreAuthorize("hasRole('ADMIN')")
     StudentResponse update(Long id, StudentRequest request);
 

@@ -14,6 +14,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Page<Invoice> findByStudentId(Long studentId, Pageable pageable);
 
+    Page<Invoice> findByStudentIdIn(Collection<Long> studentIds, Pageable pageable);
+
     List<Invoice> findByStudentIdAndStatusIn(Long studentId, Collection<InvoiceStatus> statuses);
 
     List<Invoice> findByStatus(InvoiceStatus status);

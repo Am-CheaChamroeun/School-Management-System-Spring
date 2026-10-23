@@ -6,6 +6,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.exception.AccountAlreadyExistsException;
+import school_management_system.com.school_management_system.guardian.Guardian;
+import school_management_system.com.school_management_system.guardian.GuardianNotFoundException;
+import school_management_system.com.school_management_system.guardian.GuardianRepository;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -19,16 +22,19 @@ public class UserAccountServiceImpl implements UserAccountService {
     private final UserRepository userRepository;
     private final TeacherRepository teacherRepository;
     private final StudentRepository studentRepository;
+    private final GuardianRepository guardianRepository;
     private final PasswordEncoder passwordEncoder;
 
     public UserAccountServiceImpl(
             UserRepository userRepository,
             TeacherRepository teacherRepository,
             StudentRepository studentRepository,
+            GuardianRepository guardianRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
+        this.guardianRepository = guardianRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -60,6 +66,22 @@ public class UserAccountServiceImpl implements UserAccountService {
         User user = createUser(student.getEmail(), request.password(), Role.STUDENT);
         student.setUser(user);
         studentRepository.save(student);
+
+        return toResponse(user);
+    }
+
+    @Override
+    public UserAccountResponse createGuardianAccount(CreateGuardianAccountRequest request) {
+        Guardian guardian = guardianRepository.findById(request.guardianId())
+                .orElseThrow(() -> new GuardianNotFoundException(request.guardianId()));
+
+        if (guardian.getUser() != null) {
+            throw new AccountAlreadyExistsException("Guardian " + request.guardianId() + " already has an account");
+        }
+
+        User user = createUser(guardian.getEmail(), request.password(), Role.PARENT);
+        guardian.setUser(user);
+        guardianRepository.save(guardian);
 
         return toResponse(user);
     }

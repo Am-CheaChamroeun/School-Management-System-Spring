@@ -238,6 +238,35 @@ class StudentServiceImplTest {
     }
 
     @Test
+    void shouldReturnSummaryForGuardianWhenStudentIsTheirChild() {
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(java.util.Set.of(1L, 2L));
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(gradeRepository.findByEnrollment_Student_Id(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PageImpl<>(List.of()));
+        when(attendanceRepository.countByEnrollment_Student_Id(1L)).thenReturn(0L);
+        when(invoiceRepository.findByStudentIdAndStatusIn(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of());
+
+        StudentMeResponse result = studentService.getSummaryForGuardian(1L);
+
+        assertThat(result.getProfile().getId()).isEqualTo(1L);
+        assertThat(result.getProfile().getFirstName()).isEqualTo("Olivia");
+    }
+
+    @Test
+    void shouldDenyGuardianAccessToUnlinkedStudent() {
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(java.util.Set.of(2L, 3L));
+
+        assertThatThrownBy(() -> studentService.getSummaryForGuardian(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
     void shouldThrowWhenAssigningNonExistentClassRoom() {
         StudentRequest request = new StudentRequest();
         request.setFirstName("Noah");

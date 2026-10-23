@@ -190,3 +190,29 @@ Table submissions {
     (assignment_id, student_id) [unique]
   }
 }
+
+// user_id links a guardian to their login account (users table) - nullable,
+// since not every guardian has been given one yet.
+Table guardians {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  phone_number varchar
+  user_id bigint [unique, ref: > users.id]
+}
+
+// Join table for the Guardian <-> Student many-to-many relationship. A
+// student can have multiple guardians and a guardian can have multiple
+// children.
+Table guardian_students {
+  guardian_id bigint [not null]
+  student_id bigint [not null]
+
+  indexes {
+    (guardian_id, student_id) [pk]
+  }
+}
+
+Ref: guardian_students.guardian_id > guardians.id
+Ref: guardian_students.student_id > students.id

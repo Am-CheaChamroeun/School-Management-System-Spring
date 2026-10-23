@@ -18,6 +18,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import school_management_system.com.school_management_system.guardian.Guardian;
+import school_management_system.com.school_management_system.guardian.GuardianRepository;
 import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.notification.NotificationType;
 import school_management_system.com.school_management_system.student.Student;
@@ -31,6 +33,9 @@ class OverdueInvoiceSchedulerTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private GuardianRepository guardianRepository;
 
     @InjectMocks
     private OverdueInvoiceScheduler scheduler;
@@ -79,6 +84,31 @@ class OverdueInvoiceSchedulerTest {
 
         verify(notificationService, org.mockito.Mockito.times(1)).notify(
                 org.mockito.ArgumentMatchers.eq(55L),
+                org.mockito.ArgumentMatchers.eq(NotificationType.INVOICE_OVERDUE),
+                anyString());
+    }
+
+    @Test
+    void shouldNotifyLinkedGuardiansWithAccountsWhenInvoiceBecomesOverdue() {
+        Invoice overdueInvoice = invoice(1L, InvoiceStatus.UNPAID);
+
+        User guardianUser = new User();
+        guardianUser.setId(60L);
+
+        Guardian guardianWithAccount = new Guardian();
+        guardianWithAccount.setUser(guardianUser);
+
+        Guardian guardianWithoutAccount = new Guardian();
+
+        when(invoiceRepository.findByStatusInAndDueDateBefore(anyList(), any(LocalDate.class)))
+                .thenReturn(List.of(overdueInvoice));
+        when(guardianRepository.findByStudents_Id(1L))
+                .thenReturn(List.of(guardianWithAccount, guardianWithoutAccount));
+
+        scheduler.flagOverdueInvoices();
+
+        verify(notificationService, org.mockito.Mockito.times(1)).notify(
+                org.mockito.ArgumentMatchers.eq(60L),
                 org.mockito.ArgumentMatchers.eq(NotificationType.INVOICE_OVERDUE),
                 anyString());
     }

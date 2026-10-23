@@ -6,6 +6,8 @@ import java.util.List;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import school_management_system.com.school_management_system.guardian.Guardian;
+import school_management_system.com.school_management_system.guardian.GuardianRepository;
 import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.notification.NotificationType;
 import school_management_system.com.school_management_system.student.Student;
@@ -19,10 +21,15 @@ public class OverdueInvoiceScheduler {
 
     private final InvoiceRepository invoiceRepository;
     private final NotificationService notificationService;
+    private final GuardianRepository guardianRepository;
 
-    public OverdueInvoiceScheduler(InvoiceRepository invoiceRepository, NotificationService notificationService) {
+    public OverdueInvoiceScheduler(
+            InvoiceRepository invoiceRepository,
+            NotificationService notificationService,
+            GuardianRepository guardianRepository) {
         this.invoiceRepository = invoiceRepository;
         this.notificationService = notificationService;
+        this.guardianRepository = guardianRepository;
     }
 
     @Scheduled(cron = "0 0 1 * * *")
@@ -34,6 +41,7 @@ public class OverdueInvoiceScheduler {
         invoiceRepository.saveAll(overdue);
 
         overdue.forEach(this::notifyStudent);
+        overdue.forEach(this::notifyGuardians);
     }
 
     //   ========================= Private Helper Methods ========================
@@ -45,8 +53,21 @@ public class OverdueInvoiceScheduler {
             return;
         }
 
-        String message = "Invoice \"" + invoice.getDescription() + "\" (amount " + invoice.getAmount()
+        notificationService.notify(user.getId(), NotificationType.INVOICE_OVERDUE, overdueMessage(invoice));
+    }
+
+    private void notifyGuardians(Invoice invoice) {
+        String message = overdueMessage(invoice);
+        for (Guardian guardian : guardianRepository.findByStudents_Id(invoice.getStudent().getId())) {
+            User user = guardian.getUser();
+            if (user != null) {
+                notificationService.notify(user.getId(), NotificationType.INVOICE_OVERDUE, message);
+            }
+        }
+    }
+
+    private String overdueMessage(Invoice invoice) {
+        return "Invoice \"" + invoice.getDescription() + "\" (amount " + invoice.getAmount()
                 + ") is now overdue. Due date was " + invoice.getDueDate() + ".";
-        notificationService.notify(user.getId(), NotificationType.INVOICE_OVERDUE, message);
     }
 }

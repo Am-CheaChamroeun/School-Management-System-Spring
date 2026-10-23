@@ -56,9 +56,14 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     public PageResponse<InvoiceResponse> getAll(int page, int size) {
         Pageable pageable = PageRequest.of(page - 1, size);
-        Page<Invoice> invoicePage = currentUserProvider.isStudent()
-                ? invoiceRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable)
-                : invoiceRepository.findAll(pageable);
+        Page<Invoice> invoicePage;
+        if (currentUserProvider.isStudent()) {
+            invoicePage = invoiceRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable);
+        } else if (currentUserProvider.isParent()) {
+            invoicePage = invoiceRepository.findByStudentIdIn(currentUserProvider.getOwnStudentIds(), pageable);
+        } else {
+            invoicePage = invoiceRepository.findAll(pageable);
+        }
         Page<InvoiceResponse> responsePage = invoicePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -93,6 +98,9 @@ public class InvoiceServiceImpl implements InvoiceService {
     private void assertCanAccess(Long studentId) {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own invoices");
+        }
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only access their own children's invoices");
         }
     }
 

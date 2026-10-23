@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
@@ -99,14 +100,18 @@ public class StudentServiceImpl implements StudentService {
         Long studentId = currentUserProvider.getOwnStudentId();
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new StudentNotFoundException(studentId));
+        return buildMeResponse(student);
+    }
 
-        StudentMeResponse response = new StudentMeResponse();
-        response.setProfile(toResponse(student));
-        response.setWeeklyTimetable(buildWeeklyTimetable(student));
-        response.setRecentGrades(buildRecentGrades(studentId));
-        response.setAttendanceRate(computeAttendanceRate(studentId));
-        response.setOutstandingInvoices(buildOutstandingInvoices(studentId));
-        return response;
+    @Override
+    public StudentMeResponse getSummaryForGuardian(Long studentId) {
+        if (!currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only view their own children's summaries");
+        }
+
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new StudentNotFoundException(studentId));
+        return buildMeResponse(student);
     }
 
     @Override
@@ -138,6 +143,17 @@ public class StudentServiceImpl implements StudentService {
         }
         return classRoomRepository.findById(classRoomId)
                 .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
+    }
+
+    private StudentMeResponse buildMeResponse(Student student) {
+        Long studentId = student.getId();
+        StudentMeResponse response = new StudentMeResponse();
+        response.setProfile(toResponse(student));
+        response.setWeeklyTimetable(buildWeeklyTimetable(student));
+        response.setRecentGrades(buildRecentGrades(studentId));
+        response.setAttendanceRate(computeAttendanceRate(studentId));
+        response.setOutstandingInvoices(buildOutstandingInvoices(studentId));
+        return response;
     }
 
     private List<TimetableResponse> buildWeeklyTimetable(Student student) {

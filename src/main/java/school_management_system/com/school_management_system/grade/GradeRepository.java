@@ -11,6 +11,8 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
 
     Page<Grade> findByEnrollment_Student_Id(Long studentId, Pageable pageable);
 
+    Page<Grade> findByEnrollment_Student_IdIn(Collection<Long> studentIds, Pageable pageable);
+
     boolean existsByEnrollment_Id(Long enrollmentId);
 
     List<Grade> findByEnrollment_IdIn(Collection<Long> enrollmentIds);
