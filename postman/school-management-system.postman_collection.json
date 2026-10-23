@@ -255,6 +255,23 @@
           }
         },
         {
+          "name": "Get Available Subjects (Student)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/subjects/available",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "subjects",
+                "available"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Subject By Id",
           "request": {
             "method": "GET",
@@ -763,6 +780,33 @@
           }
         },
         {
+          "name": "Self Enroll (Student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments/self",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "enrollments",
+                "self"
+              ]
+            }
+          }
+        },
+        {
           "name": "Get All Enrollments",
           "request": {
             "method": "GET",
@@ -971,6 +1015,42 @@
                 "terms",
                 "1",
                 "activate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Open Registration",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/open-registration",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "open-registration"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Close Registration",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/close-registration",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "close-registration"
               ]
             }
           }

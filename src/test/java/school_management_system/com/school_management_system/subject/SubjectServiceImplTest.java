@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -17,11 +18,26 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.enrollment.Enrollment;
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.term.NoCurrentTermException;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermRepository;
 
 @ExtendWith(MockitoExtension.class)
 class SubjectServiceImplTest {
     @Mock
     private SubjectRepository subjectRepository;
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private TermRepository termRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private SubjectServiceImpl subjectService;
@@ -98,5 +114,39 @@ class SubjectServiceImplTest {
         verify(subjectRepository).deleteById(1L);
     }
 
+    @Test
+    void shouldExcludeSubjectsTheStudentIsAlreadyEnrolledInForCurrentTerm() {
+        Subject math = new Subject();
+        math.setId(1L);
+        math.setName("Mathematics");
 
+        Subject science = new Subject();
+        science.setId(2L);
+        science.setName("Science");
+
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+
+        Enrollment existingEnrollment = new Enrollment();
+        existingEnrollment.setSubject(math);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(currentUserProvider.getOwnStudentId()).thenReturn(10L);
+        when(enrollmentRepository.findByStudent_IdAndTerm_Id(10L, 5L)).thenReturn(List.of(existingEnrollment));
+        when(subjectRepository.findAll()).thenReturn(List.of(math, science));
+
+        List<SubjectResponse> result = subjectService.getAvailableForCurrentStudent();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo(2L);
+    }
+
+    @Test
+    void shouldThrowWhenCheckingAvailabilityWithNoCurrentTerm() {
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> subjectService.getAvailableForCurrentStudent())
+                .isInstanceOf(NoCurrentTermException.class);
+    }
 }

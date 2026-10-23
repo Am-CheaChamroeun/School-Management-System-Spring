@@ -134,4 +134,29 @@ class TermServiceImplTest {
 
         verify(termRepository).deleteById(1L);
     }
+
+    @Test
+    void shouldOpenRegistration() {
+        Term term = buildTerm(1L, true);
+
+        when(termRepository.findById(1L)).thenReturn(Optional.of(term));
+        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TermResponse result = termService.openRegistration(1L);
+
+        assertThat(result.isRegistrationOpen()).isTrue();
+    }
+
+    @Test
+    void shouldCloseRegistration() {
+        Term term = buildTerm(1L, true);
+        term.setRegistrationOpen(true);
+
+        when(termRepository.findById(1L)).thenReturn(Optional.of(term));
+        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        TermResponse result = termService.closeRegistration(1L);
+
+        assertThat(result.isRegistrationOpen()).isFalse();
+    }
 }

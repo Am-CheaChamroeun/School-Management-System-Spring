@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.enrollment;
 
+import java.time.LocalDate;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -15,6 +17,7 @@ import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
 import school_management_system.com.school_management_system.teacher.SubjectSummary;
+import school_management_system.com.school_management_system.term.NoCurrentTermException;
 import school_management_system.com.school_management_system.term.Term;
 import school_management_system.com.school_management_system.term.TermNotFoundException;
 import school_management_system.com.school_management_system.term.TermRepository;
@@ -49,6 +52,32 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         enrollment.setTerm(findTerm(request.getTermId()));
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
+
+        Enrollment saved = enrollmentRepository.save(enrollment);
+        return toResponse(saved);
+    }
+
+    @Override
+    public EnrollmentResponse selfEnroll(SelfEnrollmentRequest request) {
+        Term currentTerm = termRepository.findByCurrentTrue()
+                .orElseThrow(NoCurrentTermException::new);
+        if (!currentTerm.isRegistrationOpen()) {
+            throw new RegistrationClosedException();
+        }
+
+        Long studentId = currentUserProvider.getOwnStudentId();
+        Subject subject = findSubject(request.getSubjectId());
+
+        if (enrollmentRepository.existsByStudent_IdAndSubject_IdAndTerm_Id(studentId, subject.getId(), currentTerm.getId())) {
+            throw new AlreadyEnrolledException(subject.getId());
+        }
+
+        Enrollment enrollment = new Enrollment();
+        enrollment.setStudent(findStudent(studentId));
+        enrollment.setSubject(subject);
+        enrollment.setTerm(currentTerm);
+        enrollment.setEnrolledDate(LocalDate.now());
+        enrollment.setStatus(EnrollmentStatus.ACTIVE);
 
         Enrollment saved = enrollmentRepository.save(enrollment);
         return toResponse(saved);

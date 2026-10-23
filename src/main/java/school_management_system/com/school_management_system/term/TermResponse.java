@@ -11,4 +11,5 @@ public class TermResponse {
     private LocalDate startDate;
     private LocalDate endDate;
     private boolean current;
+    private boolean registrationOpen;
 }

@@ -1,18 +1,37 @@
 package school_management_system.com.school_management_system.subject;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.term.NoCurrentTermException;
+import school_management_system.com.school_management_system.term.Term;
+import school_management_system.com.school_management_system.term.TermRepository;
 
 @Service
 public class SubjectServiceImpl implements SubjectService {
 
     private final SubjectRepository subjectRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final TermRepository termRepository;
+    private final CurrentUserProvider currentUserProvider;
 
-    public SubjectServiceImpl(SubjectRepository subjectRepository) {
+    public SubjectServiceImpl(
+            SubjectRepository subjectRepository,
+            EnrollmentRepository enrollmentRepository,
+            TermRepository termRepository,
+            CurrentUserProvider currentUserProvider) {
         this.subjectRepository = subjectRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.termRepository = termRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @Override
@@ -56,6 +75,23 @@ public class SubjectServiceImpl implements SubjectService {
     @Override
     public void delete(Long id) {
         subjectRepository.deleteById(id);
+    }
+
+    @Override
+    public List<SubjectResponse> getAvailableForCurrentStudent() {
+        Term currentTerm = termRepository.findByCurrentTrue()
+                .orElseThrow(NoCurrentTermException::new);
+
+        Long studentId = currentUserProvider.getOwnStudentId();
+        Set<Long> enrolledSubjectIds = enrollmentRepository.findByStudent_IdAndTerm_Id(studentId, currentTerm.getId())
+                .stream()
+                .map(enrollment -> enrollment.getSubject().getId())
+                .collect(Collectors.toSet());
+
+        return subjectRepository.findAll().stream()
+                .filter(subject -> !enrolledSubjectIds.contains(subject.getId()))
+                .map(this::toResponse)
+                .toList();
     }
 
     //   ========================= Private Helper Methods ========================

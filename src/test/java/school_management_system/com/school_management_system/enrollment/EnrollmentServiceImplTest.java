@@ -28,6 +28,7 @@ import school_management_system.com.school_management_system.student.StudentRepo
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
+import school_management_system.com.school_management_system.term.NoCurrentTermException;
 import school_management_system.com.school_management_system.term.Term;
 import school_management_system.com.school_management_system.term.TermNotFoundException;
 import school_management_system.com.school_management_system.term.TermRepository;
@@ -208,6 +209,92 @@ class EnrollmentServiceImplTest {
         assertThatThrownBy(() -> enrollmentService.create(request))
                 .isInstanceOf(SubjectNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldSelfEnrollInSubjectForCurrentTerm() {
+        SelfEnrollmentRequest request = new SelfEnrollmentRequest();
+        request.setSubjectId(10L);
+
+        Student student = new Student();
+        student.setId(1L);
+        student.setFirstName("Olivia");
+        student.setLastName("Harris");
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+        subject.setName("Mathematics");
+
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+        currentTerm.setRegistrationOpen(true);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndTerm_Id(1L, 10L, 5L)).thenReturn(false);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        EnrollmentResponse result = enrollmentService.selfEnroll(request);
+
+        assertThat(result.getStudent().getId()).isEqualTo(1L);
+        assertThat(result.getSubject().getId()).isEqualTo(10L);
+        assertThat(result.getTerm().getId()).isEqualTo(5L);
+        assertThat(result.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+        assertThat(result.getEnrolledDate()).isEqualTo(LocalDate.now());
+    }
+
+    @Test
+    void shouldThrowWhenSelfEnrollingWithNoCurrentTerm() {
+        SelfEnrollmentRequest request = new SelfEnrollmentRequest();
+        request.setSubjectId(10L);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> enrollmentService.selfEnroll(request))
+                .isInstanceOf(NoCurrentTermException.class);
+    }
+
+    @Test
+    void shouldThrowWhenRegistrationIsClosed() {
+        SelfEnrollmentRequest request = new SelfEnrollmentRequest();
+        request.setSubjectId(10L);
+
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+        currentTerm.setRegistrationOpen(false);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+
+        assertThatThrownBy(() -> enrollmentService.selfEnroll(request))
+                .isInstanceOf(RegistrationClosedException.class);
+    }
+
+    @Test
+    void shouldThrowWhenSelfEnrollingInSameSubjectTwice() {
+        SelfEnrollmentRequest request = new SelfEnrollmentRequest();
+        request.setSubjectId(10L);
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+        currentTerm.setRegistrationOpen(true);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndTerm_Id(1L, 10L, 5L)).thenReturn(true);
+
+        assertThatThrownBy(() -> enrollmentService.selfEnroll(request))
+                .isInstanceOf(AlreadyEnrolledException.class);
+
+        verify(enrollmentRepository, never()).save(any(Enrollment.class));
     }
 
     @Test

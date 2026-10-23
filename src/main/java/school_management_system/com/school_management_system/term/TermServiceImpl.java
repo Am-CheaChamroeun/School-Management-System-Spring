@@ -80,6 +80,20 @@ public class TermServiceImpl implements TermService {
         return toResponse(saved);
     }
 
+    @Override
+    public TermResponse openRegistration(Long id) {
+        Term term = findTerm(id);
+        term.setRegistrationOpen(true);
+        return toResponse(termRepository.save(term));
+    }
+
+    @Override
+    public TermResponse closeRegistration(Long id) {
+        Term term = findTerm(id);
+        term.setRegistrationOpen(false);
+        return toResponse(termRepository.save(term));
+    }
+
     //   ========================= Private Helper Methods ========================
 
     private void validateDateRange(TermRequest request) {
@@ -100,6 +114,7 @@ public class TermServiceImpl implements TermService {
         response.setStartDate(term.getStartDate());
         response.setEndDate(term.getEndDate());
         response.setCurrent(term.isCurrent());
+        response.setRegistrationOpen(term.isRegistrationOpen());
         return response;
     }
 }

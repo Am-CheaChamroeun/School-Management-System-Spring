@@ -23,4 +23,10 @@ public interface TermService {
 
     @PreAuthorize("hasRole('ADMIN')")
     TermResponse activate(Long id);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    TermResponse openRegistration(Long id);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    TermResponse closeRegistration(Long id);
 }

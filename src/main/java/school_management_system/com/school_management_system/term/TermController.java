@@ -58,4 +58,14 @@ public class TermController {
     public TermResponse activate(@PathVariable Long id) {
         return termService.activate(id);
     }
+
+    @PatchMapping("/{id}/open-registration")
+    public TermResponse openRegistration(@PathVariable Long id) {
+        return termService.openRegistration(id);
+    }
+
+    @PatchMapping("/{id}/close-registration")
+    public TermResponse closeRegistration(@PathVariable Long id) {
+        return termService.closeRegistration(id);
+    }
 }

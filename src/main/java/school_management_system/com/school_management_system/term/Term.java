@@ -30,4 +30,6 @@ public class Term {
 
     @Column(name = "is_current")
     private boolean current;
+
+    private boolean registrationOpen;
 }

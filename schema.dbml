@@ -74,13 +74,16 @@ Table enrollments {
 }
 
 // Exactly one Term can have is_current = true at a time - enforced in
-// TermServiceImpl.activate(), not the DB.
+// TermServiceImpl.activate(), not the DB. registration_open gates
+// self-service enrollment (POST /api/enrollments/self) independently of
+// which term is current.
 Table terms {
   id bigint [pk, increment]
   name varchar [not null]
   start_date date [not null]
   end_date date [not null]
   is_current boolean [not null, default: false]
+  registration_open boolean [not null, default: false]
 }
 
 // Attendance hangs off Enrollment rather than Student+Subject directly,

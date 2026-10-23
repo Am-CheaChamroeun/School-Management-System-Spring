@@ -9,6 +9,9 @@ public interface EnrollmentService {
     @PreAuthorize("hasRole('ADMIN')")
     EnrollmentResponse create(EnrollmentRequest request);
 
+    @PreAuthorize("hasRole('STUDENT')")
+    EnrollmentResponse selfEnroll(SelfEnrollmentRequest request);
+
     EnrollmentResponse getById(Long id);
 
     PageResponse<EnrollmentResponse> getAll(int page, int size);

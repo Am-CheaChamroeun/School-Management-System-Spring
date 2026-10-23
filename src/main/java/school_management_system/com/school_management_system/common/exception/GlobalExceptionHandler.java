@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
+import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
+import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
@@ -66,6 +68,24 @@ public class GlobalExceptionHandler {
                 "Bad Request",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(RegistrationClosedException.class)
+    public ResponseEntity<ErrorResponse> handleRegistrationClosed(RegistrationClosedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(AlreadyEnrolledException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyEnrolled(AlreadyEnrolledException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
     @ExceptionHandler(InvalidTermDateRangeException.class)

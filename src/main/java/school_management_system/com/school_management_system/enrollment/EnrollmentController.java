@@ -28,6 +28,11 @@ public class EnrollmentController {
         return enrollmentService.create(request);
     }
 
+    @PostMapping("/self")
+    public EnrollmentResponse selfEnroll(@Valid @RequestBody SelfEnrollmentRequest request) {
+        return enrollmentService.selfEnroll(request);
+    }
+
     @GetMapping("/{id}")
     public EnrollmentResponse getById(@PathVariable Long id) {
         return enrollmentService.getById(id);

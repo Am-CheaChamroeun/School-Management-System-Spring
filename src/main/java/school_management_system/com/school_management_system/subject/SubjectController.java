@@ -30,6 +30,11 @@ public class SubjectController {
         return subjectService.create(request);
     }
 
+    @GetMapping("/available")
+    public List<SubjectResponse> getAvailable() {
+        return subjectService.getAvailableForCurrentStudent();
+    }
+
     @GetMapping("/{id}")
     public SubjectResponse getById(@PathVariable Long id) {
         return subjectService.getById(id);
