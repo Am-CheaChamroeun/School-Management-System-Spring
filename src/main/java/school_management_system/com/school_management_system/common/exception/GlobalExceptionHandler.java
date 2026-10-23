@@ -10,6 +10,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import school_management_system.com.school_management_system.assignment.AlreadySubmittedException;
+import school_management_system.com.school_management_system.assignment.AssignmentTeacherNotQualifiedException;
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
@@ -81,6 +83,24 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AlreadyEnrolledException.class)
     public ResponseEntity<ErrorResponse> handleAlreadyEnrolled(AlreadyEnrolledException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(AssignmentTeacherNotQualifiedException.class)
+    public ResponseEntity<ErrorResponse> handleAssignmentTeacherNotQualified(AssignmentTeacherNotQualifiedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(AlreadySubmittedException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadySubmitted(AlreadySubmittedException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",

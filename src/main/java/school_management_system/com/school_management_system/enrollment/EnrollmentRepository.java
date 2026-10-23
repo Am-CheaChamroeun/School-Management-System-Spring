@@ -21,4 +21,6 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findByStudent_IdAndTerm_Id(Long studentId, Long termId);
 
     boolean existsByStudent_IdAndSubject_IdAndTerm_Id(Long studentId, Long subjectId, Long termId);
+
+    List<Enrollment> findByStudent_IdAndStatus(Long studentId, EnrollmentStatus status);
 }

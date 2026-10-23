@@ -164,3 +164,29 @@ Table in_app_notifications {
   read boolean [not null, default: false]
   created_at timestamp [not null]
 }
+
+Table assignments {
+  id bigint [pk, increment]
+  subject_id bigint [not null, ref: > subjects.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  title varchar [not null]
+  description varchar
+  due_date date [not null]
+}
+
+// A student can only submit once per assignment - resubmission isn't
+// supported, matching the "full recipe, no scope creep" approach for this
+// feature. status (ON_TIME/LATE) is computed at submission time from
+// submitted_at vs. the assignment's due_date, not supplied by the client.
+Table submissions {
+  id bigint [pk, increment]
+  assignment_id bigint [not null, ref: > assignments.id]
+  student_id bigint [not null, ref: > students.id]
+  content varchar [not null]
+  submitted_at timestamp [not null]
+  status varchar [not null]
+
+  indexes {
+    (assignment_id, student_id) [unique]
+  }
+}
