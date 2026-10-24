@@ -15,9 +15,11 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
@@ -34,6 +36,9 @@ class RolloverServiceImplTest {
 
     @Mock
     private StudentRepository studentRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private RolloverServiceImpl rolloverService;
@@ -96,6 +101,12 @@ class RolloverServiceImplTest {
         assertThat(tenthGrader.getClassRoom()).isNull();
         assertThat(tenthGrader.getStatus()).isEqualTo(StudentStatus.GRADUATED);
         verify(studentRepository).saveAll(List.of(ninthGrader, tenthGrader));
+
+        ArgumentCaptor<RolloverCompletedEvent> eventCaptor = ArgumentCaptor.forClass(RolloverCompletedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().entries())
+                .extracting(RolloverCompletedEvent.Entry::newClassRoomName)
+                .containsExactly("Grade 10 - A", null);
     }
 
     @Test
@@ -145,6 +156,7 @@ class RolloverServiceImplTest {
         RolloverRequest request = plan(List.of(mapping(9L, 10L)), List.of(), Set.of());
 
         RolloverResponse preview = rolloverService.preview(request);
+        verify(eventPublisher, never()).publishEvent(any());
         assertThat(preview.getCapacityIssues()).hasSize(1);
         assertThat(preview.getCapacityIssues().get(0).getStudentCountAfterRollover()).isEqualTo(3);
 

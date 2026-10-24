@@ -11,7 +11,8 @@ public interface StudentService {
 
     StudentResponse getById(Long id);
 
-    PageResponse<StudentResponse> getAll(int page, int size);
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    PageResponse<StudentResponse> getAll(StudentStatus status, int page, int size);
 
     @PreAuthorize("hasRole('STUDENT')")
     StudentMeResponse getMe();

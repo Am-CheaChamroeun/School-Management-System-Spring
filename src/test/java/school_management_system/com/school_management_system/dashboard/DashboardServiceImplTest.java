@@ -26,6 +26,7 @@ import school_management_system.com.school_management_system.invoice.Invoice;
 import school_management_system.com.school_management_system.invoice.InvoiceRepository;
 import school_management_system.com.school_management_system.invoice.InvoiceStatus;
 import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.student.StudentStatus;
 import school_management_system.com.school_management_system.teacher.TeacherRepository;
 import school_management_system.com.school_management_system.term.Term;
 import school_management_system.com.school_management_system.term.TermRepository;
@@ -77,7 +78,7 @@ class DashboardServiceImplTest {
         currentTerm.setId(5L);
         currentTerm.setCurrent(true);
 
-        when(studentRepository.count()).thenReturn(120L);
+        when(studentRepository.countByStatus(StudentStatus.ACTIVE)).thenReturn(120L);
         when(teacherRepository.count()).thenReturn(15L);
         when(classRoomRepository.count()).thenReturn(8L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
@@ -100,7 +101,7 @@ class DashboardServiceImplTest {
 
     @Test
     void shouldReturnZeroActiveEnrollmentsWhenNoCurrentTermIsSet() {
-        when(studentRepository.count()).thenReturn(0L);
+        when(studentRepository.countByStatus(StudentStatus.ACTIVE)).thenReturn(0L);
         when(teacherRepository.count()).thenReturn(0L);
         when(classRoomRepository.count()).thenReturn(0L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
@@ -114,7 +115,7 @@ class DashboardServiceImplTest {
 
     @Test
     void shouldReturnNullAttendanceRateWhenNoRecordsThisWeek() {
-        when(studentRepository.count()).thenReturn(0L);
+        when(studentRepository.countByStatus(StudentStatus.ACTIVE)).thenReturn(0L);
         when(teacherRepository.count()).thenReturn(0L);
         when(classRoomRepository.count()).thenReturn(0L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());

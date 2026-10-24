@@ -835,7 +835,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/students?page=1&size=10",
+              "raw": "{{baseUrl}}/api/students?status=ACTIVE&page=1&size=10",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -844,6 +844,11 @@
                 "students"
               ],
               "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "description": "ACTIVE (default) or GRADUATED"
+                },
                 {
                   "key": "page",
                   "value": "1"

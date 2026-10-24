@@ -18,6 +18,7 @@ import school_management_system.com.school_management_system.invoice.Invoice;
 import school_management_system.com.school_management_system.invoice.InvoiceRepository;
 import school_management_system.com.school_management_system.invoice.InvoiceStatus;
 import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.student.StudentStatus;
 import school_management_system.com.school_management_system.teacher.TeacherRepository;
 import school_management_system.com.school_management_system.term.Term;
 import school_management_system.com.school_management_system.term.TermRepository;
@@ -55,7 +56,7 @@ public class DashboardServiceImpl implements DashboardService {
         List<Invoice> overdueInvoices = invoiceRepository.findByStatus(InvoiceStatus.OVERDUE);
 
         AdminDashboardResponse response = new AdminDashboardResponse();
-        response.setTotalStudents(studentRepository.count());
+        response.setTotalStudents(studentRepository.countByStatus(StudentStatus.ACTIVE));
         response.setTotalTeachers(teacherRepository.count());
         response.setTotalClassRooms(classRoomRepository.count());
         response.setActiveEnrollments(countActiveEnrollmentsThisTerm());

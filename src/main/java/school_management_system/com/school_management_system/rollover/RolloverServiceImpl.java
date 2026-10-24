@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +35,15 @@ public class RolloverServiceImpl implements RolloverService {
 
     private final ClassRoomRepository classRoomRepository;
     private final StudentRepository studentRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public RolloverServiceImpl(ClassRoomRepository classRoomRepository, StudentRepository studentRepository) {
+    public RolloverServiceImpl(
+            ClassRoomRepository classRoomRepository,
+            StudentRepository studentRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.classRoomRepository = classRoomRepository;
         this.studentRepository = studentRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -56,16 +62,20 @@ public class RolloverServiceImpl implements RolloverService {
         }
 
         List<Student> changed = new ArrayList<>();
+        List<RolloverCompletedEvent.Entry> entries = new ArrayList<>();
         for (PlannedMove move : plan.moves()) {
             move.student().setClassRoom(move.target());
             changed.add(move.student());
+            entries.add(toEventEntry(move.student(), move.target().getName()));
         }
         for (Student graduate : plan.graduates()) {
             graduate.setClassRoom(null);
             graduate.setStatus(StudentStatus.GRADUATED);
             changed.add(graduate);
+            entries.add(toEventEntry(graduate, null));
         }
         studentRepository.saveAll(changed);
+        eventPublisher.publishEvent(new RolloverCompletedEvent(entries));
 
         plan.response().setExecuted(true);
         return plan.response();
@@ -234,6 +244,11 @@ public class RolloverServiceImpl implements RolloverService {
         return students.stream()
                 .filter(student -> !heldBackIds.contains(student.getId()))
                 .toList();
+    }
+
+    private RolloverCompletedEvent.Entry toEventEntry(Student student, String newClassRoomName) {
+        Long userId = student.getUser() != null ? student.getUser().getId() : null;
+        return new RolloverCompletedEvent.Entry(student.getId(), userId, student.getFirstName(), newClassRoomName);
     }
 
     private ClassRoomSummary summaryOf(ClassRoom classRoom) {

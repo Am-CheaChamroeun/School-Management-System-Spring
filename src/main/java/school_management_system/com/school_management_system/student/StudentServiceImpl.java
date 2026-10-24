@@ -85,12 +85,13 @@ public class StudentServiceImpl implements StudentService {
     public StudentResponse getById(Long id) {
         Student student = studentRepository.findById(id)
                 .orElseThrow(() -> new StudentNotFoundException(id));
+        assertCanAccess(id);
         return toResponse(student);
     }
 
     @Override
-    public PageResponse<StudentResponse> getAll(int page, int size) {
-        Page<Student> studentPage = studentRepository.findAll(PageRequest.of(page - 1, size));
+    public PageResponse<StudentResponse> getAll(StudentStatus status, int page, int size) {
+        Page<Student> studentPage = studentRepository.findByStatus(status, PageRequest.of(page - 1, size));
         Page<StudentResponse> responsePage = studentPage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -148,6 +149,15 @@ public class StudentServiceImpl implements StudentService {
     }
 
     //   ========================= Private Helper Methods ========================
+
+    private void assertCanAccess(Long studentId) {
+        if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
+            throw new AccessDeniedException("Students can only access their own profile");
+        }
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only access their own children's profiles");
+        }
+    }
 
     private ClassRoom resolveClassRoom(Long classRoomId) {
         if (classRoomId == null) {

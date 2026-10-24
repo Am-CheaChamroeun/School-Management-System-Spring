@@ -13,6 +13,7 @@ import school_management_system.com.school_management_system.common.security.Cur
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.student.StudentStatus;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
@@ -47,7 +48,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public EnrollmentResponse create(EnrollmentRequest request) {
         Enrollment enrollment = new Enrollment();
-        enrollment.setStudent(findStudent(request.getStudentId()));
+        enrollment.setStudent(findActiveStudent(request.getStudentId()));
         enrollment.setSubject(findSubject(request.getSubjectId()));
         enrollment.setTerm(findTerm(request.getTermId()));
         enrollment.setEnrolledDate(request.getEnrolledDate());
@@ -73,7 +74,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         }
 
         Enrollment enrollment = new Enrollment();
-        enrollment.setStudent(findStudent(studentId));
+        enrollment.setStudent(findActiveStudent(studentId));
         enrollment.setSubject(subject);
         enrollment.setTerm(currentTerm);
         enrollment.setEnrolledDate(LocalDate.now());
@@ -94,9 +95,14 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public PageResponse<EnrollmentResponse> getAll(int page, int size) {
         Pageable pageable = PageRequest.of(page - 1, size);
-        Page<Enrollment> enrollmentPage = currentUserProvider.isStudent()
-                ? enrollmentRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable)
-                : enrollmentRepository.findAll(pageable);
+        Page<Enrollment> enrollmentPage;
+        if (currentUserProvider.isStudent()) {
+            enrollmentPage = enrollmentRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable);
+        } else if (currentUserProvider.isParent()) {
+            enrollmentPage = enrollmentRepository.findByStudent_IdIn(currentUserProvider.getOwnStudentIds(), pageable);
+        } else {
+            enrollmentPage = enrollmentRepository.findAll(pageable);
+        }
         Page<EnrollmentResponse> responsePage = enrollmentPage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
@@ -127,11 +133,24 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (currentUserProvider.isStudent() && !studentId.equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own enrollments");
         }
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Parents can only access their own children's enrollments");
+        }
     }
 
     private Student findStudent(Long studentId) {
         return studentRepository.findById(studentId)
                 .orElseThrow(() -> new StudentNotFoundException(studentId));
+    }
+
+    // Only for new enrollments - editing an old enrollment of a since-graduated
+    // student (e.g. marking it COMPLETED) must still work, so update() uses findStudent.
+    private Student findActiveStudent(Long studentId) {
+        Student student = findStudent(studentId);
+        if (student.getStatus() != StudentStatus.ACTIVE) {
+            throw new StudentNotActiveException(studentId, student.getStatus());
+        }
+        return student;
     }
 
     private Subject findSubject(Long subjectId) {

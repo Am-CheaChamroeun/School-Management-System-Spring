@@ -20,6 +20,7 @@ import school_management_system.com.school_management_system.auth.InvalidPasswor
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
+import school_management_system.com.school_management_system.enrollment.StudentNotActiveException;
 import school_management_system.com.school_management_system.examperiod.ExamPeriodOutsideTermRangeException;
 import school_management_system.com.school_management_system.examperiod.InvalidExamPeriodDateRangeException;
 import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
@@ -294,6 +295,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RolloverCapacityExceededException.class)
     public ResponseEntity<ErrorResponse> handleRolloverCapacityExceeded(RolloverCapacityExceededException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(StudentNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleStudentNotActive(StudentNotActiveException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",

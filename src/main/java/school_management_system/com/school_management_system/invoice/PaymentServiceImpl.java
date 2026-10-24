@@ -67,6 +67,10 @@ public class PaymentServiceImpl implements PaymentService {
                 && !invoice.getStudent().getId().equals(currentUserProvider.getOwnStudentId())) {
             throw new AccessDeniedException("Students can only access their own payments");
         }
+        if (currentUserProvider.isParent()
+                && !currentUserProvider.getOwnStudentIds().contains(invoice.getStudent().getId())) {
+            throw new AccessDeniedException("Parents can only access their own children's payments");
+        }
 
         return paymentRepository.findByInvoiceId(invoiceId).stream()
                 .map(this::toResponse)
