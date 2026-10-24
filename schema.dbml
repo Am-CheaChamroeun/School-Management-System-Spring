@@ -310,3 +310,32 @@ Table absence_excuses {
   created_at timestamp [not null]
   decided_at timestamp
 }
+
+// Always one parent (guardian) and one teacher, about one student. Each side
+// has its own read marker; sending a message also moves the sender's marker,
+// so "unread" = messages newer than my marker. last_message_at is copied from
+// the newest message so the inbox can sort without reading messages.
+Table conversations {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  guardian_id bigint [not null, ref: > guardians.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  subject varchar [not null]
+  created_at timestamp [not null]
+  last_message_at timestamp [not null]
+  guardian_last_read_at timestamp
+  teacher_last_read_at timestamp
+}
+
+Table messages {
+  id bigint [pk, increment]
+  conversation_id bigint [not null, ref: > conversations.id]
+  sender_role varchar [not null]
+  sender_user_id bigint [not null, ref: > users.id]
+  body varchar [not null]
+  sent_at timestamp [not null]
+
+  indexes {
+    (conversation_id, sent_at)
+  }
+}

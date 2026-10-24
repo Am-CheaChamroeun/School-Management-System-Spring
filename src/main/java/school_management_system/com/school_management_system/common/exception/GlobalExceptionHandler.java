@@ -26,6 +26,7 @@ import school_management_system.com.school_management_system.examperiod.InvalidE
 import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
 import school_management_system.com.school_management_system.holiday.InvalidHolidayDateRangeException;
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
+import school_management_system.com.school_management_system.messaging.InvalidConversationRequestException;
 import school_management_system.com.school_management_system.rollover.InvalidRolloverRequestException;
 import school_management_system.com.school_management_system.rollover.RolloverCapacityExceededException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
@@ -309,6 +310,15 @@ public class GlobalExceptionHandler {
                 "Conflict",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidConversationRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidConversationRequest(InvalidConversationRequestException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
     // @PreAuthorize throws this from inside the controller call (via AOP), so it
