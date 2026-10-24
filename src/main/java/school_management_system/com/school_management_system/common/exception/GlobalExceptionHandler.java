@@ -10,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import school_management_system.com.school_management_system.absence.AbsenceExcuseAlreadyDecidedException;
+import school_management_system.com.school_management_system.absence.InvalidAbsenceExcuseDateRangeException;
+import school_management_system.com.school_management_system.announcement.InvalidAnnouncementAudienceException;
 import school_management_system.com.school_management_system.assignment.AlreadySubmittedException;
 import school_management_system.com.school_management_system.assignment.AssignmentTeacherNotQualifiedException;
 import school_management_system.com.school_management_system.attendance.BulkAttendanceSubjectMismatchException;
@@ -249,6 +252,33 @@ public class GlobalExceptionHandler {
                 "Bad Request",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAnnouncementAudienceException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAnnouncementAudience(InvalidAnnouncementAudienceException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAbsenceExcuseDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAbsenceExcuseDateRange(InvalidAbsenceExcuseDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(AbsenceExcuseAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleAbsenceExcuseAlreadyDecided(AbsenceExcuseAlreadyDecidedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
     // @PreAuthorize throws this from inside the controller call (via AOP), so it

@@ -10,4 +10,6 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
     Optional<Guardian> findByUserId(Long userId);
 
     List<Guardian> findByStudents_Id(Long studentId);
+
+    List<Guardian> findByStudents_ClassRoom_Id(Long classRoomId);
 }

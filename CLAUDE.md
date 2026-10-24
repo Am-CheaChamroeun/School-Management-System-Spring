@@ -35,7 +35,7 @@ docker compose down              # stop Postgres
 
 ## Tech stack
 
-- Java 17
+- Java 17 (compile target; builds fine on newer JDKs, e.g. 26 — Lombok is registered explicitly as an annotation processor in `pom.xml` because JDK 23+ stopped running classpath processors automatically)
 - Spring Boot 4.1.1 (via `spring-boot-starter-parent`)
 - Dependencies currently declared: `spring-boot-starter` (core), `spring-boot-starter-data-jpa`, `postgresql` (JDBC driver, runtime scope), and `spring-boot-starter-test` (test scope) — no web (`spring-boot-starter-web`) or security starter has been added yet.
 - Build tool: Maven (wrapper committed at `./mvnw` / `./mvnw.cmd`)
