@@ -1130,6 +1130,65 @@
       ]
     },
     {
+      "name": "Year Rollover",
+      "item": [
+        {
+          "name": "Preview Year Rollover (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/rollover/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rollover",
+                "preview"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Execute Year Rollover (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/rollover/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rollover",
+                "execute"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Enrollments",
       "item": [
         {

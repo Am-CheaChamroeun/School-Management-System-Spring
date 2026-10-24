@@ -294,6 +294,7 @@ public class StudentServiceImpl implements StudentService {
         if (classRoom != null) {
             response.setClassRoom(new ClassRoomSummary(classRoom.getId(), classRoom.getName()));
         }
+        response.setStatus(student.getStatus());
         return response;
     }
 }

@@ -32,6 +32,8 @@ Table students {
   phone_number varchar
   class_room_id bigint [ref: > class_rooms.id]
   user_id bigint [unique, ref: > users.id]
+  // ACTIVE or GRADUATED - set to GRADUATED (and class_room_id cleared) by the year-end rollover.
+  status varchar [not null, default: 'ACTIVE']
 }
 
 Table class_rooms {
