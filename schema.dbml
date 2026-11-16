@@ -264,6 +264,22 @@ Table leave_requests {
   decided_at timestamp
 }
 
+// One row per on-site session. check_out_* stays null until CheckInServiceImpl
+// closes the session - a person can only have one open (not-yet-checked-out)
+// row at a time, enforced in the service layer, not the DB. Both check-in and
+// check-out require the request's source IP to match the configured
+// office-network allowlist (see checkin.IpAllowlist).
+Table check_ins {
+  id bigint [pk, increment]
+  requester_role varchar [not null]
+  student_id bigint [ref: > students.id]
+  teacher_id bigint [ref: > teachers.id]
+  check_in_time timestamp [not null]
+  check_in_ip_address varchar [not null]
+  check_out_time timestamp
+  check_out_ip_address varchar
+}
+
 // Standalone, not linked to a term - a holiday (e.g. a national day) can fall
 // between terms, so tying it to one would make some real dates unrepresentable.
 Table holidays {

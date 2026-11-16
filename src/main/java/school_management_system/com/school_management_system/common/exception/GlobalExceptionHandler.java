@@ -15,6 +15,9 @@ import school_management_system.com.school_management_system.assignment.Assignme
 import school_management_system.com.school_management_system.attendance.BulkAttendanceSubjectMismatchException;
 import school_management_system.com.school_management_system.auth.InvalidPasswordResetTokenException;
 import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
+import school_management_system.com.school_management_system.checkin.AlreadyCheckedInException;
+import school_management_system.com.school_management_system.checkin.NoOpenCheckInException;
+import school_management_system.com.school_management_system.checkin.NotOnCompanyNetworkException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
 import school_management_system.com.school_management_system.examperiod.ExamPeriodOutsideTermRangeException;
@@ -249,6 +252,33 @@ public class GlobalExceptionHandler {
                 "Bad Request",
                 ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(NotOnCompanyNetworkException.class)
+    public ResponseEntity<ErrorResponse> handleNotOnCompanyNetwork(NotOnCompanyNetworkException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "Forbidden",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    @ExceptionHandler(AlreadyCheckedInException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyCheckedIn(AlreadyCheckedInException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(NoOpenCheckInException.class)
+    public ResponseEntity<ErrorResponse> handleNoOpenCheckIn(NoOpenCheckInException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
     // @PreAuthorize throws this from inside the controller call (via AOP), so it
