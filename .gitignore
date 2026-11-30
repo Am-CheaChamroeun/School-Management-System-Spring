@@ -33,3 +33,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local Maven repository used for offline builds ###
+.m2-local/
