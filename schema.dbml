@@ -1,0 +1,357 @@
+// Entity-Relationship diagram for school_management_system.
+// Source of truth: the Flyway migrations in src/main/resources/db/migration/.
+// Keep this file in sync whenever a migration adds/changes a table or relationship.
+// View it with any DBML visualizer (e.g. dbdiagram.io, or a VS Code DBML extension).
+
+Table subjects {
+  id bigint [pk, increment]
+  name varchar [not null]
+  code varchar [not null, unique]
+  credits integer
+}
+
+// user_id links a teacher to their login account (users table) - nullable,
+// since not every teacher has been given one yet.
+Table teachers {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  phone_number varchar
+  user_id bigint [unique, ref: > users.id]
+}
+
+// user_id links a student to their login account (users table) - nullable,
+// since not every student has been given one yet.
+Table students {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  date_of_birth date
+  phone_number varchar
+  class_room_id bigint [ref: > class_rooms.id]
+  user_id bigint [unique, ref: > users.id]
+  // ACTIVE or GRADUATED - set to GRADUATED (and class_room_id cleared) by the year-end rollover.
+  status varchar [not null, default: 'ACTIVE']
+}
+
+Table class_rooms {
+  id bigint [pk, increment]
+  name varchar [not null]
+  grade_level integer [not null]
+  capacity integer [not null]
+  teacher_id bigint [ref: > teachers.id]
+}
+
+// Join table for the Teacher <-> Subject many-to-many relationship.
+Table teacher_subjects {
+  teacher_id bigint [not null]
+  subject_id bigint [not null]
+
+  indexes {
+    (teacher_id, subject_id) [pk]
+  }
+}
+
+Ref: teacher_subjects.teacher_id > teachers.id
+Ref: teacher_subjects.subject_id > subjects.id
+
+// Enrollment is its own entity (not a plain join table) because it carries
+// extra data (enrolled_date, status) beyond just linking student <-> subject.
+// term_id is nullable - enrollments created before Term existed have none.
+// Uniqueness is scoped to include term_id so a student can retake a subject
+// in a later term (it was (student_id, subject_id) only before Term existed).
+Table enrollments {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  subject_id bigint [not null, ref: > subjects.id]
+  term_id bigint [ref: > terms.id]
+  enrolled_date date [not null]
+  status varchar [not null]
+
+  indexes {
+    (student_id, subject_id, term_id) [unique]
+  }
+}
+
+// Exactly one Term can have is_current = true at a time - enforced in
+// TermServiceImpl.activate(), not the DB. registration_open gates
+// self-service enrollment (POST /api/enrollments/self) independently of
+// which term is current.
+Table terms {
+  id bigint [pk, increment]
+  name varchar [not null]
+  start_date date [not null]
+  end_date date [not null]
+  is_current boolean [not null, default: false]
+  registration_open boolean [not null, default: false]
+}
+
+// A scheduled exam window within a term (e.g. "Final Exams Week"). Validated
+// in ExamPeriodServiceImpl to fall within its term's start_date/end_date -
+// exam_type reuses the grade feature's ExamType enum rather than duplicating it.
+Table exam_periods {
+  id bigint [pk, increment]
+  term_id bigint [not null, ref: > terms.id]
+  exam_type varchar [not null]
+  name varchar [not null]
+  start_date date [not null]
+  end_date date [not null]
+}
+
+// Attendance hangs off Enrollment rather than Student+Subject directly,
+// since an Enrollment already identifies "this student, in this subject."
+Table attendances {
+  id bigint [pk, increment]
+  enrollment_id bigint [not null, ref: > enrollments.id]
+  attendance_date date [not null]
+  status varchar [not null]
+
+  indexes {
+    (enrollment_id, attendance_date) [unique]
+  }
+}
+
+// Grade hangs off Enrollment for the same reason Attendance does.
+// letter_grade is NOT stored here - it's computed in the Service layer from score.
+Table grades {
+  id bigint [pk, increment]
+  enrollment_id bigint [not null, ref: > enrollments.id]
+  exam_type varchar [not null]
+  score integer [not null]
+  exam_date date [not null]
+}
+
+// Timetable: classroom/subject/teacher relations plus qualification and
+// double-booking validation are all enforced in the Service layer.
+Table timetables {
+  id bigint [pk, increment]
+  title varchar [not null]
+  day_of_week varchar [not null]
+  start_time time [not null]
+  end_time time [not null]
+  room varchar
+  class_room_id bigint [ref: > class_rooms.id]
+  subject_id bigint [ref: > subjects.id]
+  teacher_id bigint [ref: > teachers.id]
+}
+
+// Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by
+// token hash with a TTL (see auth.RedisRefreshTokenStore), not a DB table.
+Table users {
+  id bigint [pk, increment]
+  email varchar [not null, unique]
+  password_hash varchar [not null]
+  role varchar [not null]
+  enabled boolean [not null, default: true]
+  created_at timestamp [not null]
+}
+
+// Fee/Payment: an Invoice's status is derived from its Payments (sum of
+// payments vs amount), not set directly - see invoice.InvoiceServiceImpl.
+// fee_structure_id is nullable - only invoices auto-generated by
+// FeeInvoiceGenerationScheduler have one; manually-created invoices (one-off
+// charges via POST /api/invoices) don't.
+Table invoices {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  fee_structure_id bigint [ref: > fee_structures.id]
+  description varchar [not null]
+  amount decimal [not null]
+  due_date date [not null]
+  status varchar [not null]
+}
+
+// gradeLevel (not a specific classroom) so one rule like "Grade 5 Term Fee"
+// covers every classroom section in that grade. FeeInvoiceGenerationScheduler
+// runs nightly and bills every student in students.class_room.grade_level
+// matching this row's grade_level, for the current term, skipping students
+// who already have an invoice for this fee_structure (idempotent re-runs).
+Table fee_structures {
+  id bigint [pk, increment]
+  grade_level integer [not null]
+  term_id bigint [not null, ref: > terms.id]
+  description varchar [not null]
+  amount decimal [not null]
+}
+
+Table payments {
+  id bigint [pk, increment]
+  invoice_id bigint [not null, ref: > invoices.id]
+  amount decimal [not null]
+  paid_date date [not null]
+  method varchar [not null]
+}
+
+// recipient_id is a plain FK to users.id (not a JPA relation on the entity) -
+// the repository queries by id directly, matching how the event
+// listener/scheduler that create these already only have a user id on hand.
+Table in_app_notifications {
+  id bigint [pk, increment]
+  recipient_id bigint [not null, ref: > users.id]
+  type varchar [not null]
+  message varchar [not null]
+  read boolean [not null, default: false]
+  created_at timestamp [not null]
+}
+
+Table assignments {
+  id bigint [pk, increment]
+  subject_id bigint [not null, ref: > subjects.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  title varchar [not null]
+  description varchar
+  due_date date [not null]
+}
+
+// A student can only submit once per assignment - resubmission isn't
+// supported, matching the "full recipe, no scope creep" approach for this
+// feature. status (ON_TIME/LATE) is computed at submission time from
+// submitted_at vs. the assignment's due_date, not supplied by the client.
+Table submissions {
+  id bigint [pk, increment]
+  assignment_id bigint [not null, ref: > assignments.id]
+  student_id bigint [not null, ref: > students.id]
+  content varchar [not null]
+  submitted_at timestamp [not null]
+  status varchar [not null]
+
+  indexes {
+    (assignment_id, student_id) [unique]
+  }
+}
+
+// user_id links a guardian to their login account (users table) - nullable,
+// since not every guardian has been given one yet.
+Table guardians {
+  id bigint [pk, increment]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique]
+  phone_number varchar
+  user_id bigint [unique, ref: > users.id]
+}
+
+// Join table for the Guardian <-> Student many-to-many relationship. A
+// student can have multiple guardians and a guardian can have multiple
+// children.
+Table guardian_students {
+  guardian_id bigint [not null]
+  student_id bigint [not null]
+
+  indexes {
+    (guardian_id, student_id) [pk]
+  }
+}
+
+Ref: guardian_students.guardian_id > guardians.id
+Ref: guardian_students.student_id > students.id
+
+// Exactly one of student_id / teacher_id is set, matching requester_role -
+// enforced by a CHECK constraint rather than two separate tables, since the
+// workflow (submit -> admin approves/rejects) is identical for both roles.
+Table leave_requests {
+  id bigint [pk, increment]
+  requester_role varchar [not null]
+  student_id bigint [ref: > students.id]
+  teacher_id bigint [ref: > teachers.id]
+  start_date date [not null]
+  end_date date [not null]
+  reason varchar [not null]
+  status varchar [not null]
+  reviewer_user_id bigint [ref: > users.id]
+  review_note varchar
+  created_at timestamp [not null]
+  decided_at timestamp
+}
+
+// One row per on-site session. check_out_* stays null until CheckInServiceImpl
+// closes the session - a person can only have one open (not-yet-checked-out)
+// row at a time, enforced in the service layer, not the DB. Both check-in and
+// check-out require the request's source IP to match the configured
+// office-network allowlist (see checkin.IpAllowlist).
+Table check_ins {
+  id bigint [pk, increment]
+  requester_role varchar [not null]
+  student_id bigint [ref: > students.id]
+  teacher_id bigint [ref: > teachers.id]
+  check_in_time timestamp [not null]
+  check_in_ip_address varchar [not null]
+  check_out_time timestamp
+  check_out_ip_address varchar
+}
+
+// Standalone, not linked to a term - a holiday (e.g. a national day) can fall
+// between terms, so tying it to one would make some real dates unrepresentable.
+Table holidays {
+  id bigint [pk, increment]
+  name varchar [not null]
+  start_date date [not null]
+  end_date date [not null]
+  description varchar
+}
+
+// One table for every audience rather than one per audience: class_room_id is
+// set only when audience = CLASSROOM (enforced by a CHECK constraint), and is
+// ON DELETE CASCADE since a class notice is meaningless once its class is gone.
+Table announcements {
+  id bigint [pk, increment]
+  title varchar [not null]
+  body varchar [not null]
+  audience varchar [not null]
+  class_room_id bigint [ref: > class_rooms.id]
+  author_user_id bigint [not null, ref: > users.id]
+  author_role varchar [not null]
+  pinned boolean [not null, default: false]
+  created_at timestamp [not null]
+  updated_at timestamp
+}
+
+// A parent's after-the-fact note for a past absence (planned future absences
+// go through leave_requests instead). Approving it flips the student's ABSENT
+// attendances in the date range to EXCUSED; excused_attendance_count records
+// how many were changed.
+Table absence_excuses {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  guardian_id bigint [not null, ref: > guardians.id]
+  start_date date [not null]
+  end_date date [not null]
+  reason varchar [not null]
+  status varchar [not null]
+  reviewer_user_id bigint [ref: > users.id]
+  review_note varchar
+  excused_attendance_count integer
+  created_at timestamp [not null]
+  decided_at timestamp
+}
+
+// Always one parent (guardian) and one teacher, about one student. Each side
+// has its own read marker; sending a message also moves the sender's marker,
+// so "unread" = messages newer than my marker. last_message_at is copied from
+// the newest message so the inbox can sort without reading messages.
+Table conversations {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  guardian_id bigint [not null, ref: > guardians.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  subject varchar [not null]
+  created_at timestamp [not null]
+  last_message_at timestamp [not null]
+  guardian_last_read_at timestamp
+  teacher_last_read_at timestamp
+}
+
+Table messages {
+  id bigint [pk, increment]
+  conversation_id bigint [not null, ref: > conversations.id]
+  sender_role varchar [not null]
+  sender_user_id bigint [not null, ref: > users.id]
+  body varchar [not null]
+  sent_at timestamp [not null]
+
+  indexes {
+    (conversation_id, sent_at)
+  }
+}

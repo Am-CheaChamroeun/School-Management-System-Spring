@@ -1,0 +1,7 @@
+CREATE TABLE payments (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    invoice_id BIGINT NOT NULL REFERENCES invoices(id),
+    amount NUMERIC(10, 2) NOT NULL,
+    paid_date DATE NOT NULL,
+    method VARCHAR(20) NOT NULL
+);

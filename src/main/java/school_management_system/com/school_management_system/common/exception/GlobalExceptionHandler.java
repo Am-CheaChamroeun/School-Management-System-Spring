@@ -1,0 +1,389 @@
+package school_management_system.com.school_management_system.common.exception;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import school_management_system.com.school_management_system.absence.AbsenceExcuseAlreadyDecidedException;
+import school_management_system.com.school_management_system.absence.InvalidAbsenceExcuseDateRangeException;
+import school_management_system.com.school_management_system.announcement.InvalidAnnouncementAudienceException;
+import school_management_system.com.school_management_system.assignment.AlreadySubmittedException;
+import school_management_system.com.school_management_system.assignment.AssignmentTeacherNotQualifiedException;
+import school_management_system.com.school_management_system.attendance.BulkAttendanceSubjectMismatchException;
+import school_management_system.com.school_management_system.auth.InvalidPasswordResetTokenException;
+import school_management_system.com.school_management_system.auth.InvalidRefreshTokenException;
+import school_management_system.com.school_management_system.checkin.AlreadyCheckedInException;
+import school_management_system.com.school_management_system.checkin.NoOpenCheckInException;
+import school_management_system.com.school_management_system.checkin.NotOnCompanyNetworkException;
+import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
+import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
+import school_management_system.com.school_management_system.enrollment.StudentNotActiveException;
+import school_management_system.com.school_management_system.examperiod.ExamPeriodOutsideTermRangeException;
+import school_management_system.com.school_management_system.examperiod.InvalidExamPeriodDateRangeException;
+import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
+import school_management_system.com.school_management_system.holiday.InvalidHolidayDateRangeException;
+import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
+import school_management_system.com.school_management_system.messaging.InvalidConversationRequestException;
+import school_management_system.com.school_management_system.rollover.InvalidRolloverRequestException;
+import school_management_system.com.school_management_system.rollover.RolloverCapacityExceededException;
+import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
+import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
+import school_management_system.com.school_management_system.leave.InvalidLeaveDateRangeException;
+import school_management_system.com.school_management_system.leave.LeaveRequestAlreadyDecidedException;
+import school_management_system.com.school_management_system.term.InvalidTermDateRangeException;
+import school_management_system.com.school_management_system.timetable.ClassRoomScheduleConflictException;
+import school_management_system.com.school_management_system.timetable.InvalidTimeRangeException;
+import school_management_system.com.school_management_system.timetable.TeacherNotQualifiedException;
+import school_management_system.com.school_management_system.timetable.TeacherScheduleConflictException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "Not Found",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.UNAUTHORIZED.value(),
+                "Unauthorized",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.UNAUTHORIZED.value(),
+                "Unauthorized",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPasswordResetToken(InvalidPasswordResetTokenException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.UNAUTHORIZED.value(),
+                "Unauthorized",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    }
+
+    @ExceptionHandler(AccountAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleAccountAlreadyExists(AccountAlreadyExistsException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidTimeRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTimeRange(InvalidTimeRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(RegistrationClosedException.class)
+    public ResponseEntity<ErrorResponse> handleRegistrationClosed(RegistrationClosedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(AlreadyEnrolledException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyEnrolled(AlreadyEnrolledException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(AssignmentTeacherNotQualifiedException.class)
+    public ResponseEntity<ErrorResponse> handleAssignmentTeacherNotQualified(AssignmentTeacherNotQualifiedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(AlreadySubmittedException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadySubmitted(AlreadySubmittedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(BulkAttendanceSubjectMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleBulkAttendanceSubjectMismatch(BulkAttendanceSubjectMismatchException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(BulkGradeSubjectMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleBulkGradeSubjectMismatch(BulkGradeSubjectMismatchException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidTermDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTermDateRange(InvalidTermDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(TeacherNotQualifiedException.class)
+    public ResponseEntity<ErrorResponse> handleTeacherNotQualified(TeacherNotQualifiedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(TeacherScheduleConflictException.class)
+    public ResponseEntity<ErrorResponse> handleTeacherScheduleConflict(TeacherScheduleConflictException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(ClassRoomScheduleConflictException.class)
+    public ResponseEntity<ErrorResponse> handleClassRoomScheduleConflict(ClassRoomScheduleConflictException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvoiceCancelledException.class)
+    public ResponseEntity<ErrorResponse> handleInvoiceCancelled(InvoiceCancelledException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(PaymentExceedsInvoiceAmountException.class)
+    public ResponseEntity<ErrorResponse> handlePaymentExceedsInvoiceAmount(PaymentExceedsInvoiceAmountException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvoiceHasPaymentsException.class)
+    public ResponseEntity<ErrorResponse> handleInvoiceHasPayments(InvoiceHasPaymentsException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidLeaveDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidLeaveDateRange(InvalidLeaveDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(LeaveRequestAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleLeaveRequestAlreadyDecided(LeaveRequestAlreadyDecidedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidHolidayDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidHolidayDateRange(InvalidHolidayDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidExamPeriodDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidExamPeriodDateRange(InvalidExamPeriodDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(ExamPeriodOutsideTermRangeException.class)
+    public ResponseEntity<ErrorResponse> handleExamPeriodOutsideTermRange(ExamPeriodOutsideTermRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAnnouncementAudienceException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAnnouncementAudience(InvalidAnnouncementAudienceException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAbsenceExcuseDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAbsenceExcuseDateRange(InvalidAbsenceExcuseDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(AbsenceExcuseAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleAbsenceExcuseAlreadyDecided(AbsenceExcuseAlreadyDecidedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidRolloverRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRolloverRequest(InvalidRolloverRequestException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(RolloverCapacityExceededException.class)
+    public ResponseEntity<ErrorResponse> handleRolloverCapacityExceeded(RolloverCapacityExceededException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(StudentNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleStudentNotActive(StudentNotActiveException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidConversationRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidConversationRequest(InvalidConversationRequestException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(NotOnCompanyNetworkException.class)
+    public ResponseEntity<ErrorResponse> handleNotOnCompanyNetwork(NotOnCompanyNetworkException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "Forbidden",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    @ExceptionHandler(AlreadyCheckedInException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadyCheckedIn(AlreadyCheckedInException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(NoOpenCheckInException.class)
+    public ResponseEntity<ErrorResponse> handleNoOpenCheckIn(NoOpenCheckInException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    // @PreAuthorize throws this from inside the controller call (via AOP), so it
+    // never reaches the servlet-filter-level RestAccessDeniedHandler - it must be
+    // handled here instead, or it falls through to the generic 500 below.
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "Forbidden",
+                "You do not have permission to access this resource");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        List<ValidationErrorDetail> details = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> new ValidationErrorDetail(fe.getField(), fe.getDefaultMessage()))
+                .toList();
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Validation Failed",
+                "Input validation failed for " + details.size() + " field" + (details.size() == 1 ? "" : "s"),
+                details);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(Exception.class)
+        public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+            ErrorResponse error = new ErrorResponse(
+                    HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                    "Internal Server Error",
+                    "Something went wrong");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+}

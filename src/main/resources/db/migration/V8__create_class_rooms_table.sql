@@ -1,0 +1,6 @@
+CREATE TABLE class_rooms (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    grade_level INTEGER NOT NULL,
+    capacity INTEGER NOT NULL
+);

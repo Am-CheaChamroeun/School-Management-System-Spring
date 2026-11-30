@@ -17,5 +17,34 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: school-management-system-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: school-management-system-mailpit
+    restart: unless-stopped
+    environment:
+      # Without this, Mailpit does a reverse-DNS lookup of the connecting
+      # client on every single SMTP connection, which times out after ~5s
+      # against Docker's bridge network (no PTR record) - every email send
+      # eats a flat 5s delay for no reason.
+      MP_SMTP_DISABLE_RDNS: "1"
+    ports:
+      - "${MAIL_SMTP_PORT:-1025}:1025"
+      - "${MAIL_UI_PORT:-8025}:8025"
+
 volumes:
   pgdata:
+  redisdata:
