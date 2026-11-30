@@ -3,11 +3,13 @@ package school_management_system.com.school_management_system.grading;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ public class GradingServiceImpl implements GradingService {
     private final TermRepository termRepository;
     private final SubjectRepository subjectRepository;
     private final AcademicYearGuard academicYearGuard;
+    private final LockedResults lockedResults;
 
     public GradingServiceImpl(
             GradingScaleRepository scaleRepository,
@@ -39,13 +42,15 @@ public class GradingServiceImpl implements GradingService {
             AcademicYearRepository academicYearRepository,
             TermRepository termRepository,
             SubjectRepository subjectRepository,
-            AcademicYearGuard academicYearGuard) {
+            AcademicYearGuard academicYearGuard,
+            LockedResults lockedResults) {
         this.scaleRepository = scaleRepository;
         this.weightRepository = weightRepository;
         this.academicYearRepository = academicYearRepository;
         this.termRepository = termRepository;
         this.subjectRepository = subjectRepository;
         this.academicYearGuard = academicYearGuard;
+        this.lockedResults = lockedResults;
     }
 
     @Override
@@ -60,7 +65,9 @@ public class GradingServiceImpl implements GradingService {
         validateBands(request.bands());
         if (academicYearId != null) {
             assertYearOpen(academicYearId);
+            assertNoLockedResults(academicYearId);
         } else {
+            assertDefaultScaleChangeable();
             keepScaleOfClosedYears();
         }
         Optional<GradingScale> existing = academicYearId == null
@@ -89,6 +96,7 @@ public class GradingServiceImpl implements GradingService {
     @Transactional
     public void deleteYearScale(Long academicYearId) {
         assertYearOpen(academicYearId);
+        assertNoLockedResults(academicYearId);
         scaleRepository.delete(scaleRepository.findByAcademicYearId(academicYearId)
                 .orElseThrow(() -> ApiException.notFound("This academic year has no scale of its own")));
     }
@@ -124,6 +132,7 @@ public class GradingServiceImpl implements GradingService {
         if (total.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw ApiException.badRequest("The weights must add up to 100, not " + total);
         }
+        assertWeightsChangeable(termId, subjectId);
         weightRepository.deleteAll(existingWeights(termId, subjectId));
         weightRepository.flush();
         List<AssessmentWeight> saved = weightRepository.saveAllAndFlush(request.weights().stream()
@@ -143,6 +152,7 @@ public class GradingServiceImpl implements GradingService {
     @Transactional
     public void deleteWeights(Long termId, Long subjectId) {
         academicYearGuard.assertOpen(findTerm(termId));
+        assertWeightsChangeable(termId, subjectId);
         weightRepository.deleteAll(existingWeights(termId, subjectId));
     }
 
@@ -152,6 +162,36 @@ public class GradingServiceImpl implements GradingService {
         return weightRepository.findByTermIdOrderByIdAsc(termId).stream()
                 .filter(weight -> Objects.equals(weight.getSubjectId(), subjectId))
                 .toList();
+    }
+
+    // Locked results are final, so the rules they are calculated with may not move under them.
+    private void assertWeightsChangeable(Long termId, Long subjectId) {
+        Set<Long> affected = new HashSet<>(lockedResults.subjectsLockedInTerm(termId));
+        if (subjectId != null) {
+            affected.retainAll(Set.of(subjectId));
+        } else {
+            // The term's general weights do not reach a subject that has its own.
+            weightRepository.findByTermIdOrderByIdAsc(termId).forEach(weight -> affected.remove(weight.getSubjectId()));
+        }
+        if (!affected.isEmpty()) {
+            throw ApiException.conflict("Grades are locked in this term for the affected subject(s); "
+                    + "unlock them before changing the weights");
+        }
+    }
+
+    private void assertNoLockedResults(Long academicYearId) {
+        if (!lockedResults.lockedTermsOfYear(academicYearId).isEmpty()) {
+            throw ApiException.conflict("Grades that use this scale are locked; unlock them before changing it");
+        }
+    }
+
+    // The default scale serves terms outside any year, and open years without a scale of their own.
+    private void assertDefaultScaleChangeable() {
+        assertNoLockedResults(null);
+        academicYearRepository.findAll().stream()
+                .filter(year -> year.getStatus() != AcademicYearStatus.CLOSED)
+                .filter(year -> scaleRepository.findByAcademicYearId(year.getId()).isEmpty())
+                .forEach(year -> assertNoLockedResults(year.getId()));
     }
 
     private void validateBands(List<GradingScaleRequest.Band> bands) {

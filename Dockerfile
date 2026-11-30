@@ -17,4 +17,7 @@ ENV FILES_DIR=/data/uploads
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
+# Healthy once the application, its database and Redis all answer.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD curl -fsS http://localhost:8080/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

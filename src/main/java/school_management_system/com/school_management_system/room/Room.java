@@ -23,4 +23,9 @@ public class Room {
 
     private String name;
     private int capacity;
+
+    /** Weekly lessons name rooms as free text, so the comparison ignores case and outer spaces. */
+    public boolean hasName(String other) {
+        return other != null && name.trim().equalsIgnoreCase(other.trim());
+    }
 }

@@ -2,6 +2,7 @@ package school_management_system.com.school_management_system.enrollment;
 
 import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
@@ -35,6 +36,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final TermRepository termRepository;
     private final CurrentUserProvider currentUserProvider;
     private final AcademicYearGuard academicYearGuard;
+    private final List<EnrollmentRecords> recordedAgainst;
 
     public EnrollmentServiceImpl(
             EnrollmentRepository enrollmentRepository,
@@ -42,13 +44,15 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             SubjectRepository subjectRepository,
             TermRepository termRepository,
             CurrentUserProvider currentUserProvider,
-            AcademicYearGuard academicYearGuard) {
+            AcademicYearGuard academicYearGuard,
+            List<EnrollmentRecords> recordedAgainst) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.subjectRepository = subjectRepository;
         this.termRepository = termRepository;
         this.currentUserProvider = currentUserProvider;
         this.academicYearGuard = academicYearGuard;
+        this.recordedAgainst = recordedAgainst;
     }
 
     @Override
@@ -131,11 +135,27 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         Term term = findTerm(request.getTermId());
         academicYearGuard.assertOpen(term);
 
-        enrollment.setStudent(findStudent(request.getStudentId()));
-        enrollment.setSubject(findSubject(request.getSubjectId()));
+        Student student = findStudent(request.getStudentId());
+        Subject subject = findSubject(request.getSubjectId());
+        boolean subjectChanged = !subject.getId().equals(enrollment.getSubject().getId());
+        boolean moved = subjectChanged
+                || !student.getId().equals(enrollment.getStudent().getId())
+                || enrollment.getTerm() != null && !term.getId().equals(enrollment.getTerm().getId());
+        // Grades and attendance belong to this student, subject and term; moving them would rewrite records.
+        if (moved) {
+            for (EnrollmentRecords records : recordedAgainst) {
+                records.assertNone(id);
+            }
+        }
+
+        enrollment.setStudent(student);
+        enrollment.setSubject(subject);
         enrollment.setTerm(term);
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
+        if (subjectChanged) {
+            enrollment.takeSubjectSnapshot();
+        }
 
         Enrollment saved = enrollmentRepository.save(enrollment);
         return toResponse(saved);

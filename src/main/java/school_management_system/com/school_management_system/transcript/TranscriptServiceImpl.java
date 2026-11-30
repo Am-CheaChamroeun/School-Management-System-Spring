@@ -130,7 +130,7 @@ public class TranscriptServiceImpl implements TranscriptService {
                 .sorted(Comparator.comparing((Enrollment e) -> e.getTerm() == null
                                 ? LocalDate.MAX : e.getTerm().getStartDate())
                         .thenComparing(e -> e.getTerm() == null ? Long.MAX_VALUE : e.getTerm().getId())
-                        .thenComparing(e -> e.getSubject().getName()))
+                        .thenComparing(Enrollment::recordedSubjectName))
                 .toList();
         Map<Long, List<Enrollment>> byTerm = new LinkedHashMap<>();
         ordered.forEach(enrollment -> byTerm.computeIfAbsent(
@@ -177,9 +177,9 @@ public class TranscriptServiceImpl implements TranscriptService {
         Mark mark = result.score() != null ? gradingScales.mark(result.score(), term) : null;
         return new TranscriptResponse.SubjectResult(
                 subject.getId(),
-                subject.getCode(),
-                subject.getName(),
-                subject.getCredits() != null ? subject.getCredits() : 1,
+                enrollment.recordedSubjectCode(),
+                enrollment.recordedSubjectName(),
+                enrollment.recordedCredits(),
                 result.score(),
                 mark != null ? mark.letter() : null,
                 mark != null ? mark.gradePoint() : null,

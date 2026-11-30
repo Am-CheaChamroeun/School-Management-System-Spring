@@ -1,8 +1,10 @@
 package school_management_system.com.school_management_system;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -10,6 +12,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import school_management_system.com.school_management_system.audit.AuditEntryRepository;
+import school_management_system.com.school_management_system.audit.AuditRetention;
 
 import school_management_system.com.school_management_system.support.ApiClient;
 import school_management_system.com.school_management_system.support.ApiTestBase;
@@ -19,6 +25,12 @@ class AccountAuditSettingsApiTest extends ApiTestBase {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private AuditEntryRepository auditEntries;
+
+    @Autowired
+    private TransactionTemplate transactions;
 
     private long userId(String email) {
         return jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
@@ -145,8 +157,31 @@ class AccountAuditSettingsApiTest extends ApiTestBase {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM audit_log WHERE actor_user_id = ? AND route = '/api/auth/login'",
                 Long.class, id)).isPositive());
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE method = 'GET'", Long.class))
-                .isZero();
+        // Ordinary reads are not recorded; bulk downloads are.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE method = 'GET'"
+                + " AND route NOT LIKE '%export%'", Long.class)).isZero();
+    }
+
+    @Test
+    void bulkDownloadsAreAuditedAndOnlyOldEntriesExpire() {
+        long adminId = userId("admin@test.invalid");
+        admin.get("/api/exports/students").expect(200);
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM audit_log WHERE actor_user_id = ? AND route = '/api/exports/students'",
+                Long.class, adminId)).isPositive());
+
+        jdbc.update("INSERT INTO audit_log (occurred_at, method, route, status)"
+                + " VALUES (localtimestamp - interval '120 days', 'POST', '/old', 200)");
+        String old = "SELECT count(*) FROM audit_log WHERE route = '/old'";
+        new AuditRetention(auditEntries, Clock.systemDefaultZone(), 0).deleteExpired();
+        assertThat(jdbc.queryForObject(old, Long.class)).isEqualTo(1);
+
+        transactions.executeWithoutResult(
+                status -> new AuditRetention(auditEntries, Clock.systemDefaultZone(), 90).deleteExpired());
+        assertThat(jdbc.queryForObject(old, Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log", Long.class)).isPositive();
+        assertThatThrownBy(() -> new AuditRetention(auditEntries, Clock.systemDefaultZone(), 7))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

@@ -41,6 +41,7 @@ import school_management_system.com.school_management_system.common.exception.Ap
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
 import school_management_system.com.school_management_system.grade.Grade;
 import school_management_system.com.school_management_system.grade.GradeRepository;
 import school_management_system.com.school_management_system.student.Student;
@@ -153,18 +154,16 @@ public class ReportServiceImpl implements ReportService {
 
     //   ========================= Private Helper Methods ========================
 
-    private record SubjectReportSection(Subject subject, List<Grade> grades, Double averageScore, boolean weighted) {
+    private record SubjectReportSection(
+            String subjectName, List<Grade> grades, Double averageScore, boolean weighted, boolean dropped) {
     }
 
     private byte[] buildReportCardPdf(Student student, Term term) {
         List<Enrollment> enrollments = enrollmentRepository.findByStudent_IdAndTerm_Id(student.getId(), term.getId());
 
-        Map<Long, Subject> subjectsById = new LinkedHashMap<>();
-        Map<Long, List<Long>> enrollmentIdsBySubjectId = new LinkedHashMap<>();
+        Map<Long, List<Enrollment>> bySubjectId = new LinkedHashMap<>();
         for (Enrollment enrollment : enrollments) {
-            Subject subject = enrollment.getSubject();
-            subjectsById.putIfAbsent(subject.getId(), subject);
-            enrollmentIdsBySubjectId.computeIfAbsent(subject.getId(), id -> new ArrayList<>()).add(enrollment.getId());
+            bySubjectId.computeIfAbsent(enrollment.getSubject().getId(), id -> new ArrayList<>()).add(enrollment);
         }
 
         List<Long> allEnrollmentIds = enrollments.stream().map(Enrollment::getId).toList();
@@ -177,18 +176,22 @@ public class ReportServiceImpl implements ReportService {
                         .collect(Collectors.groupingBy(g -> g.getEnrollment().getId()));
 
         WeightPlan weights = new WeightPlan(weightRepository.findByTermIdIn(List.of(term.getId())));
-        List<SubjectReportSection> sections = subjectsById.values().stream()
-                .map(subject -> {
-                    List<Grade> grades = enrollmentIdsBySubjectId.get(subject.getId()).stream()
-                            .flatMap(id -> gradesByEnrollmentId.getOrDefault(id, List.of()).stream())
+        List<SubjectReportSection> sections = bySubjectId.entrySet().stream()
+                .map(entry -> {
+                    List<Enrollment> ofSubject = entry.getValue();
+                    List<Grade> grades = ofSubject.stream()
+                            .flatMap(e -> gradesByEnrollmentId.getOrDefault(e.getId(), List.of()).stream())
                             .toList();
-                    Map<ExamType, BigDecimal> subjectWeights = weights.weightsFor(term.getId(), subject.getId());
+                    Map<ExamType, BigDecimal> subjectWeights = weights.weightsFor(term.getId(), entry.getKey());
                     BigDecimal result = ResultCalculator.subjectResult(grades.stream()
                             .map(g -> new ResultCalculator.Score(g.getExamType(), g.getScore()))
                             .toList(), subjectWeights).score();
-                    return new SubjectReportSection(subject, grades,
-                            result == null ? null : result.doubleValue(), !subjectWeights.isEmpty());
+                    boolean dropped = ofSubject.stream().allMatch(e -> e.getStatus() == EnrollmentStatus.DROPPED);
+                    return new SubjectReportSection(ofSubject.get(0).recordedSubjectName(), grades,
+                            result == null ? null : result.doubleValue(), !subjectWeights.isEmpty(), dropped);
                 })
+                // As on the transcript: a dropped subject appears only if it has results.
+                .filter(section -> !section.dropped() || !section.grades().isEmpty())
                 .toList();
 
         return renderReportCardPdf(student, term, sections);
@@ -227,7 +230,7 @@ public class ReportServiceImpl implements ReportService {
 
                 for (SubjectReportSection section : sections) {
                     for (Grade grade : section.grades()) {
-                        gradesTable.addCell(section.subject().getName());
+                        gradesTable.addCell(section.subjectName());
                         gradesTable.addCell(grade.getExamType().toString());
                         gradesTable.addCell(String.valueOf(grade.getScore()));
                         gradesTable.addCell(grade.getExamDate().toString());
@@ -242,17 +245,20 @@ public class ReportServiceImpl implements ReportService {
                 addHeaderCell(averagesTable, "Subject");
                 addHeaderCell(averagesTable, "Average Score");
                 for (SubjectReportSection section : sections) {
-                    averagesTable.addCell(section.subject().getName());
+                    averagesTable.addCell(section.subjectName());
                     averagesTable.addCell(section.averageScore() == null ? "-" : String.valueOf(section.averageScore()));
                 }
                 document.add(averagesTable);
                 document.add(new Paragraph(" "));
 
                 // With weights in play, averaging raw scores would contradict the subject results.
-                double overallAverage = round2(sections.stream().anyMatch(SubjectReportSection::weighted)
-                        ? sections.stream().map(SubjectReportSection::averageScore).filter(Objects::nonNull)
+                // A dropped subject is listed but, as in the GPA, does not count.
+                List<SubjectReportSection> counted = sections.stream().filter(s -> !s.dropped()).toList();
+                double overallAverage = round2(counted.stream().anyMatch(SubjectReportSection::weighted)
+                        ? counted.stream().map(SubjectReportSection::averageScore).filter(Objects::nonNull)
                                 .mapToDouble(Double::doubleValue).average().orElse(0)
-                        : allGrades.stream().mapToInt(Grade::getScore).average().orElse(0));
+                        : counted.stream().flatMap(s -> s.grades().stream())
+                                .mapToInt(Grade::getScore).average().orElse(0));
                 document.add(new Paragraph("Overall Average: " + overallAverage, boldFont));
             }
 

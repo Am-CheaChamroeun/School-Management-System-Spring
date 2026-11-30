@@ -9,6 +9,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface TimetableRepository extends JpaRepository<Timetable, Long> {
 
+    /** Held until the transaction ends. */
+    @Query(value = "select cast(pg_advisory_xact_lock(:key) as text)", nativeQuery = true)
+    String acquireLock(@Param("key") long key);
+
     List<Timetable> findByTeacherIdAndDayOfWeek(Long teacherId, DayOfWeek dayOfWeek);
 
     List<Timetable> findByClassRoomIdAndDayOfWeek(Long classRoomId, DayOfWeek dayOfWeek);

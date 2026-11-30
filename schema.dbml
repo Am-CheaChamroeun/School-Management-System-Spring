@@ -72,6 +72,12 @@ Table enrollments {
   term_id bigint [ref: > terms.id]
   enrolled_date date [not null]
   status varchar [not null]
+  // The subject as it was when the student enrolled; transcripts and report cards
+  // read these, so editing a subject does not change old documents (V60).
+  subject_code varchar
+  subject_name varchar
+  credits int
+  snapshot_backfilled boolean [not null, default: false, note: 'true when copied by V60, not at enrollment']
 
   indexes {
     (student_id, subject_id, term_id) [unique]

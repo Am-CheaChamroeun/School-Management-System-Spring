@@ -3,12 +3,8 @@ package school_management_system.com.school_management_system.finance;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -25,45 +21,29 @@ import school_management_system.com.school_management_system.common.exception.Ap
 import school_management_system.com.school_management_system.common.export.Csv;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.response.Paging;
-import school_management_system.com.school_management_system.installment.Installment;
-import school_management_system.com.school_management_system.installment.InstallmentLine;
-import school_management_system.com.school_management_system.installment.InstallmentRepository;
-import school_management_system.com.school_management_system.installment.InstallmentSchedule;
 import school_management_system.com.school_management_system.invoice.AdjustmentType;
-import school_management_system.com.school_management_system.invoice.Invoice;
-import school_management_system.com.school_management_system.invoice.InvoiceAdjustment;
-import school_management_system.com.school_management_system.invoice.InvoiceAdjustmentRepository;
-import school_management_system.com.school_management_system.invoice.InvoiceRepository;
-import school_management_system.com.school_management_system.invoice.InvoiceStatus;
 import school_management_system.com.school_management_system.invoice.Payment;
 import school_management_system.com.school_management_system.invoice.PaymentKind;
 import school_management_system.com.school_management_system.invoice.PaymentMethod;
 import school_management_system.com.school_management_system.invoice.PaymentRepository;
-import school_management_system.com.school_management_system.student.Student;
 
 @Service
 public class FinanceReportServiceImpl implements FinanceReportService {
 
     private static final long LONGEST_RANGE_DAYS = 1096;
 
-    private final InvoiceRepository invoiceRepository;
+    private final FinanceQueries queries;
     private final PaymentRepository paymentRepository;
-    private final InvoiceAdjustmentRepository adjustmentRepository;
-    private final InstallmentRepository installmentRepository;
     private final PaymentReminders reminders;
     private final Clock clock;
 
     public FinanceReportServiceImpl(
-            InvoiceRepository invoiceRepository,
+            FinanceQueries queries,
             PaymentRepository paymentRepository,
-            InvoiceAdjustmentRepository adjustmentRepository,
-            InstallmentRepository installmentRepository,
             PaymentReminders reminders,
             Clock clock) {
-        this.invoiceRepository = invoiceRepository;
+        this.queries = queries;
         this.paymentRepository = paymentRepository;
-        this.adjustmentRepository = adjustmentRepository;
-        this.installmentRepository = installmentRepository;
         this.reminders = reminders;
         this.clock = clock;
     }
@@ -73,14 +53,10 @@ public class FinanceReportServiceImpl implements FinanceReportService {
     public OutstandingReport getOutstanding(int page, int size) {
         Pageable pageable = Paging.of(page, size, Sort.unsorted());
         LocalDate today = LocalDate.now(clock);
-        List<OutstandingReport.StudentBalance> students = studentBalances(today);
-        AgingBuckets totals = students.stream()
-                .map(OutstandingReport.StudentBalance::balance)
-                .reduce(AgingBuckets.NONE, AgingBuckets::plus);
-        int from = (int) Math.min(pageable.getOffset(), students.size());
-        int to = Math.min(from + pageable.getPageSize(), students.size());
-        return new OutstandingReport(today, totals, PageResponse.from(
-                new PageImpl<>(students.subList(from, to), pageable, students.size())));
+        FinanceQueries.Outstanding found =
+                queries.outstanding(today, pageable.getOffset(), pageable.getPageSize());
+        return new OutstandingReport(today, found.totals(), PageResponse.from(
+                new PageImpl<>(found.rows(), pageable, found.students())));
     }
 
     @Override
@@ -88,32 +64,34 @@ public class FinanceReportServiceImpl implements FinanceReportService {
     public byte[] exportOutstanding() {
         Csv csv = new Csv("Student number", "Student", "Not yet due", "1-30 days", "31-60 days",
                 "61-90 days", "Over 90 days", "Total", "Oldest due date");
-        studentBalances(LocalDate.now(clock)).forEach(row -> csv.row(row.studentNumber(), row.studentName(),
-                row.balance().notYetDue(), row.balance().days1To30(), row.balance().days31To60(),
-                row.balance().days61To90(), row.balance().over90Days(), row.balance().total(),
-                row.oldestDueDate()));
+        // A download holds every student by design, so it has no page limit.
+        queries.outstanding(LocalDate.now(clock), 0, Long.MAX_VALUE).rows()
+                .forEach(row -> csv.row(row.studentNumber(), row.studentName(),
+                        row.balance().notYetDue(), row.balance().days1To30(), row.balance().days31To60(),
+                        row.balance().days61To90(), row.balance().over90Days(), row.balance().total(),
+                        row.oldestDueDate()));
         return csv.toBytes();
     }
 
     @Override
     @Transactional(readOnly = true)
     public CollectionReport getCollections(LocalDate from, LocalDate to) {
-        List<Payment> payments = payments(from, to);
-        BigDecimal received = sum(payments.stream().filter(row -> row.getKind() == PaymentKind.PAYMENT));
-        BigDecimal reversed = sum(payments.stream().filter(row -> row.getKind() == PaymentKind.REVERSAL)).negate();
-        List<CollectionReport.MethodTotal> byMethod = payments.stream()
-                .collect(Collectors.groupingBy(Payment::getMethod, () -> new EnumMap<>(PaymentMethod.class),
-                        Collectors.toList()))
+        assertRange(from, to);
+        List<FinanceQueries.Collected> rows = queries.collections(from, to);
+        BigDecimal received = sum(rows.stream().filter(row -> row.kind() == PaymentKind.PAYMENT));
+        BigDecimal reversed = sum(rows.stream().filter(row -> row.kind() == PaymentKind.REVERSAL)).negate();
+        List<CollectionReport.MethodTotal> byMethod = rows.stream()
+                .collect(Collectors.groupingBy(FinanceQueries.Collected::method,
+                        () -> new EnumMap<>(PaymentMethod.class), Collectors.toList()))
                 .entrySet().stream()
-                .map(entry -> new CollectionReport.MethodTotal(
-                        entry.getKey(), sum(entry.getValue().stream()), entry.getValue().size()))
+                .map(entry -> new CollectionReport.MethodTotal(entry.getKey(), sum(entry.getValue().stream()),
+                        entry.getValue().stream().mapToLong(FinanceQueries.Collected::transactions).sum()))
                 .toList();
-        List<CollectionReport.MonthTotal> byMonth = payments.stream()
-                .collect(Collectors.groupingBy(row -> YearMonth.from(row.getPaidDate()), TreeMap::new,
+        List<CollectionReport.MonthTotal> byMonth = rows.stream()
+                .collect(Collectors.groupingBy(FinanceQueries.Collected::month, TreeMap::new,
                         Collectors.toList()))
                 .entrySet().stream()
-                .map(entry -> new CollectionReport.MonthTotal(entry.getKey().toString(),
-                        sum(entry.getValue().stream())))
+                .map(entry -> new CollectionReport.MonthTotal(entry.getKey(), sum(entry.getValue().stream())))
                 .toList();
         return new CollectionReport(from, to, received, reversed, received.subtract(reversed), byMethod, byMonth);
     }
@@ -133,24 +111,16 @@ public class FinanceReportServiceImpl implements FinanceReportService {
     @Transactional(readOnly = true)
     public RevenueReport getRevenue(LocalDate from, LocalDate to) {
         assertRange(from, to);
-        LocalDateTime start = from.atStartOfDay();
-        LocalDateTime end = to.plusDays(1).atStartOfDay().minusNanos(1000);
-        BigDecimal billed = invoiceRepository.findByCreatedAtBetween(start, end).stream()
-                .filter(invoice -> invoice.getStatus() != InvoiceStatus.CANCELLED)
-                .map(Invoice::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        Map<AdjustmentType, BigDecimal> adjustments = adjustmentRepository.findByCreatedAtBetween(start, end)
-                .stream()
-                .filter(adjustment -> adjustment.getInvoice().getStatus() != InvoiceStatus.CANCELLED)
-                .collect(Collectors.toMap(InvoiceAdjustment::getType, InvoiceAdjustment::getAmount,
-                        BigDecimal::add, () -> new EnumMap<>(AdjustmentType.class)));
-        BigDecimal charges = adjustments.getOrDefault(AdjustmentType.CHARGE, BigDecimal.ZERO);
-        BigDecimal netBilled = adjustments.values().stream().reduce(billed, BigDecimal::add);
-        return new RevenueReport(from, to, billed, charges,
-                reduction(adjustments, AdjustmentType.DISCOUNT),
-                reduction(adjustments, AdjustmentType.SCHOLARSHIP),
-                reduction(adjustments, AdjustmentType.CREDIT),
-                netBilled, sum(payments(from, to).stream()));
+        Map<String, BigDecimal> totals = queries.revenue(from, to);
+        BigDecimal billed = totals.get("BILLED");
+        BigDecimal netBilled = Stream.of(AdjustmentType.values())
+                .map(type -> adjustment(totals, type))
+                .reduce(billed, BigDecimal::add);
+        return new RevenueReport(from, to, billed, adjustment(totals, AdjustmentType.CHARGE),
+                adjustment(totals, AdjustmentType.DISCOUNT).negate(),
+                adjustment(totals, AdjustmentType.SCHOLARSHIP).negate(),
+                adjustment(totals, AdjustmentType.CREDIT).negate(),
+                netBilled, totals.get("COLLECTED"));
     }
 
     @Override
@@ -172,55 +142,6 @@ public class FinanceReportServiceImpl implements FinanceReportService {
 
     //   ========================= Private Helper Methods ========================
 
-    private List<OutstandingReport.StudentBalance> studentBalances(LocalDate today) {
-        List<Invoice> invoices = invoiceRepository.findOutstanding();
-        if (invoices.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, List<Installment>> plans = installmentRepository
-                .findByInvoiceIdInAndSupersededAtIsNullOrderBySequenceAsc(
-                        invoices.stream().map(Invoice::getId).toList())
-                .stream()
-                .collect(Collectors.groupingBy(Installment::getInvoiceId));
-        Map<Student, List<Invoice>> byStudent = invoices.stream()
-                .collect(Collectors.groupingBy(Invoice::getStudent, LinkedHashMap::new, Collectors.toList()));
-        return byStudent.entrySet().stream()
-                .map(entry -> balanceOf(entry.getKey(), entry.getValue(), plans, today))
-                .sorted(Comparator
-                        .comparing((OutstandingReport.StudentBalance row) -> row.balance().total())
-                        .reversed()
-                        .thenComparing(OutstandingReport.StudentBalance::studentId))
-                .toList();
-    }
-
-    private OutstandingReport.StudentBalance balanceOf(Student student, List<Invoice> invoices,
-            Map<Long, List<Installment>> plans, LocalDate today) {
-        AgingBuckets balance = AgingBuckets.NONE;
-        LocalDate oldest = null;
-        for (Invoice invoice : invoices) {
-            List<Installment> plan = plans.get(invoice.getId());
-            if (plan == null) {
-                balance = balance.plus(age(invoice.balance(), invoice.getDueDate(), today));
-            } else {
-                // Each unpaid part is as late as its own due date.
-                for (InstallmentLine line : InstallmentSchedule.lines(invoice, plan, today)) {
-                    if (line.remaining().signum() > 0) {
-                        balance = balance.plus(age(line.remaining(), line.dueDate(), today));
-                    }
-                }
-            }
-            if (oldest == null || invoice.getDueDate().isBefore(oldest)) {
-                oldest = invoice.getDueDate();
-            }
-        }
-        return new OutstandingReport.StudentBalance(student.getId(), student.getStudentNumber(),
-                student.getFirstName() + " " + student.getLastName(), balance, oldest);
-    }
-
-    private static AgingBuckets age(BigDecimal amount, LocalDate dueDate, LocalDate today) {
-        return AgingBuckets.of(amount, ChronoUnit.DAYS.between(dueDate, today));
-    }
-
     private List<Payment> payments(LocalDate from, LocalDate to) {
         assertRange(from, to);
         return paymentRepository.findByPaidDateBetweenOrderByPaidDateAscIdAsc(from, to);
@@ -235,11 +156,11 @@ public class FinanceReportServiceImpl implements FinanceReportService {
         }
     }
 
-    private static BigDecimal sum(Stream<Payment> payments) {
-        return payments.map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private static BigDecimal sum(Stream<FinanceQueries.Collected> rows) {
+        return rows.map(FinanceQueries.Collected::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static BigDecimal reduction(Map<AdjustmentType, BigDecimal> adjustments, AdjustmentType type) {
-        return adjustments.getOrDefault(type, BigDecimal.ZERO).negate();
+    private static BigDecimal adjustment(Map<String, BigDecimal> totals, AdjustmentType type) {
+        return totals.getOrDefault(type.name(), BigDecimal.ZERO);
     }
 }

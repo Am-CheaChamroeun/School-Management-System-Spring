@@ -24,9 +24,18 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+      - name: Check that the permission list matches the code
+        run: python3 scripts/api_permissions.py --check
       # Integration tests start their own PostgreSQL and Redis containers (Testcontainers).
       - name: Build and test
         run: ./mvnw -B -ntp clean verify
+      - name: Check that the jar holds no local settings or keys
+        run: bash scripts/check-jar.sh
+      - name: Keep the coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
       - name: Keep test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -41,8 +50,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Builds the image to catch breakage. Nothing is pushed or deployed.
-      - name: Build application image
-        run: docker build -t school-management-system:ci .
+      # Throw-away values generated for this run only.
+      - name: Write temporary settings
+        run: |
+          cat > .env <<EOF
+          DB_NAME=school_ci
+          DB_USERNAME=school_ci
+          DB_PASSWORD=$(openssl rand -hex 16)
+          JWT_SECRET=$(openssl rand -base64 48)
+          EOF
+      # Waits for the health check, which needs the database and Redis. Nothing is pushed or deployed.
+      - name: Build the image and start the application
+        run: docker compose --profile app up --build --detach --wait --wait-timeout 240
+      - name: Check the readiness endpoint
+        run: curl --fail --silent http://127.0.0.1:8080/actuator/health/readiness
+      - name: Show application log
+        if: failure()
+        run: docker compose --profile app logs app
 
   dependency-review:
     runs-on: ubuntu-latest

@@ -166,7 +166,7 @@ Package names are relative to the base package. Test names are methods in the li
 | H3 | VERIFIED | Refresh token consumed atomically | `auth/RedisRefreshTokenStore`, `AuthServiceImpl` | — | AuthSecurityApiTest `h3_*` | Reuse of an old token is rejected but does not sign out the whole account |
 | H4 | VERIFIED | Every token has a unique ID | `auth/JwtService` | — | AuthSecurityApiTest `h4_*` | — |
 | H5 | VERIFIED | Password change or reset raises the token version and removes all sessions | `auth/*`, `user/UserAccountServiceImpl` | V49 | AuthSecurityApiTest `h5_*` | Everyone signed in before this release must sign in again |
-| H6 | VERIFIED | `enabled` and token version checked on every request and on refresh | `auth/JwtAuthenticationFilter` | V49 | AuthSecurityApiTest `h6_*` | No endpoint disables an account yet (planned, Phase 4) |
+| H6 | VERIFIED | `enabled` and token version checked on every request and on refresh | `auth/JwtAuthenticationFilter` | V49 | AuthSecurityApiTest `h6_*` | Suspension and reactivation endpoints were added in Phase 4 |
 | H7 | VERIFIED | Redis counters on login, forgot and reset password; 429 with Retry-After | `auth/AuthThrottle` | — | AuthSecurityApiTest `h7_*` | Uses the socket address; behind a proxy all users share one address until forwarded headers are configured |
 | H8 | VERIFIED | Room conflicts rejected in code and by database constraint | `timetable/TimetableServiceImpl` | V48 | ConcurrentBookingApiTest `h8_*` | Rooms are free text; old overlaps are flagged `conflict_exempt` |
 | H9 | VERIFIED | Exclusion constraints per teacher and classroom | same | V48 | ConcurrentBookingApiTest `h8_h9_*`, `h9_*` | same |
@@ -212,7 +212,7 @@ Package names are relative to the base package. Test names are methods in the li
 | L9 | FIXED | One `Clock`; `app.time-zone` sets the application zone and job schedules | — | Blank setting still means the server's zone |
 | L10 | VERIFIED | Definition documented: only `PRESENT` counts; each status is returned separately | ReportServiceImplTest | The school may prefer to count `LATE` |
 | L11 | DEFERRED | Applied migrations must not change, and deleting seeded rows could delete data now in use | — | A new database still receives sample rows |
-| L12 | BLOCKED | Added Dockerfile, CI workflow, dependency review; updated project notes. **Actuator** could not be downloaded here. `.DS_Store` is ignored but still tracked | Compose file validates | Image build and CI unverified; run `git rm --cached .DS_Store` |
+| L12 | FIXED, PARTLY UNVERIFIED | Dockerfile, CI workflow, dependency review, updated project notes. Actuator and a container health check added in the final phase | Compose and CI files parse; `ActuatorApiTest` has not run | Image build, health endpoints and CI unverified; run `git rm --cached .DS_Store` |
 | L13 | FIXED | OpenAPI description rewritten | — | — |
 | L14 | FIXED | Grade updates notify; optional timetable fields documented in OpenAPI | GradeNotificationListenerTest | Fields stay optional for non-teaching slots |
 
@@ -221,3 +221,25 @@ Package names are relative to the base package. Test names are methods in the li
 | ID | Severity | Finding | Status | Fix and test |
 | --- | --- | --- | --- | --- |
 | N1 | High | Starting a parent–teacher conversation always failed: the row was inserted before the required `last_message_at` was set. Present before these changes | VERIFIED | `messaging/ConversationServiceImpl`; AccessScopeApiTest `m14_*` and ApiReadSmokeTest start conversations |
+
+## 7. Final review (Phases 5 and 6), 30 November 2026
+
+Findings from the final phases. The earlier sections are unchanged records. Final run: **533 tests, 0 failures, 0 errors, 0 skipped**, with `ActuatorApiTest` (3 tests) excluded; migrations clean and upgraded from V46 through V60. Coverage and the limits of this run are in [SUMMARY.md](../SUMMARY.md), section 20.
+
+Status: **VERIFIED** = covered by a passing test or a recorded check. **UNVERIFIED** = implemented, never run. **PARTIAL**, **BLOCKED** and **DEFERRED** as written.
+
+| ID | Severity | Finding | Status | Change and evidence | Remaining limitation |
+| --- | --- | --- | --- | --- | --- |
+| F1 | High | Renaming a subject or changing credits rewrote past transcripts and GPAs | VERIFIED | V60 snapshot on each enrollment; RecordIntegrityApiTest, MigrationUpgradeTest | Old rows hold the values current at migration, flagged `snapshot_backfilled` |
+| F2 | High | An enrollment with grades or attendance could be moved to another student, subject or term | VERIFIED | `EnrollmentRecords` rules, 409; RecordIntegrityApiTest | A wrong snapshot needs a new enrollment |
+| F3 | Medium | Changing scales, weights or a term's year altered locked results | VERIFIED | `LockedResults`, `ScaleKeepingTermMoves`; RecordIntegrityApiTest | Locked grades also block default-scale changes |
+| F4 | Medium | Timetable, exams, lesson changes, holidays and teacher leave did not check each other | VERIFIED | Rule interfaces under one schedule lock; ScheduleIntegrityApiTest | Weekly timetable has no effective dates; an exam replaces the class's own lesson |
+| F5 | Medium | Finance reports totalled and paged in memory | VERIFIED | `finance/FinanceQueries`; FinanceReportQueryApiTest | Collections export loads its whole range; some per-invoice lookups in jobs; not benchmarked |
+| F6 | High | A locally built jar contained `application-local.properties` | PARTIAL | Jar plugin and ignore-file exclusions, `scripts/check-jar.sh`; positive and negative check on an offline plain jar | Executable jar and image not built. Jars built earlier still contain the file: delete them |
+| F7 | Low | Database error detail could put stored values into logs | FIXED, no dedicated test | `logServerErrorDetail=false` | Other libraries' messages were not reviewed one by one |
+| F8 | Low | Audit log had no retention setting and did not record exports | VERIFIED | `AuditRetention`, `AuditInterceptor`; AccountAuditSettingsApiTest | Sign-ins refused before a controller are still not recorded |
+| F9 | Low | Files left by an interrupted upload or delete were never found | VERIFIED | `OrphanFileCleanup`; OrphanFileCleanupTest | Deleting is opt-in; assumes one database per upload directory |
+| F10 | Low | No health or metrics endpoints | UNVERIFIED | Actuator, restricted exposure, liveness and readiness | Needs the dependency downloaded and `ActuatorApiTest` run |
+| F11 | Low | Virus scanning of uploads | DEFERRED | Needs an external scanning service | Office files are checked only for the ZIP signature |
+
+Reviewed without change: service-level role checks and record ownership; upload extension, signature, size, count, random storage names and authenticated download; request records holding passwords are not logged. This was a code review with the existing access tests, not a penetration test.

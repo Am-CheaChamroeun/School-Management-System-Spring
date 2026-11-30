@@ -29,6 +29,7 @@ public class AcademicYearServiceImpl implements AcademicYearService {
     private final List<ClosureRule> closureRules;
     private final Clock clock;
     private final AcademicYearGuard academicYearGuard;
+    private final List<TermMoveRule> termMoveRules;
 
     public AcademicYearServiceImpl(
             AcademicYearRepository academicYearRepository,
@@ -37,7 +38,8 @@ public class AcademicYearServiceImpl implements AcademicYearService {
             CurrentUserProvider currentUserProvider,
             List<ClosureRule> closureRules,
             Clock clock,
-            AcademicYearGuard academicYearGuard) {
+            AcademicYearGuard academicYearGuard,
+            List<TermMoveRule> termMoveRules) {
         this.academicYearRepository = academicYearRepository;
         this.termRepository = termRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -45,6 +47,7 @@ public class AcademicYearServiceImpl implements AcademicYearService {
         this.closureRules = closureRules;
         this.clock = clock;
         this.academicYearGuard = academicYearGuard;
+        this.termMoveRules = termMoveRules;
     }
 
     @Override
@@ -104,6 +107,7 @@ public class AcademicYearServiceImpl implements AcademicYearService {
         if (term.getStartDate().isBefore(year.getStartDate()) || term.getEndDate().isAfter(year.getEndDate())) {
             throw ApiException.badRequest("The term's dates are outside the academic year");
         }
+        termMoveRules.forEach(rule -> rule.assertAllowed(term, id));
         term.setAcademicYear(year);
         termRepository.save(term);
         return toResponse(year);

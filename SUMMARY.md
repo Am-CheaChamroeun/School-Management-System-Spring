@@ -1,9 +1,9 @@
 # School Management System — Project Summary
 
 > Central source of truth for the backend's current state.
-> Last verified **30 November 2026** on branch `development`: Phase 1 (audit fixes), Phase 2 (academic lifecycle, scheduling, grading) Phase 3 (attendance workflow, finance) and Phase 4 (accounts, audit, settings; assignments; notifications, calendar, dashboards; CSV import and export) applied on top of commit `4977964`, not yet committed.
-> **272 API operations · 57 controllers · 57 application tables · 59 Flyway migrations.**
-> **522 automated tests pass.** The Docker image and CI workflow have not been run. See section 20 and the [audit report](docs/AUDIT.md).
+> Last verified **30 November 2026** on branch `development`. Phases 1–4 are in commit `9c99284`; the Phase 5 and 6 changes described here sit on top of it and are **not committed**.
+> **272 API operations · 57 controllers · 57 application tables · 60 Flyway migrations.**
+> **533 automated tests passed** in the build environment. 3 further tests for the new health endpoints have never run. The executable jar, Docker image, health endpoints, Maven coverage plugin and CI workflow are **not verified**, so the project is **not complete**. See sections 20 and 23 and the [audit report](docs/AUDIT.md).
 
 ## 1. Project overview
 
@@ -132,7 +132,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Manage classroom names, grade levels, capacities, and optional homeroom teachers. Classroom assignments connect students to timetables, grade-level fees, and classroom workflows.
 - **Endpoints:** 5 under `/api/classrooms`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** Capacity cannot drop below the current headcount. No homeroom history.
+- **Rules:** Capacity cannot drop below the current headcount. Homeroom changes are kept by the `lifecycle` module.
 - **Tables:** class_rooms.
 - **Depends on:** teacher.
 - **Status:** Working.
@@ -143,7 +143,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Manage subject names, codes, and credit values. Subject responses include assigned teachers. Students can list subjects they have yet to enroll in for the current term.
 - **Endpoints:** 6 under `/api/subjects`.
 - **Roles used:** ADMIN; STUDENT; Any signed-in.
-- **Rules:** Code unique.
+- **Rules:** Code unique. Renaming a subject or changing its credits does not change existing enrollments, report cards or GPAs.
 - **Tables:** subjects.
 - **Depends on:** teacher, enrollment.
 - **Status:** Working.
@@ -154,10 +154,10 @@ Student and teacher CSV import and export.
 - **Functionality:** Administrators manage names and date ranges, choose the current term, and open or close registration. Activating a term clears the previous term's current flag.
 - **Endpoints:** 9 under `/api/terms`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** End after start; exactly one current term at most (database enforced).
+- **Rules:** End after start; exactly one current term at most (database enforced). A term with locked grades cannot move to another academic year if that would change its grading scale.
 - **Tables:** terms.
 - **Depends on:** —.
-- **Status:** Working; no academic years or closure.
+- **Status:** Working. Academic years and closure are in the `academicyear` module.
 
 ### Enrollment (`enrollment`)
 
@@ -165,7 +165,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Records link students, subjects, and terms with `ACTIVE`, `COMPLETED`, or `DROPPED` status. Administrators manage enrollment records. Active students can self-enroll while current-term registration is open. A student can enroll in each subject once per term and take it again in a later term. Historical enrollments remain editable after graduation.
 - **Endpoints:** 6 under `/api/enrollments`.
 - **Roles used:** ADMIN; STUDENT; Any signed-in.
-- **Rules:** ACTIVE, COMPLETED, DROPPED; unique per student, subject, term.
+- **Rules:** ACTIVE, COMPLETED, DROPPED; unique per student, subject, term. Each enrollment copies the subject code, name and credits when created, and reports and transcripts read that copy. Once grades or attendance exist, its student, subject and term cannot change.
 - **Tables:** enrollments.
 - **Depends on:** student, subject, term.
 - **Status:** Working.
@@ -220,7 +220,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Dated schedule combining the weekly timetable, holidays and one-off cancellations, moves and substitutions; roster for a substitute.
 - **Endpoints:** 4 under `/api/schedule`.
 - **Roles used:** Any signed-in; ADMIN; ADMIN, TEACHER.
-- **Rules:** Range up to 31 days; clashes are refused; only future changes can be undone; a substitute may take attendance for that lesson date only; families are notified.
+- **Rules:** Range up to 31 days; clashes are refused, including with exams and teacher leave; only future changes can be undone; a substitute may take attendance for that lesson date only; families are notified.
 - **Tables:** timetable_exceptions.
 - **Depends on:** timetable, holiday, notification.
 - **Status:** Working.
@@ -242,7 +242,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Schedule a subject for a classroom inside an exam period, with a room and optional invigilator.
 - **Endpoints:** 4 under `/api/exam-sessions`.
 - **Roles used:** Any signed-in; ADMIN.
-- **Rules:** Date inside the period; room large enough; no classroom, room or invigilator overlap (enforced by the database); students and parents see only their classrooms.
+- **Rules:** Date inside the period; room large enough; no classroom, room or invigilator overlap (database); the invigilator and room must also be free of lessons held that date, and the invigilator not on approved leave. The sitting replaces the class's own weekly lesson at that time (shown as `REPLACED_BY_EXAM`). Students and parents see only their classrooms.
 - **Tables:** exam_sessions.
 - **Depends on:** examperiod, room, classroom, teacher.
 - **Status:** Working.
@@ -253,7 +253,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Administrators manage recurring slots with weekday, start time, end time, room label, classroom, subject, and teacher. Schedules can be retrieved by teacher or classroom. The service validates time order and teacher qualifications and checks for overlapping slots for the same teacher or classroom.
 - **Endpoints:** 7 under `/api/timetables`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** No overlap per teacher, classroom or room (code and database).
+- **Rules:** No overlap per teacher, classroom or room (code and database). A saved slot may not run over an upcoming exam or changed lesson; a slot with upcoming changes cannot be moved or deleted until they are removed.
 - **Tables:** timetables.
 - **Depends on:** classroom, subject, teacher.
 - **Status:** Working.
@@ -264,7 +264,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Administrators manage named holiday date ranges with optional descriptions.
 - **Endpoints:** 5 under `/api/holidays`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** End not before start; attendance cannot be recorded on a holiday.
+- **Rules:** End not before start; attendance cannot be recorded on a holiday; a holiday is refused over upcoming exams, moved lessons or substitutions.
 - **Tables:** holidays.
 - **Depends on:** —.
 - **Status:** Working.
@@ -278,7 +278,7 @@ Student and teacher CSV import and export.
 - **Rules:** Must fit inside term.
 - **Tables:** exam_periods.
 - **Depends on:** term.
-- **Status:** Working; no exam sessions.
+- **Status:** Working. Sittings are in the `examsession` module.
 
 ### Subject attendance (`attendance`)
 
@@ -330,7 +330,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Students and teachers can submit a date range and reason, view their request history, and cancel their own pending requests. Administrators review requests, and homeroom teachers can approve or reject requests for students in their classroom. Decisions can include a review note and trigger an in-app notification.
 - **Endpoints:** 6 under `/api/leave-requests`.
 - **Roles used:** STUDENT, TEACHER; ADMIN, TEACHER.
-- **Rules:** Only PENDING can change.
+- **Rules:** Only PENDING can change. A teacher's leave cannot be approved while they still cover or invigilate in those dates.
 - **Tables:** leave_requests.
 - **Depends on:** student, teacher, notification.
 - **Status:** Working.
@@ -374,7 +374,7 @@ Student and teacher CSV import and export.
 - **Functionality:** A default letter scale, optional scales per academic year, and assessment weights per term or per subject in a term.
 - **Endpoints:** 7 under `/api/grading-scales`, `/api/terms`.
 - **Roles used:** Any signed-in; ADMIN.
-- **Rules:** Scales need a band starting at 0 and points that never fall as scores rise. Weights total 100. Published grades keep their letter; closed years keep their scale when the default changes. Default: A ≥90 (4.0), B ≥80 (3.0), C ≥70 (2.0), D ≥60 (1.0), F.
+- **Rules:** Scales need a band starting at 0 and points that never fall as scores rise. Weights total 100. Published grades keep their letter; closed years keep their scale when the default changes. A scale or weights used by locked grades cannot change until they are unlocked. Default: A ≥90 (4.0), B ≥80 (3.0), C ≥70 (2.0), D ≥60 (1.0), F.
 - **Tables:** grading_scales, grade_bands, assessment_weights.
 - **Depends on:** academicyear, term, subject.
 - **Status:** Working.
@@ -385,7 +385,7 @@ Student and teacher CSV import and export.
 - **Functionality:** JSON and PDF transcript with subject results, term GPA and cumulative GPA.
 - **Endpoints:** 4 under `/api/students`.
 - **Roles used:** Any signed-in.
-- **Rules:** Published grades only. Subject score is the weighted mean (plain mean without weights); missing weighted types are left out and the result is marked incomplete. GPA is weighted by subject credits (blank counts as 1, 0 is excluded). Dropped subjects are listed but not counted. Students, linked parents, the homeroom teacher and administrators.
+- **Rules:** Published grades only. Subject score is the weighted mean (plain mean without weights); missing weighted types are left out and the result is marked incomplete. GPA is weighted by the credits copied onto each enrollment (blank counted as 1, 0 is excluded). Dropped subjects are listed but not counted. Students, linked parents, the homeroom teacher and administrators.
 - **Tables:** (reads enrollments, grades, assessment_weights).
 - **Depends on:** grade, grading.
 - **Status:** Working.
@@ -503,10 +503,10 @@ Student and teacher CSV import and export.
 ### Audit log (`audit`)
 
 - **Purpose:** Who changed what.
-- **Functionality:** Every POST, PUT, PATCH and DELETE that reaches a controller is recorded with the user, role, route, path values, result status, address and request ID. Administrators search it.
+- **Functionality:** Every POST, PUT, PATCH, DELETE and CSV export that reaches a controller is recorded with the user, role, route, path values, result status, address and request ID. Administrators search it.
 - **Endpoints:** 1 under `/api/audit-log`.
 - **Roles used:** ADMIN.
-- **Rules:** No request or response bodies; token refresh is skipped; requests rejected before reaching a controller (not signed in, URL rules) are not recorded; entries cannot be edited or deleted through the API and are kept indefinitely.
+- **Rules:** No request or response bodies; token refresh is skipped; changes and CSV exports are recorded; requests rejected before reaching a controller (not signed in, URL rules) are not recorded; entries cannot be edited or deleted through the API. Kept forever unless `app.audit.retention-days` is set (at least 90).
 - **Tables:** audit_log.
 - **Depends on:** auth.
 - **Status:** Working.
@@ -669,6 +669,8 @@ Counts include public and any-signed-in operations.
 - Attendance correction: `PENDING → APPROVED | REJECTED | CANCELLED`.
 - Assignment: `DRAFT → PUBLISHED`. Submission: `SUBMITTED → GRADED | RETURNED`; `RETURNED → SUBMITTED` (new attempt).
 - Rollover: preview, then execute once per cycle; capacity checked; held-back students stay.
+- History is protected: enrollments keep their own subject snapshot; graded or attended enrollments and rules behind locked grades cannot be changed (409).
+- Dated bookings are protected: timetable, exams, lesson changes, holidays and teacher leave refuse changes that would clash (409).
 - Letter grades come from the grading scale of the term's academic year, otherwise the default scale.
 
 ## 9. API endpoint inventory
@@ -1177,6 +1179,17 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/imports/students/template` | Empty student CSV file with the expected column names | ADMIN | — | CSV file |
 | GET | `/api/imports/teachers/template` | Empty teacher CSV file with the expected column names | ADMIN | — | CSV file |
 
+### Health and metrics (Actuator, unverified)
+
+| Method | Path | Purpose | Roles |
+| --- | --- | --- | --- |
+| GET | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | Status; details for ADMIN only | Public |
+| GET | `/actuator/info`, `/actuator/metrics`, `/actuator/metrics/{name}` | Information and metrics | ADMIN |
+
+These are not counted in the 272 API operations.
+
+**API changes in the final phases:** no routes added or removed in the application API. Schedule responses can have status `REPLACED_BY_EXAM`; the new 409 cases are listed in section 8; OpenAPI now states roles, public endpoints, paging, downloads and standard error responses.
+
 ## 10. Database schema overview
 
 | Table | Columns |
@@ -1201,7 +1214,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | `data_migration_notes` | id, migration, table_name, row_id, note, created_at |
 | `email_outbox` | id, recipient, subject, body, status, attempts, next_attempt_at, last_error, created_at, sent_at |
 | `emergency_contacts` | id, student_id, name, relationship, phone_number, alternate_phone_number, priority, notes |
-| `enrollments` | id, student_id, subject_id, enrolled_date, status, term_id |
+| `enrollments` | id, student_id, subject_id, enrolled_date, status, term_id, subject_code, subject_name, credits, snapshot_backfilled |
 | `exam_periods` | id, term_id, exam_type, name, start_date, end_date |
 | `exam_sessions` | id, exam_period_id, subject_id, class_room_id, room_id, invigilator_id, exam_date, start_time, end_time |
 | `fee_structures` | id, grade_level, term_id, description, amount |
@@ -1243,7 +1256,7 @@ Unique rules: user, teacher, student and guardian email; subject code; profile `
 
 ## 11. Flyway migration inventory
 
-59 migrations. On 30 November 2026 all applied to an empty PostgreSQL 16 database, and V47 onward applied on top of a V46 database holding deliberately bad rows (`MigrationUpgradeTest`, through V59).
+60 migrations. On 30 November 2026 all applied to an empty PostgreSQL 16 database, and V47 onward applied on top of a V46 database holding deliberately bad rows (`MigrationUpgradeTest`, through V60).
 
 | Version | Change |
 | --- | --- |
@@ -1306,10 +1319,11 @@ Unique rules: user, teacher, student and guardian email; subject code; profile `
 | V57 | assignment `status`, `published_at`, `max_score` (existing rows PUBLISHED); submission review columns; `submission_attempts`; `attachments` |
 | V58 | `notification_preferences`, unread notification index |
 | V59 | indexes for foreign keys that are searched or checked on delete |
+| V60 | `enrollments.subject_code`, `subject_name`, `credits`, `snapshot_backfilled`; existing rows are filled with the subject values current at migration time (blank credits as 1), flagged and noted in `data_migration_notes` |
 
-V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V60 onward.
+V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V61 onward.
 
-**Before applying V47–V59 to a database with data:** take a backup. The database user needs permission to create the `btree_gist` extension. Afterwards review `SELECT * FROM data_migration_notes;`. Older grades and attendance receive the student's classroom as it is at migration time.
+**Before applying V47–V60 to a database with data:** take a backup. The database user needs permission to create the `btree_gist` extension. Afterwards review `SELECT * FROM data_migration_notes;`. Older grades and attendance receive the student's classroom as it is at migration time.
 
 ## 12. Redis usage
 
@@ -1335,6 +1349,8 @@ No caching. A Redis outage makes sign-in and refresh fail; signed-in requests ke
 | `OverdueInvoiceScheduler` | 01:00 daily | Marks past-due invoices `OVERDUE`, notifies once | Advisory lock, transaction, `overdue_notified_at` |
 | `FeeInvoiceGenerationScheduler` | 02:00 daily | Creates missing invoices for the current term and applies scholarships | Advisory lock and unique index |
 | `PaymentReminders` | 07:30 daily | Reminds before an invoice or installment is due | Advisory lock and unique row per invoice and due date |
+| `AuditRetention` | 03:00 daily | Off by default. Deletes `audit_log` rows older than `app.audit.retention-days`; no other history table | Single delete statement |
+| `OrphanFileCleanup` | 03:30 daily | Lists stored files over 24 hours old with no attachment row; deletes them only if `app.files.orphan-cleanup=true` | Deleting twice is harmless |
 | `EmailOutboxScheduler` | every 30 s | Sends queued email; retries after 1, 4, 16, 64 minutes (max 6 h) | Row locks (`SKIP LOCKED`) with a 5-minute lease; delivery is at-least-once |
 
 `app.scheduling.enabled=false` switches all jobs off.
@@ -1348,11 +1364,14 @@ No caching. A Redis outage makes sign-in and refresh fail; signed-in requests ke
 - Rate limits on login, forgot and reset password (section 12). They use the socket address; behind a reverse proxy, configure forwarded headers or all users share one limit.
 - Public: four auth routes, plus Swagger and OpenAPI outside the `prod` profile (there they are off unless `PUBLIC_API_DOCS=true`). `/api/users/**` is ADMIN except `/api/users/me/**`.
 - The first admin is created from `admin.seed.*` only when both are set; the password needs at least 8 characters.
+- Health: `/actuator/health`, `/liveness` and `/readiness` are public and show status only; component details, `/actuator/info` and `/actuator/metrics` need ADMIN. No other Actuator endpoint is exposed (**unverified**, section 20). Readiness covers the database and Redis, not mail.
+- PostgreSQL error detail, which can contain stored values, is switched off in driver messages.
+- Per-endpoint roles and ownership notes: [docs/API_PERMISSIONS.md](docs/API_PERMISSIONS.md), generated from the code by `scripts/api_permissions.py`.
 - Not built: CORS configuration, two-factor sign-in.
 
 ## 15. File storage and PDF generation
 
-Assignment and submission files are stored in `app.files.directory` (default `./data/uploads`; `/data/uploads` volume in Docker) under random names; the database keeps the original name, type and size. Types are limited, the first bytes must match the extension, text must contain no null bytes, and files are only served through authenticated endpoints as downloads. A file is removed if its transaction fails or after its deletion commits. There is no virus scanning, and the directory must be backed up with the database. A single application instance is assumed unless the directory is shared.
+Assignment and submission files are stored in `app.files.directory` (default `./data/uploads`; `/data/uploads` volume in Docker) under random names; the database keeps the original name, type and size. Types are limited, the first bytes must match the extension, text must contain no null bytes, and files are only served through authenticated endpoints as downloads. A file is removed if its transaction fails or after its deletion commits; a nightly check reports files left behind by a crash and can delete them (section 13). There is no virus scanning, and the directory must be backed up with the database. A single application instance is assumed unless the directory is shared.
 
 Report cards, transcripts, receipts and statements are generated in memory with OpenPDF using Helvetica; Khmer text is not supported. CSV exports are UTF-8 with a byte order mark, and text starting like a spreadsheet formula is prefixed with an apostrophe. Imports accept UTF-8 CSV only (`multipart/form-data`, field `file`), remove that apostrophe again, and reject malformed quoting. A rejected import returns 422 with row numbers as a spreadsheet shows them. Excel files are not read because Apache POI was not available to the build; spreadsheet programs can save as "CSV UTF-8".
 
@@ -1384,6 +1403,8 @@ Docker `app` profile only (also in `.env`):
 | `GRADES_INITIAL_STATUS`, `FINANCE_REMINDER_DAYS_BEFORE` | Grade review, reminder timing | No (PUBLISHED, 3) |
 | `FILES_DIR`, `FILES_MAX_SIZE`, `FILES_MAX_REQUEST_SIZE` | Uploads | No |
 | `APP_PORT`, `APP_TIME_ZONE` | Host port, school time zone | No (8080, Asia/Phnom_Penh) |
+| `AUDIT_RETENTION_DAYS` | Days of audit log to keep; 0 keeps all | No (0) |
+| `FILES_ORPHAN_CLEANUP` | Delete orphaned uploads | No (false) |
 
 `prod` profile outside Compose: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `JWT_SECRET`, `MAIL_HOST` are required; `REDIS_PORT`, `REDIS_PASSWORD`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS`, `MAIL_FROM`, `CHECKIN_ALLOWED_NETWORKS` are optional.
 
@@ -1406,6 +1427,8 @@ Application properties (local secrets go in the ignored `application-local.prope
 | `app.grades.initial-status` (`GRADES_INITIAL_STATUS`) | `PUBLISHED`, or `DRAFT` to make review compulsory | PUBLISHED |
 | `app.finance.reminder-days-before` (`FINANCE_REMINDER_DAYS_BEFORE`) | Days before a due date that reminders go out | 3 |
 | `app.files.directory` (`FILES_DIR`) | Where uploads are stored | `./data/uploads` |
+| `app.files.orphan-cleanup` (`FILES_ORPHAN_CLEANUP`) | Delete orphaned uploads | false |
+| `app.audit.retention-days` (`AUDIT_RETENTION_DAYS`) | Audit log retention; 0 or at least 90 | 0 |
 | `app.files.max-size` (`FILES_MAX_SIZE`), `FILES_MAX_REQUEST_SIZE` | Largest file and request | 5MB, 6MB |
 | `app.time-zone` | School time zone | server zone |
 | `app.scheduling.enabled` | Scheduled jobs | true |
@@ -1432,10 +1455,11 @@ The `local` profile is the default when no profile is chosen.
 
 - `docker compose up -d` runs PostgreSQL 16, Redis 7 (health checks and volumes) and Mailpit (`latest` tag), published on `127.0.0.1` only.
 - `docker compose --profile app up --build` also builds and runs the application with the `prod` profile.
-- `Dockerfile`: Maven build stage, Java 17 runtime, non-root user.
-- CI (`.github/workflows/ci.yml`): `mvn clean verify`, image build without push, dependency review on pull requests; Dependabot configured.
+- `Dockerfile`: Maven build stage, Java 17 runtime, non-root user, health check on `/actuator/health/readiness` (assumes `curl` exists in the runtime image; unverified).
+- `.dockerignore`, `.gitignore` and the jar plugin exclude local property files, `.env`, keys and keystores; `bash scripts/check-jar.sh` fails if a built jar contains any.
+- CI (`.github/workflows/ci.yml`): checks the permission table is current, `mvn clean verify`, jar content check, coverage report upload; builds the image, starts the Compose application with PostgreSQL and Redis and calls the readiness endpoint; dependency review on pull requests; Dependabot configured.
 
-`docker compose config` validates. **The image build, the Compose application service and the CI workflow have not been run** (no Docker daemon was available).
+The workflow and Compose files parse as YAML. **The image build, the Compose application service and the CI workflow have not been run** (no Docker daemon was available, and nothing has been pushed).
 
 ## 20. Testing and verified results
 
@@ -1451,16 +1475,21 @@ The `local` profile is the default when no profile is chosen.
 | After Phase 4, last part: `mvn -o clean test` | 68 classes, 519 tests, 0 failures, 0 errors, 0 skipped |
 | After Phase 5 (partial): `mvn -o clean test` | 69 classes, 522 tests, 0 failures, 0 errors, 0 skipped |
 | Structured logging | `InputLimitsApiTest` run with the production log format printed ECS JSON lines carrying `requestId` |
-| After Phase 6 changes: `mvn -o clean test` | 69 classes, **522 tests, 0 failures, 0 errors, 0 skipped** |
-| Demo data script | Run twice against a test application: first run created the data, second changed nothing |
-| Diagrams | Relationships checked against database keys; rendering not checked |
-| Environment | Build environment: Java 21 compiling for Java 17, PostgreSQL 16, Redis 7, supplied through `TEST_DB_URL` and `TEST_REDIS_*` |
-| Migrations | Clean install and upgrade from V46 (through V59) verified |
-| `mvn verify` (packaging) | **Not run**: `maven-jar-plugin` was not in the offline cache |
-| Docker image, Compose app, CI | **Not run** |
-| Coverage | Not measured; JaCoCo not configured |
+| After the first Phase 6 changes: `mvn -o clean test` | 69 classes, 522 tests, 0 failures, 0 errors, 0 skipped |
+| **Final run, current code**: `mvn -o test` with a reduced build file, `ActuatorApiTest` excluded | **533 tests, 0 failures, 0 errors, 0 skipped** |
+| Not run | `ActuatorApiTest` (3 tests): the Actuator library was not available |
+| Coverage (JaCoCo 0.8.11 agent, Java 21, same run) | instructions 91.5% (35917/39269), branches 77.2% (2032/2632), lines 92.4% (7291/7893), methods 88.0% (1796/2040), classes 99.1% (431/435) |
+| Coverage through `pom.xml` (`jacoco-maven-plugin` 0.8.15) | **Not run** |
+| Environment | Java 21 compiling for Java 17, PostgreSQL 16, Redis 7, supplied through `TEST_DB_URL` and `TEST_REDIS_*` |
+| Migrations | Clean install and upgrade from V46 (through V60) verified |
+| Packaging | A plain jar built offline (tests skipped, distribution's jar plugin 3.3.0) passed `scripts/check-jar.sh`; a deliberately added local property file made the check fail. **The Spring Boot executable jar was not built** |
+| Startup | `prod` profile from that jar and the dependency jars on an empty database: 60 migrations applied, login and `/v3/api-docs` answered (without Actuator) |
+| Demo data script | First run created the data; second run changed nothing |
+| Postman | 292 requests cover all 272 operations. Newman ran the read requests as each of the four roles: no server errors in the non-admin runs; the admin run gave 101 successes, 12 expected 403 and 12 expected 404 |
+| Diagrams | The 8 Mermaid diagrams in `docs/` rendered. `schema.dbml` tables, columns and reference count compared with the database; its **syntax was not checked** with a DBML tool |
+| Docker image, Compose app, CI, screenshots | **Not run or taken** |
 
-Integration tests use their own throwaway databases and Redis database 15, never the development data. By default they start Testcontainers (Docker needed):
+The reduced build file only drops the Actuator dependency and plugins that could not be downloaded; it is not part of the project. Integration tests use their own throwaway databases and Redis database 15, never the development data. By default they start Testcontainers (Docker needed):
 
 ```bash
 ./mvnw clean verify
@@ -1468,12 +1497,13 @@ Integration tests use their own throwaway databases and Redis database 15, never
 
 ## 21. Performance improvements
 
-Indexes on foreign keys and common filters (V48, V50); grouped queries replace per-row queries in reports, the teacher dashboard and rollover checks; batch fetch size 50; page size capped at 100. Financial reports load the matching rows and total them in the application; the outstanding report pages the result afterwards. Nothing was benchmarked.
+Indexes on foreign keys and common filters (V48, V50); grouped queries replace per-row queries in reports, the teacher dashboard and rollover checks; batch fetch size 50; page size capped at 100. Outstanding, collection and revenue reports and the dashboard overdue figure are now totalled by the database (the outstanding page and its totals come from one statement). The collections CSV export still loads every row in its range (at most 3 years), and the reminder and overdue jobs still look up some details per invoice. No new indexes or caching. Nothing was benchmarked.
 
 ## 22. Implementation changelog
 
 | Date | Change |
 | --- | --- |
+| 30 Nov 2026 | Final phases 5 and 6: enrollment subject snapshot (V60), locked-result and scheduling rules, database finance reports, jar and image secret exclusions, audit retention and export auditing, orphan file check, Actuator and JaCoCo configuration, container health check and CI start-up check, OpenAPI role and error documentation, Postman variables, demo data additions, diagrams. New dependency: `spring-boot-starter-actuator`. New settings: `AUDIT_RETENTION_DAYS`, `FILES_ORPHAN_CLEANUP`. **Behaviour changes:** some edits that succeeded before now answer 409 (graded or attended enrollments, locked scales and weights, term moves, timetable, holiday, leave and exam clashes); schedules can report `REPLACED_BY_EXAM`; changing a subject no longer changes past results. |
 | 30 Nov 2026 | Phase 6: Swagger groups and operation summaries, `scripts/demo_data.py`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/SWAGGER_SCREENSHOTS.md`. |
 | 30 Nov 2026 | Phase 5, first part: text and password length limits (an over-long password returned 500 and now returns 400), foreign-key indexes (V59). No new dependencies or settings. |
 | 30 Nov 2026 | Phase 4, last part: student and teacher CSV import (check-only mode, row-level errors) and export. No migration, new dependency or setting. |
@@ -1486,6 +1516,14 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 | 30 Nov 2026 | Audit only. Added `docs/AUDIT.md`, rebuilt this summary, ignored `.m2-local/`. No source, test, migration or API change. No breaking changes. |
 | Earlier | Previous summary reviewed `main` at `26a647b` (same source as current `development`; only the summary differed). |
 
+**Files changed in the final phases** (Java paths relative to the base package; `git diff 9c99284` is the full record)
+
+- New: `academicyear/TermMoveRule`, `assignment/OrphanFileCleanup`, `attendance/AttendedEnrollments`, `audit/AuditRetention`, `common/config/ApiDocumentation`, `enrollment/EnrollmentRecords`, `examsession/{ExamBookings,ExamClashRule}`, `finance/FinanceQueries`, `grade/{GradedEnrollments,LockedGrades}`, `grading/{LockedResults,ScaleKeepingTermMoves}`, `holiday/HolidayRule`, `invoice/InvoiceTotals`, `leave/{TeacherAvailability,TeacherDutyRule}`, `schedule/LessonBookings`, `timetable/{SlotBooking,TimetableChangeRule}`.
+- Changed: services, repositories or entities in `academicyear, assignment, attendance, audit, calendar, dashboard, enrollment, examsession, finance, grade, grading, holiday, invoice, leave, report, room, schedule, timetable, transcript`; `common/config/SecurityConfig`; examples on `LoginRequest`, `StudentRequest`, `EnrollmentRequest`, `InvoiceRequest`, `PaymentRequest`, `AdjustmentRequest`.
+- Resources: `application.properties`, `api-permissions.properties`, `V60__enrollment_subject_snapshot.sql`.
+- Tests: `RecordIntegrityApiTest`, `ScheduleIntegrityApiTest`, `FinanceReportQueryApiTest`, `ApiDocumentationTest`, `OrphanFileCleanupTest`, `ActuatorApiTest` (new); five existing classes updated.
+- Build and docs: `pom.xml`, `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore`, `.gitignore`, CI workflow, `scripts/{check-jar.sh,api_permissions.py,demo_data.py}`, Postman collection, `schema.dbml`, `README.md`, `docs/`.
+
 ## 23. Known limitations
 
 - Single school. One time zone.
@@ -1493,54 +1531,56 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 - Scholarships apply when fee invoices are generated or when requested; awarding or revoking one does not change existing invoices by itself.
 - The outstanding report shows balances as they are today, not as of a past date.
 - Receipts, statements and report documents show the school name; JSON and CSV reports carry no currency.
-- The audit log grows without limit, records the socket address (see forwarded headers above) and does not record failed sign-in attempts refused by the rate limit before a controller.
+- The audit log grows without limit unless retention is configured, records the socket address (see forwarded headers above) and does not record failed sign-in attempts refused by the rate limit before a controller.
 - Sessions started before this change are not listed until their next refresh.
 - CSV import covers students and teachers only, creates new records only (no updates), and reads CSV, not .xlsx. Exports include personal data: share the files carefully.
 - Calendar and dashboard filter some lists in memory; this suits one school. Exam sessions are visible to every teacher, as before.
+- An exam replaces the class's own weekly lesson at that time. The weekly timetable has no effective dates, so editing it also changes how past weeks read. Upcoming lesson changes pin their slot.
+- Enrollment snapshots made by V60 hold the subject values current at that time, not historical ones (`snapshot_backfilled`). A wrong snapshot is corrected only through a new enrollment.
+- Locked grades also block changes to the default grading scale.
+- Health endpoints, the container health check and the Boot 4 health group settings have never run.
 - Uploaded files are not scanned for viruses; Office files are only checked for the ZIP signature. Assignment scores do not feed the gradebook.
-- Changing a subject's credits also changes past GPAs. Changing a scale or weights of an open year recalculates transcript results; letters already published on individual grades do not change. Terms without an academic year follow the default scale.
+- Changing a scale or weights of an open year recalculates transcript results; letters already published on individual grades do not change. Terms without an academic year follow the default scale.
 - Editing the weekly timetable does not check it against one-off lesson changes, and lesson changes do not check exam sessions or invigilation.
 - Admissions have no public application form.
 - Classroom history before V50 is approximated. Legacy duplicate grades are left out of averages.
 - Rollover cycle is the calendar year and is separate from academic-year closure.
 - Email delivery is at-least-once.
 - PDF uses Helvetica, so Khmer text does not render.
-- A jar built on a developer machine includes that machine's `application-local.properties`; the Docker build excludes it.
 - New databases still receive the old sample rows (L11).
-- No health or metrics endpoints (Actuator could not be downloaded).
 - Open items are listed in [docs/AUDIT.md](docs/AUDIT.md), section 6.
 
 ## 24. Manual setup requirements
 
-1. Back up the database, then start the application to apply V47–V59; review `data_migration_notes`.
+1. Back up the database, then start the application to apply V47–V60; review `data_migration_notes`.
 2. Create `.env` and `application-local.properties` if you do not have them (do not overwrite existing ones).
 3. Give teachers a timetable slot or homeroom, otherwise they see no students.
 4. Use a long random `jwt.secret`; change any weak or shared admin password.
 5. Set `app.checkin.allowed-networks` to the school's real network; configure real SMTP outside local development.
 6. `git rm --cached .DS_Store`
-7. Run `./mvnw clean verify` with Docker running, and `docker compose --profile app up --build`.
-8. For health checks, download Actuator once (`org.springframework.boot:spring-boot-starter-actuator`) so it can be added.
-9. On GitHub, enable the dependency graph for the dependency-review job.
+7. With Docker running: `./mvnw clean verify`, then `bash scripts/check-jar.sh`, then `docker compose --profile app up --build` and open `http://localhost:8080/actuator/health/readiness`.
+8. Take the screenshots in [docs/SWAGGER_SCREENSHOTS.md](docs/SWAGGER_SCREENSHOTS.md) and paste `schema.dbml` into a DBML viewer to confirm it opens.
+9. Commit and push when satisfied, then confirm the CI run succeeds. On GitHub, enable the dependency graph for the dependency-review job.
 
 No credential rotation is indicated by the Git history check performed during the audit.
 
 ## 25. Remaining improvements
 
-- [x] Phase 1: baseline and audit findings (open: L8, L11, L12 parts)
-- [x] Phase 2: academic years, admission and lifecycle, timetable exceptions, exams, grading workflow, history
-- [x] Phase 3: attendance corrections and reports; installments, receipts, statements, financial reports
-- [x] Phase 4: account control and administration, assignment workflow, notifications and calendar, CSV import and export
-  - [x] Suspension, sessions, audit log, school settings
-  - [x] Assignments: drafts, feedback, resubmission, private attachments
-  - [x] Notification preferences and unread counts, calendar, dashboards
-  - [x] CSV import and export for students and teachers
-- [ ] Phase 5  ← **partly done**
-  - [x] Input length and password limits, foreign-key indexes, structured log check; review of job locking, Redis expiry, pagination bounds and layering
-  - [ ] Actuator health and metrics (blocked: library not downloadable in the build environment)
-  - [ ] Packaging (`mvn verify`), Docker image and CI run (blocked: no Docker daemon, missing packaging plugin)
-- [ ] Phase 6  ← **partly done**
-  - [x] Readable Swagger groups and a summary on every operation, demo data script, README, diagrams, screenshot checklist
-  - [ ] Check the Mermaid diagrams render (view them on GitHub) and take the screenshots
+Status by work area for Phases 5 and 6:
+
+| Area | Status |
+| --- | --- |
+| Academic and scheduling integrity | Implemented and verified (tests) |
+| Finance report queries | Implemented and verified (tests); not benchmarked |
+| Audit retention, export auditing, orphan file check | Implemented and verified (tests) |
+| Jar content exclusions | Implemented; verified on an offline plain jar only |
+| OpenAPI descriptions, permission table, Postman, demo data | Implemented and verified |
+| Actuator, container health check, Maven coverage plugin, CI changes | Implemented but unverified |
+| Executable jar, Docker image, Compose start-up, GitHub Actions run | Blocked here (no Docker, downloads refused) |
+| `schema.dbml` syntax check, screenshots | Blocked: the tools were refused by the assistant's safety check; do by hand |
+| Excel files, Khmer PDF text, QR attendance, assignment-to-gradebook, virus scanning, moving sample rows out of migrations | Deferred |
+
+- [ ] Verify everything marked unverified or blocked (section 24, steps 7–9)
 
 ## 26. Intentionally excluded features
 
@@ -1551,3 +1591,56 @@ Frontend, microservices, message brokers, Elasticsearch, Kubernetes, event sourc
 Sign in as the seeded admin → create an academic year and term → review and enroll an applicant → assign subjects and create accounts → build a timetable → enroll students → record attendance → save draft grades, submit and publish them → download a report card and transcript → schedule an exam and a substitute → correct an attendance record → award a scholarship, issue an invoice, split it into installments, record a payment, print the receipt and reverse it → show the dashboards and reports.
 
 Related: [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database diagram](docs/DATABASE.md) · [Screenshot checklist](docs/SWAGGER_SCREENSHOTS.md) · [Audit](docs/AUDIT.md) · [Postman collection](postman/school-management-system.postman_collection.json) (292 requests) · [Check-in details](docs/CHECKIN_CHECKOUT.md) · [Fees and payments](docs/FEE_AND_PAYMENT.md) · [Email](docs/EMAIL.md) · [Role planning note](docs/ROLE_AUTH.md)
+
+## 28. Developer tools: code graph (Graphify and Obsidian)
+
+Optional. Not part of the application, `pom.xml`, the Docker image or CI.
+
+| Item | Status (30 November 2026) |
+| --- | --- |
+| Graphify | 0.9.123 (PyPI `graphifyy[sql]`, [official repository](https://github.com/Graphify-Labs/graphify)). Installed and run in the Cowork device sandbox (Linux, Python 3.12), which does not keep it between sessions. **Not installed on macOS itself** |
+| Obsidian | `Obsidian.app` is present in `/Applications`. Opening the vault there has not been checked |
+| Knowledge graph | `graphify-out/graph.json`; overview `graphify-out/GRAPH_REPORT.md`; picture `graphify-out/graph.html` |
+| Obsidian vault | `graphify-out/obsidian/` (full path: `/Users/amcheachamroeun/Documents/Personal/spring-boot/school_management_system/graphify-out/obsidian`) |
+| Coverage | 800 files: all 738 Java files (including tests), all 60 SQL migrations, 2 Python scripts. 5,519 nodes, 23,514 edges |
+| Last refresh | After the final changes, graph and Obsidian export (5,740 notes). Old generated files could not be deleted, so the vault may keep a few notes for removed code |
+| Excluded | Everything not allowed by `.graphifyignore`: `.env`, `application*.properties`, `.git/`, `.m2-local/`, `target/`, `data/`, binaries, documentation, earlier graph output |
+| Privacy | Code-only parsing on the computer; no AI model or API key (`GRAPHIFY_BACKEND=none`), query log off. Installing downloads packages from the internet |
+
+`graphify-out/` and `.obsidian/` are ignored by Git.
+
+### Commands
+
+| Purpose | Command |
+| --- | --- |
+| Generate | `bash scripts/graph.sh build` |
+| Refresh | `bash scripts/graph.sh refresh` (`--force` after deleting or moving code) |
+| Search | `bash scripts/graph.sh query "how are payments reversed" --budget 800` |
+| Impact | `bash scripts/graph.sh affected "InvoiceRepository" --depth 1` |
+| One file or type | `bash scripts/graph.sh explain "InvoiceRepository"` |
+| Connection | `bash scripts/graph.sh path "<node id>" "<node id>" --undirected` |
+| Hubs, cycles | `bash scripts/graph.sh god-nodes --top 10`, `bash scripts/graph.sh cycles` |
+
+The script installs the pinned version with `uv` (or `pipx`) when it is missing, then runs Graphify. Recommended Cowork workflow: see [CLAUDE.md](CLAUDE.md), "Session workflow".
+
+### Open in Obsidian
+
+Open Obsidian, choose **Open folder as vault**, and select the vault path above. Start from a class note (for example `InvoiceService`) and use **Open local graph**; the full graph of several thousand notes is slow and hard to read. The vault is regenerated output: keep your own notes elsewhere.
+
+### Manual setup (only to use it in your own terminal)
+
+```bash
+brew install uv
+cd /Users/amcheachamroeun/Documents/Personal/spring-boot/school_management_system
+bash scripts/graph.sh refresh
+```
+
+### Known limitations
+
+- Documentation is not in the graph (code-only mode): read `SUMMARY.md`, `docs/` directly.
+- Queries match words in names, not meaning, and can pick unrelated nodes. Use class or method words.
+- `INFERRED` edges (about 18%) are not proven; HTTP routes, SQL inside strings and Spring wiring may be missing.
+- Without AI labelling, groups are numbered or named after their busiest node, often a library import.
+- SQL support covers schema objects; column detail is limited.
+- The graph describes the working copy at the time it was built; it does not refresh by itself.
+- In Cowork, files cannot be deleted without permission, so some stale generated files can remain after a refresh.

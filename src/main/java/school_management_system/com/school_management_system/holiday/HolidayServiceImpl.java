@@ -11,14 +11,18 @@ public class HolidayServiceImpl implements HolidayService {
 
     private final HolidayRepository holidayRepository;
 
-    public HolidayServiceImpl(HolidayRepository holidayRepository) {
+    private final List<HolidayRule> holidayRules;
+
+    public HolidayServiceImpl(HolidayRepository holidayRepository, List<HolidayRule> holidayRules) {
         this.holidayRepository = holidayRepository;
+        this.holidayRules = holidayRules;
     }
 
     @Override
     @Transactional
     public HolidayResponse create(HolidayRequest request) {
         validateDateRange(request);
+        holidayRules.forEach(rule -> rule.assertNothingBooked(request.getStartDate(), request.getEndDate()));
 
         Holiday holiday = new Holiday();
         holiday.setName(request.getName());
@@ -49,6 +53,7 @@ public class HolidayServiceImpl implements HolidayService {
     @Transactional
     public HolidayResponse update(Long id, HolidayRequest request) {
         validateDateRange(request);
+        holidayRules.forEach(rule -> rule.assertNothingBooked(request.getStartDate(), request.getEndDate()));
 
         Holiday holiday = findHoliday(id);
         holiday.setName(request.getName());

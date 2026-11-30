@@ -36,6 +36,18 @@ erDiagram
     submissions ||--o{ submission_attempts : keeps
 ```
 
+## Exams
+
+```mermaid
+erDiagram
+    terms ||--o{ exam_periods : schedules
+    exam_periods ||--o{ exam_sessions : contains
+    rooms ||--o{ exam_sessions : hosts
+    class_rooms ||--o{ exam_sessions : sits
+    subjects ||--o{ exam_sessions : examines
+    teachers |o--o{ exam_sessions : invigilates
+```
+
 ## Money
 
 ```mermaid

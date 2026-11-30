@@ -6,6 +6,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A working Spring Boot backend for a single school (accounts, students, teachers, guardians, terms, enrollment, timetables, attendance, grades, assignments, communication, fees). `SUMMARY.md` is the source of truth for what exists and `docs/AUDIT.md` tracks known findings; read both before changing behaviour. Follow the patterns already in the code.
 
+## Session workflow (Cowork and any other AI assistant)
+
+Follow this to avoid re-reading the whole repository.
+
+1. Read `SUMMARY.md` for implementation status. It is long: list its headings (`grep -n "^## " SUMMARY.md`) and read only the sections the task needs.
+2. Read `docs/AUDIT.md`, section 6, for unresolved findings.
+3. Before any broad search, query the code graph:
+   ```bash
+   bash scripts/graph.sh query "overdue invoices" --budget 800
+   bash scripts/graph.sh affected "InvoiceRepository" --depth 1   # who depends on it
+   bash scripts/graph.sh explain "PaymentServiceImpl.java"        # one file's connections
+   bash scripts/graph.sh path "<node id>" "<node id>" --undirected
+   ```
+4. Use the results to pick the source files that matter.
+5. Open and read those files before changing anything. **The source code is the truth.** The graph can be stale, and edges marked `INFERRED` are guesses. If a query finds nothing, search the source normally.
+6. Make the change and verify it with tests.
+7. Update `SUMMARY.md` and `docs/AUDIT.md`.
+8. After meaningful source changes run `bash scripts/graph.sh refresh` (add `--force` after deleting or moving code).
+
+Rules for the graph:
+
+- Never load `graphify-out/graph.json`, `graph.html` or the Obsidian notes into context in bulk. Use the commands above with a small `--budget`.
+- If `graphify-out/graph.json` is missing, run `bash scripts/graph.sh build` (about half a minute).
+- Keep it code-only and local. Do not run `graphify extract` without `--code-only`, `graphify label`, `graphify add`, or any `graphify ... install` / `hook install` command.
+- In Cowork, run the script where the project folder is available as a shell (the device shell). A new session installs Graphify by itself, which needs network access to PyPI and may need it to download Python. If that fails, say so and work from the source.
+- If Cowork reports `Operation not permitted` while refreshing, old generated files could not be deleted. Ask for delete permission only if stale files are a problem.
+- A class name that also has a constructor is ambiguous to `explain` and `path`: use the file name, or the full node id the command prints.
+
 ## This is a learning project
 
 The user is building this to *learn* Spring Boot, not shipping it as-is. Read `LEARNING_GUIDE.md` at the repo root for the full roadmap and conventions. Applied to every prompt in this repo:

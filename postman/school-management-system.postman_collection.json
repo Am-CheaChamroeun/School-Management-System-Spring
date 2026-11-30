@@ -1,7 +1,8 @@
 {
   "info": {
     "name": "School Management System",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set adminEmail, adminPassword and demoPassword in the collection variables (or an environment), run Auth > Login, then call anything. Tokens are stored by the Login request. Never export or commit real values."
   },
   "auth": {
     "type": "bearer",
@@ -24,6 +25,22 @@
     },
     {
       "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "demoPassword",
+      "value": ""
+    },
+    {
+      "key": "newPassword",
       "value": ""
     }
   ],
@@ -56,7 +73,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@school.local\",\n  \"password\": \"changeme\"\n}"
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -177,7 +194,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"paste-the-token-emailed-to-mailpit\",\n  \"newPassword\": \"newpassword123\"\n}"
+              "raw": "{\n  \"token\": \"paste-the-token-emailed-to-mailpit\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/reset-password",
@@ -209,7 +226,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/teacher-accounts",
@@ -236,7 +253,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"studentId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/student-accounts",
@@ -263,7 +280,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"guardianId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"guardianId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/guardian-accounts",
@@ -290,7 +307,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"changeme\",\n  \"newPassword\": \"newpassword123\"\n}"
+              "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/me/password",
@@ -1316,7 +1333,8 @@
                 "enrollments",
                 "1"
               ]
-            }
+            },
+            "description": "409 when grades or attendance exist and student, subject or term would change."
           }
         },
         {
@@ -1543,7 +1561,8 @@
                 "api",
                 "holidays"
               ]
-            }
+            },
+            "description": "409 when the dates hold an exam or a rescheduled or substitute lesson."
           }
         },
         {
@@ -1603,7 +1622,8 @@
                 "holidays",
                 "1"
               ]
-            }
+            },
+            "description": "409 when the dates hold an exam or a rescheduled or substitute lesson."
           }
         },
         {
@@ -2383,7 +2403,8 @@
                 "api",
                 "timetables"
               ]
-            }
+            },
+            "description": "409 when the slot clashes with another booking."
           }
         },
         {
@@ -2489,7 +2510,8 @@
                 "timetables",
                 "1"
               ]
-            }
+            },
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave."
           }
         },
         {
@@ -2506,7 +2528,8 @@
                 "timetables",
                 "1"
               ]
-            }
+            },
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave."
           }
         }
       ]
@@ -3655,7 +3678,8 @@
                 "1",
                 "approve"
               ]
-            }
+            },
+            "description": "409 when the teacher still has an exam to invigilate or a lesson change in those dates."
           }
         },
         {
@@ -4478,7 +4502,8 @@
                   "value": "1"
                 }
               ]
-            }
+            },
+            "description": "Lesson status includes REPLACED_BY_EXAM when the class sits an exam at that time."
           }
         },
         {
@@ -4740,7 +4765,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"examPeriodId\": 1,\n  \"subjectId\": 1,\n  \"classRoomId\": 1,\n  \"roomId\": 1,\n  \"invigilatorId\": 1,\n  \"examDate\": \"2026-12-14\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"11:00\"\n}"
-            }
+            },
+            "description": "409 on a room, class or invigilator clash (including lesson changes), a holiday or invigilator leave."
           }
         },
         {
@@ -4767,7 +4793,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"examPeriodId\": 1,\n  \"subjectId\": 1,\n  \"classRoomId\": 1,\n  \"roomId\": 1,\n  \"invigilatorId\": 1,\n  \"examDate\": \"2026-12-14\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"11:00\"\n}"
-            }
+            },
+            "description": "409 on a room, class or invigilator clash (including lesson changes), a holiday or invigilator leave."
           }
         },
         {
@@ -4832,7 +4859,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Default\",\n  \"bands\": [\n    {\n      \"letter\": \"A\",\n      \"minScore\": 90,\n      \"gradePoint\": 4\n    },\n    {\n      \"letter\": \"B\",\n      \"minScore\": 80,\n      \"gradePoint\": 3\n    },\n    {\n      \"letter\": \"C\",\n      \"minScore\": 70,\n      \"gradePoint\": 2\n    },\n    {\n      \"letter\": \"D\",\n      \"minScore\": 60,\n      \"gradePoint\": 1\n    },\n    {\n      \"letter\": \"F\",\n      \"minScore\": 0,\n      \"gradePoint\": 0\n    }\n  ]\n}"
-            }
+            },
+            "description": "409 when locked grades depend on the scale."
           }
         },
         {
@@ -4860,7 +4888,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Default\",\n  \"bands\": [\n    {\n      \"letter\": \"A\",\n      \"minScore\": 90,\n      \"gradePoint\": 4\n    },\n    {\n      \"letter\": \"B\",\n      \"minScore\": 80,\n      \"gradePoint\": 3\n    },\n    {\n      \"letter\": \"C\",\n      \"minScore\": 70,\n      \"gradePoint\": 2\n    },\n    {\n      \"letter\": \"D\",\n      \"minScore\": 60,\n      \"gradePoint\": 1\n    },\n    {\n      \"letter\": \"F\",\n      \"minScore\": 0,\n      \"gradePoint\": 0\n    }\n  ]\n}"
-            }
+            },
+            "description": "409 when locked grades depend on the scale."
           }
         },
         {
@@ -4878,7 +4907,8 @@
                 "academic-years",
                 "1"
               ]
-            }
+            },
+            "description": "409 when locked grades depend on the scale."
           }
         },
         {
@@ -4924,7 +4954,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"weights\": [\n    {\n      \"examType\": \"QUIZ\",\n      \"weight\": 20\n    },\n    {\n      \"examType\": \"MIDTERM\",\n      \"weight\": 30\n    },\n    {\n      \"examType\": \"FINAL\",\n      \"weight\": 50\n    }\n  ]\n}"
-            }
+            },
+            "description": "409 when the subject has locked grades in the term."
           }
         },
         {
@@ -4942,7 +4973,8 @@
                 "1",
                 "assessment-weights"
               ]
-            }
+            },
+            "description": "409 when the subject has locked grades in the term."
           }
         }
       ]
@@ -7140,6 +7172,105 @@
               "path": [
                 "api",
                 "grades"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health And Metrics",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/liveness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "liveness"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "readiness"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Metrics (administrator)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            }
+          }
+        },
+        {
+          "name": "One metric",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/http.server.requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "http.server.requests"
               ]
             }
           }

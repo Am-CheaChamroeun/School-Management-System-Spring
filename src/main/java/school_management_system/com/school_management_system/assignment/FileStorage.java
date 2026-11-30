@@ -6,8 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +64,22 @@ public class FileStorage {
         } catch (IOException e) {
             // Nothing refers to it any more; leave it for manual clean-up.
             log.warn("Stored file {} could not be removed: {}", key, e.getClass().getSimpleName());
+        }
+    }
+
+    /** Keys of the stored files last written before the given moment. Other files are ignored. */
+    List<String> keysWrittenBefore(Instant cutoff) {
+        if (!Files.isDirectory(root)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(root)) {
+            return files
+                    .filter(file -> KEY.matcher(file.getFileName().toString()).matches())
+                    .filter(file -> file.toFile().lastModified() < cutoff.toEpochMilli())
+                    .map(file -> file.getFileName().toString())
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("The upload directory could not be listed", e);
         }
     }
 

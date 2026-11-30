@@ -46,6 +46,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<Attendance> findByEnrollment_Student_IdAndAttendanceDateBetweenAndStatus(
             Long studentId, LocalDate startInclusive, LocalDate endInclusive, AttendanceStatus status);
 
+    boolean existsByEnrollment_Id(Long enrollmentId);
+
     boolean existsByEnrollment_IdAndAttendanceDate(Long enrollmentId, LocalDate attendanceDate);
 
     /** Records the teacher teaches, plus everything about their homeroom students. */

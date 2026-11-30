@@ -20,6 +20,7 @@ import school_management_system.com.school_management_system.examperiod.ExamPeri
 import school_management_system.com.school_management_system.examperiod.ExamPeriodNotFoundException;
 import school_management_system.com.school_management_system.examperiod.ExamPeriodRepository;
 import school_management_system.com.school_management_system.holiday.HolidayRepository;
+import school_management_system.com.school_management_system.leave.TeacherAvailability;
 import school_management_system.com.school_management_system.room.Room;
 import school_management_system.com.school_management_system.room.RoomRepository;
 import school_management_system.com.school_management_system.room.RoomResponse;
@@ -48,6 +49,8 @@ public class ExamSessionServiceImpl implements ExamSessionService {
     private final HolidayRepository holidayRepository;
     private final AcademicYearGuard academicYearGuard;
     private final CurrentUserProvider currentUserProvider;
+    private final TeacherAvailability teacherAvailability;
+    private final List<ExamClashRule> clashRules;
 
     public ExamSessionServiceImpl(
             ExamSessionRepository examSessionRepository,
@@ -59,7 +62,9 @@ public class ExamSessionServiceImpl implements ExamSessionService {
             StudentRepository studentRepository,
             HolidayRepository holidayRepository,
             AcademicYearGuard academicYearGuard,
-            CurrentUserProvider currentUserProvider) {
+            CurrentUserProvider currentUserProvider,
+            TeacherAvailability teacherAvailability,
+            List<ExamClashRule> clashRules) {
         this.examSessionRepository = examSessionRepository;
         this.examPeriodRepository = examPeriodRepository;
         this.subjectRepository = subjectRepository;
@@ -70,6 +75,8 @@ public class ExamSessionServiceImpl implements ExamSessionService {
         this.holidayRepository = holidayRepository;
         this.academicYearGuard = academicYearGuard;
         this.currentUserProvider = currentUserProvider;
+        this.teacherAvailability = teacherAvailability;
+        this.clashRules = clashRules;
     }
 
     @Override
@@ -143,6 +150,18 @@ public class ExamSessionServiceImpl implements ExamSessionService {
             invigilator = teacherRepository.findById(request.invigilatorId())
                     .orElseThrow(() -> new TeacherNotFoundException(request.invigilatorId()));
         }
+
+        if (invigilator != null) {
+            teacherAvailability.assertNotOnLeave(invigilator.getId(), date);
+        }
+        ExamSession proposed = new ExamSession();
+        proposed.setClassRoom(classRoom);
+        proposed.setRoom(room);
+        proposed.setInvigilator(invigilator);
+        proposed.setExamDate(date);
+        proposed.setStartTime(request.startTime());
+        proposed.setEndTime(request.endTime());
+        clashRules.forEach(rule -> rule.assertFree(proposed));
 
         session.setExamPeriod(period);
         session.setSubject(subject);

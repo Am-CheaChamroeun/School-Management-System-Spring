@@ -1,6 +1,5 @@
 package school_management_system.com.school_management_system.invoice;
 
-import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -42,8 +41,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByStudentIdAndStatusIn(Long studentId, Collection<InvoiceStatus> statuses);
 
-    @EntityGraph(attributePaths = { "student", "feeStructure" })
-    List<Invoice> findByStatus(InvoiceStatus status);
+    /** How many invoices have this status and what is still to be paid on them. */
+    @Query("""
+            select new school_management_system.com.school_management_system.invoice.InvoiceTotals(
+                count(i), sum(i.amount + i.adjustmentAmount - i.paidAmount))
+            from Invoice i where i.status = :status
+            """)
+    InvoiceTotals totalsByStatus(@Param("status") InvoiceStatus status);
 
     /** Includes cancelled invoices, so a cancelled fee is not billed again. */
     @Query("select i.student.id from Invoice i where i.feeStructure.id = :feeStructureId")
@@ -54,16 +58,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     String acquireJobLock(@Param("key") long key);
 
     List<Invoice> findByStudentIdOrderByIdAsc(Long studentId);
-
-    @Query("""
-            select i from Invoice i join fetch i.student
-            where i.status <> school_management_system.com.school_management_system.invoice.InvoiceStatus.CANCELLED
-              and i.amount + i.adjustmentAmount > i.paidAmount
-            order by i.student.id, i.dueDate, i.id
-            """)
-    List<Invoice> findOutstanding();
-
-    List<Invoice> findByCreatedAtBetween(LocalDateTime from, LocalDateTime to);
 
     @Query("""
             select i from Invoice i join fetch i.student

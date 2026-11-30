@@ -34,6 +34,7 @@ docker compose up -d
 ```
 
 - Swagger UI: <http://localhost:8080/swagger-ui/index.html>
+- Health: <http://localhost:8080/actuator/health> (component details need an administrator token)
 - Mailpit (catches all local email): <http://localhost:8025>
 
 To run the application in Docker as well, fill the Docker settings in `.env` and use
@@ -61,7 +62,8 @@ the access token.
 ## Test it
 
 ```bash
-./mvnw clean verify
+./mvnw clean verify              # tests; coverage report in target/site/jacoco/index.html
+bash scripts/check-jar.sh        # the jar must hold no local settings or keys
 ```
 
 Integration tests start throwaway PostgreSQL and Redis containers (Testcontainers), so
@@ -77,9 +79,12 @@ live in services, entities never leave the service layer, and Flyway owns the da
 - [Database diagram](docs/DATABASE.md) and the full [schema.dbml](schema.dbml)
 - [Postman collection](postman/school-management-system.postman_collection.json)
 - [Audit and fixes](docs/AUDIT.md)
-- [Swagger screenshot checklist](docs/SWAGGER_SCREENSHOTS.md)
+- [Who may call each endpoint](docs/API_PERMISSIONS.md)
+- [Screenshot checklist](docs/SWAGGER_SCREENSHOTS.md)
 
 ## Honest status
 
-Not yet verified: the Docker image build and the CI workflow run. Not included: health and
-metrics endpoints (Actuator), Excel files, and Khmer text in PDF documents.
+Not yet verified: the Docker image build, the CI workflow run, and the Actuator endpoints and
+Maven coverage plugin in a real build. Not included: Excel files, Khmer
+text in PDF documents, malware scanning of uploads. A new database also receives a few sample
+teachers, students and classes from early migrations.

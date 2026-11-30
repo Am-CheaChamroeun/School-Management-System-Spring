@@ -91,7 +91,8 @@ public class CalendarServiceImpl implements CalendarService {
         }
         if (wanted.contains(CalendarEventType.LESSON)) {
             scheduleService.getSchedule(from, to, null, null).stream()
-                    .filter(lesson -> lesson.status() != LessonStatus.CANCELLED)
+                    .filter(lesson -> lesson.status() != LessonStatus.CANCELLED
+                            && lesson.status() != LessonStatus.REPLACED_BY_EXAM)
                     .forEach(lesson -> events.add(new CalendarEvent(CalendarEventType.LESSON, lesson.date(),
                             lesson.date(), lesson.startTime(), lesson.endTime(), lesson.title(),
                             lesson.timetableId(), null)));

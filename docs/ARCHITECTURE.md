@@ -13,6 +13,7 @@ flowchart LR
     app -->|refresh tokens, sessions, rate limits| redis[(Redis)]
     app -->|SMTP| mail[Mail server / Mailpit]
     app --> files[(Upload directory)]
+    probe[Docker / load balancer] -->|/actuator/health| app
 ```
 
 ## One request
@@ -47,6 +48,14 @@ flowchart TB
     nightly[Nightly jobs: overdue, fee invoices, reminders] -->|database job lock| db[(PostgreSQL)]
 ```
 
+## Rules across features
+
+A timetable change can clash with an exam, a holiday, leave or a moved lesson. So that the
+timetable package does not depend on all of those, it declares a small rule interface
+(`TimetableChangeRule`) and each other feature provides its own check. `HolidayRule`,
+`TeacherDutyRule`, `ExamClashRule` and `TermMoveRule` work the same way. The checks run one
+at a time, behind a database lock.
+
 ## Module groups
 
 ```mermaid
@@ -77,4 +86,6 @@ Arrows show the main direction of use; some modules also call each other directl
 | PostgreSQL constraints as well as service checks | Rules still hold when two requests arrive together |
 | Redis for tokens and limits | Short-lived data that expires by itself |
 | Email outbox table | A mail failure never undoes or loses a business change |
+| Finance reports in SQL | The database adds up and pages; the application does not load every invoice |
+| Subject copied onto each enrollment | Old transcripts stay as they were issued |
 | Files outside the database | Keeps backups of records small; both must be backed up |

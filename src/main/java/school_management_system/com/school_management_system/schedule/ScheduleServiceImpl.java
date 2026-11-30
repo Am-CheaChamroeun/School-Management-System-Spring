@@ -22,6 +22,9 @@ import school_management_system.com.school_management_system.common.security.Cur
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
 import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
+import school_management_system.com.school_management_system.examsession.ExamSession;
+import school_management_system.com.school_management_system.examsession.ExamSessionRepository;
+import school_management_system.com.school_management_system.leave.TeacherAvailability;
 import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.notification.NotificationType;
 import school_management_system.com.school_management_system.student.Student;
@@ -52,6 +55,8 @@ public class ScheduleServiceImpl implements ScheduleService {
     private final NotificationService notificationService;
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
+    private final TeacherAvailability teacherAvailability;
+    private final ExamSessionRepository examSessionRepository;
 
     public ScheduleServiceImpl(
             LessonCalendar calendar,
@@ -62,7 +67,9 @@ public class ScheduleServiceImpl implements ScheduleService {
             EnrollmentRepository enrollmentRepository,
             NotificationService notificationService,
             CurrentUserProvider currentUserProvider,
-            Clock clock) {
+            Clock clock,
+            TeacherAvailability teacherAvailability,
+            ExamSessionRepository examSessionRepository) {
         this.calendar = calendar;
         this.changeRepository = changeRepository;
         this.timetableRepository = timetableRepository;
@@ -72,6 +79,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         this.notificationService = notificationService;
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
+        this.teacherAvailability = teacherAvailability;
+        this.examSessionRepository = examSessionRepository;
     }
 
     @Override
@@ -209,7 +218,10 @@ public class ScheduleServiceImpl implements ScheduleService {
         change.setStartTime(request.startTime());
         change.setEndTime(request.endTime());
         change.setRoom(room);
-        assertFree(Lesson.changed(change), null, true);
+        Lesson moved = Lesson.changed(change);
+        assertAvailable(moved);
+        assertFree(moved, null, true);
+        assertNoExam(moved, true);
     }
 
     private void substitute(LessonChange change, LessonChangeRequest request) {
@@ -228,7 +240,10 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         change.setTeacher(substitute);
         // The class and room are already this lesson's; only the new teacher needs to be free.
-        assertFree(Lesson.changed(change), null, false);
+        Lesson covered = Lesson.changed(change);
+        assertAvailable(covered);
+        assertFree(covered, null, false);
+        assertNoExam(covered, false);
     }
 
     private void assertFree(Lesson wanted, Long ignoredChangeId, boolean checkPlace) {
@@ -236,7 +251,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             boolean sameLesson = other.change() == null
                     ? other.timetableId().equals(wanted.timetableId()) && changeDate(wanted).equals(other.date())
                     : other.change().getId().equals(ignoredChangeId);
-            if (sameLesson || other.status() == LessonStatus.CANCELLED
+            if (sameLesson || !other.held()
                     || !other.overlaps(wanted.startTime(), wanted.endTime())) {
                 continue;
             }
@@ -251,6 +266,30 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (checkPlace && wanted.room() != null && other.room() != null
                     && wanted.room().trim().equalsIgnoreCase(other.room().trim())) {
                 throw ApiException.conflict("The room is already in use at that time");
+            }
+        }
+    }
+
+    private void assertAvailable(Lesson wanted) {
+        if (wanted.teacher() != null) {
+            teacherAvailability.assertNotOnLeave(wanted.teacher().getId(), wanted.date());
+        }
+    }
+
+    private void assertNoExam(Lesson wanted, boolean checkPlace) {
+        for (ExamSession exam : examSessionRepository.findByExamDateBetween(wanted.date(), wanted.date())) {
+            if (!exam.overlaps(wanted.startTime(), wanted.endTime())) {
+                continue;
+            }
+            if (wanted.classRoom() != null && exam.getClassRoom().getId().equals(wanted.classRoom().getId())) {
+                throw ApiException.conflict("The class has an exam at that time");
+            }
+            if (wanted.teacher() != null && exam.getInvigilator() != null
+                    && exam.getInvigilator().getId().equals(wanted.teacher().getId())) {
+                throw ApiException.conflict("The teacher invigilates an exam at that time");
+            }
+            if (checkPlace && exam.getRoom().hasName(wanted.room())) {
+                throw ApiException.conflict("The room holds an exam at that time");
             }
         }
     }

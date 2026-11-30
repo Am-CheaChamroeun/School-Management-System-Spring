@@ -4,5 +4,7 @@ public enum LessonStatus {
     SCHEDULED,
     CANCELLED,
     RESCHEDULED,
-    SUBSTITUTED
+    SUBSTITUTED,
+    /** The class is sitting an exam at that time, so the lesson is not held. */
+    REPLACED_BY_EXAM
 }

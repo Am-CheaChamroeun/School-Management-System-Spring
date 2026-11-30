@@ -22,8 +22,9 @@ import school_management_system.com.school_management_system.common.logging.Requ
 import school_management_system.com.school_management_system.user.UserPrincipal;
 
 /**
- * Records who asked for every change, what they asked and how it ended. Request
- * bodies are never recorded, so passwords and personal details stay out.
+ * Records who asked for every change and every bulk download, what they asked and
+ * how it ended. Request bodies and query strings are never recorded, so passwords
+ * and personal details stay out.
  */
 @Component
 public class AuditInterceptor implements HandlerInterceptor {
@@ -42,7 +43,7 @@ public class AuditInterceptor implements HandlerInterceptor {
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
             Exception exception) {
-        if (!(handler instanceof HandlerMethod) || !CHANGES.contains(request.getMethod())) {
+        if (!(handler instanceof HandlerMethod) || !isRecorded(request)) {
             return;
         }
         try {
@@ -52,6 +53,16 @@ public class AuditInterceptor implements HandlerInterceptor {
             log.error("Audit entry for {} {} could not be written: {}", request.getMethod(),
                     request.getRequestURI(), e.getClass().getSimpleName());
         }
+    }
+
+    private static boolean isRecorded(HttpServletRequest request) {
+        if (CHANGES.contains(request.getMethod())) {
+            return true;
+        }
+        // Downloads of many people's records at once.
+        String path = request.getRequestURI();
+        return "GET".equals(request.getMethod())
+                && (path.contains("/api/exports/") || path.endsWith("/export"));
     }
 
     private AuditEntry entry(HttpServletRequest request, HttpServletResponse response) {

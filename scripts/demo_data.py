@@ -64,7 +64,7 @@ class Api:
     def post(self, path, body=None):
         return self.call("POST", path, body)
 
-    def put(self, path, body):
+    def put(self, path, body=None):
         return self.call("PUT", path, body)
 
     def patch(self, path, body=None):
@@ -116,6 +116,15 @@ def main():
     current = any(t.get("current") for t in admin.get("/api/terms"))
     if not current:
         admin.patch(f"/api/terms/{term['id']}/activate")
+
+    # Years may not overlap, so an existing one is left alone.
+    year_start, year_end = today - dt.timedelta(days=90), today + dt.timedelta(days=270)
+    overlapping = any(y["startDate"] <= str(year_end) and y["endDate"] >= str(year_start)
+                      for y in admin.get("/api/academic-years"))
+    if not overlapping:
+        year = admin.post("/api/academic-years", {
+            "name": f"Demo Year {today.year}", "startDate": str(year_start), "endDate": str(year_end)})
+        admin.put(f"/api/academic-years/{year['id']}/terms/{term['id']}")
 
     subjects = {code: admin.post("/api/subjects", {"name": name, "code": code, "credits": credits})
                 for code, name, credits in ((MARKER, "Demo Mathematics", 4),
@@ -182,10 +191,29 @@ def main():
         invoice = admin.post("/api/invoices", {
             "studentId": student["id"], "description": "Demo tuition", "amount": "250.00",
             "dueDate": str(today + dt.timedelta(days=14))})
+        if i == 3:
+            admin.put(f"/api/invoices/{invoice['id']}/installments", {"installments": [
+                {"dueDate": str(today + dt.timedelta(days=14)), "amount": "125.00"},
+                {"dueDate": str(today + dt.timedelta(days=44)), "amount": "125.00"}]})
+        if i == 4:
+            admin.post(f"/api/invoices/{invoice['id']}/adjustments",
+                       {"type": "DISCOUNT", "amount": "25.00", "reason": "Demo sibling discount"})
         if i < 3:
             admin.post(f"/api/invoices/{invoice['id']}/payments", {
                 "amount": "250.00" if i == 0 else "100.00", "paidDate": str(today),
                 "method": "CASH", "reference": f"DEMO-{invoice['id']}"})
+
+    exam_date = today + dt.timedelta(days=28)
+    while exam_date.weekday() >= 5:
+        exam_date += dt.timedelta(days=1)
+    period = admin.post("/api/exam-periods", {
+        "termId": term["id"], "examType": "FINAL", "name": "Demo final exams",
+        "startDate": str(exam_date), "endDate": str(exam_date + dt.timedelta(days=4))})
+    room = admin.post("/api/rooms", {"name": "Demo Exam Hall", "capacity": 30})
+    admin.post("/api/exam-sessions", {
+        "examPeriodId": period["id"], "subjectId": subjects[MARKER]["id"], "classRoomId": classroom["id"],
+        "roomId": room["id"], "invigilatorId": teachers[1][0]["id"], "examDate": str(exam_date),
+        "startTime": "13:00:00", "endTime": "14:30:00"})
 
     teacher_api = sign_in(teachers[0][1], demo_password)
     assignment = teacher_api.post("/api/assignments", {

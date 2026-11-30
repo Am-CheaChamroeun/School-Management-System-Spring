@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import lombok.Getter;
@@ -48,4 +49,47 @@ public class Enrollment {
 
     @Enumerated(EnumType.STRING)
     private EnrollmentStatus status;
+
+    // Copied from the subject when the student enrolled, so that renaming it or
+    // changing its credits later does not rewrite transcripts and report cards.
+    private String subjectCode;
+    private String subjectName;
+    private Integer credits;
+
+    // Set by migration V60 on rows whose copy was taken later than the enrollment.
+    private boolean snapshotBackfilled;
+
+    @PrePersist
+    void snapshotOnCreate() {
+        if (credits == null) {
+            takeSubjectSnapshot();
+        }
+    }
+
+    /** Copies the subject's present details. Call again only if the subject itself changes. */
+    public void takeSubjectSnapshot() {
+        if (subject == null) {
+            return;
+        }
+        subjectCode = subject.getCode();
+        subjectName = subject.getName();
+        credits = subject.getCredits() != null ? subject.getCredits() : 1;
+        snapshotBackfilled = false;
+    }
+
+    /** The name this result is recorded under. */
+    public String recordedSubjectName() {
+        return subjectName != null ? subjectName : subject.getName();
+    }
+
+    public String recordedSubjectCode() {
+        return subjectCode != null ? subjectCode : subject.getCode();
+    }
+
+    public int recordedCredits() {
+        if (credits != null) {
+            return credits;
+        }
+        return subject.getCredits() != null ? subject.getCredits() : 1;
+    }
 }

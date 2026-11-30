@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.holiday;
 
+import java.util.ArrayList;
+import org.mockito.Spy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,6 +24,9 @@ class HolidayServiceImplTest {
 
     @Mock
     private HolidayRepository holidayRepository;
+
+    @Spy
+    private List<HolidayRule> holidayRules = new ArrayList<>();
 
     @InjectMocks
     private HolidayServiceImpl holidayService;

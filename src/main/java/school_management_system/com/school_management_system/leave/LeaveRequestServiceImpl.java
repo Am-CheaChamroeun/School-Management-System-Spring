@@ -1,6 +1,7 @@
 package school_management_system.com.school_management_system.leave;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
@@ -34,17 +35,21 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     private final CurrentUserProvider currentUserProvider;
     private final NotificationService notificationService;
 
+    private final List<TeacherDutyRule> dutyRules;
+
     public LeaveRequestServiceImpl(
             LeaveRequestRepository leaveRequestRepository,
             StudentRepository studentRepository,
             TeacherRepository teacherRepository,
             CurrentUserProvider currentUserProvider,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            List<TeacherDutyRule> dutyRules) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
         this.currentUserProvider = currentUserProvider;
         this.notificationService = notificationService;
+        this.dutyRules = dutyRules;
     }
 
     @Override
@@ -131,6 +136,10 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         LeaveRequest leaveRequest = findLeaveRequest(id);
         assertCanDecide(leaveRequest);
         assertPending(leaveRequest);
+        if (decision == LeaveRequestStatus.APPROVED && leaveRequest.getRequesterRole() == Role.TEACHER) {
+            dutyRules.forEach(rule -> rule.assertNoDuties(leaveRequest.getTeacher().getId(),
+                    leaveRequest.getStartDate(), leaveRequest.getEndDate()));
+        }
 
         leaveRequest.setStatus(decision);
         leaveRequest.setReviewNote(request.getNote());

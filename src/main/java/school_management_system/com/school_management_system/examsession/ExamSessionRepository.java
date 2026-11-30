@@ -15,6 +15,14 @@ public interface ExamSessionRepository extends JpaRepository<ExamSession, Long> 
 
     boolean existsByExamPeriod_Id(Long examPeriodId);
 
+    List<ExamSession> findByExamDateBetween(LocalDate from, LocalDate to);
+
+    List<ExamSession> findByExamDateGreaterThanEqualOrderByExamDateAscStartTimeAsc(LocalDate from);
+
+    boolean existsByExamDateBetween(LocalDate from, LocalDate to);
+
+    boolean existsByInvigilator_IdAndExamDateBetween(Long teacherId, LocalDate from, LocalDate to);
+
     /** Sessions of a period that would fall outside the given dates. */
     @Query("""
             select count(s) from ExamSession s

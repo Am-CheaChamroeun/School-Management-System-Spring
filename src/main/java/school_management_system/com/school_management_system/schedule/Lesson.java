@@ -37,6 +37,15 @@ record Lesson(
                 LessonStatus.valueOf(change.getType().name()), change);
     }
 
+    Lesson replacedByExam() {
+        return new Lesson(date, startTime, endTime, title, room, classRoom, subject, teacher, timetableId,
+                LessonStatus.REPLACED_BY_EXAM, change);
+    }
+
+    boolean held() {
+        return status != LessonStatus.CANCELLED && status != LessonStatus.REPLACED_BY_EXAM;
+    }
+
     boolean overlaps(LocalTime start, LocalTime end) {
         return startTime.isBefore(end) && start.isBefore(endTime);
     }

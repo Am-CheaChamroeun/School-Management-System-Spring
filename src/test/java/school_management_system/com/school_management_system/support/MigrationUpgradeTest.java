@@ -171,6 +171,13 @@ class MigrationUpgradeTest {
                 + "+ (select count(*) from attendance_history)")).isZero();
     }
 
+    @Test
+    void copiesSubjectDetailsOntoOldEnrollmentsAndSaysTheyWereBackfilled() throws SQLException {
+        assertThat(count("select count(*) from enrollments e join subjects s on s.id = e.subject_id "
+                + "where e.id = " + enrollment + " and e.subject_name = s.name and e.subject_code = s.code "
+                + "and e.credits = coalesce(s.credits, 1) and e.snapshot_backfilled")).isOne();
+    }
+
     private static Flyway flyway(TestDatabase database, String target) {
         return Flyway.configure()
                 .dataSource(database.url(), database.username(), database.password())

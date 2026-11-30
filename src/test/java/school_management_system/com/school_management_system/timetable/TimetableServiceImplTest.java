@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.util.ArrayList;
+import org.mockito.Spy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +49,9 @@ class TimetableServiceImplTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Spy
+    private List<TimetableChangeRule> changeRules = new ArrayList<>();
 
     @InjectMocks
     private TimetableServiceImpl timetableService;

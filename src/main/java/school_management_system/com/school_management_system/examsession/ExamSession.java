@@ -55,4 +55,8 @@ public class ExamSession {
     private LocalDate examDate;
     private LocalTime startTime;
     private LocalTime endTime;
+
+    public boolean overlaps(LocalTime start, LocalTime end) {
+        return startTime.isBefore(end) && start.isBefore(endTime);
+    }
 }

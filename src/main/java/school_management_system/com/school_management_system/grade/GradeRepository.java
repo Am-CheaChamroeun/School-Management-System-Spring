@@ -31,6 +31,24 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
 
     long countByEnrollment_Term_AcademicYear_IdAndStatusIn(Long academicYearId, Collection<GradeStatus> statuses);
 
+    boolean existsByEnrollment_Id(Long enrollmentId);
+
+    /** Subjects that have a locked grade in the term. */
+    @Query("""
+            select distinct g.enrollment.subject.id from Grade g
+            where g.status = school_management_system.com.school_management_system.grade.GradeStatus.LOCKED
+              and g.enrollment.term.id = :termId
+            """)
+    Set<Long> findSubjectsWithLockedGrades(@Param("termId") Long termId);
+
+    /** Terms of the year that have a locked grade; with no year, terms outside any year. */
+    @Query("""
+            select distinct t.id from Grade g join g.enrollment e join e.term t left join t.academicYear y
+            where g.status = school_management_system.com.school_management_system.grade.GradeStatus.LOCKED
+              and (:yearId is null and y is null or y.id = :yearId)
+            """)
+    Set<Long> findTermsWithLockedGrades(@Param("yearId") Long yearId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from Grade g where g.id = :id")
     Optional<Grade> findByIdForUpdate(@Param("id") Long id);
