@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.springframework.security.access.AccessDeniedException;
+import java.util.Set;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -125,9 +127,9 @@ class StudentServiceImplTest {
         student.setEmail("olivia.harris@student.school.edu");
 
         Page<Student> page = new PageImpl<>(java.util.List.of(student), PageRequest.of(0, 10), 1);
-        when(studentRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        when(studentRepository.findByStatus(StudentStatus.ACTIVE, PageRequest.of(0, 10))).thenReturn(page);
 
-        PageResponse<StudentResponse> result = studentService.getAll(1, 10);
+        PageResponse<StudentResponse> result = studentService.getAll(StudentStatus.ACTIVE, 1, 10);
 
         assertThat(result.getData()).hasSize(1);
         assertThat(result.getMetadata().getTotalElements()).isEqualTo(1);
@@ -299,5 +301,42 @@ class StudentServiceImplTest {
         assertThatThrownBy(() -> studentService.create(request))
                 .isInstanceOf(ClassRoomNotFoundException.class)
                 .hasMessageContaining("999");
+    }
+
+    @Test
+    void shouldStopStudentViewingAnotherStudentsProfile() {
+        Student other = new Student();
+        other.setId(2L);
+        when(studentRepository.findById(2L)).thenReturn(Optional.of(other));
+        when(currentUserProvider.isStudent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+
+        assertThatThrownBy(() -> studentService.getById(2L))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldStopParentViewingProfileOfChildThatIsNotTheirs() {
+        Student other = new Student();
+        other.setId(2L);
+        when(studentRepository.findById(2L)).thenReturn(Optional.of(other));
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
+
+        assertThatThrownBy(() -> studentService.getById(2L))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldLetParentViewOwnChildsProfile() {
+        Student child = new Student();
+        child.setId(1L);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(child));
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
+
+        StudentResponse result = studentService.getById(1L);
+
+        assertThat(result.getId()).isEqualTo(1L);
     }
 }

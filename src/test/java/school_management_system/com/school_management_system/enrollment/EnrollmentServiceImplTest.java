@@ -7,6 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.springframework.security.access.AccessDeniedException;
+import java.util.Set;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +27,7 @@ import school_management_system.com.school_management_system.common.security.Cur
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
+import school_management_system.com.school_management_system.student.StudentStatus;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
@@ -362,5 +365,76 @@ class EnrollmentServiceImplTest {
         enrollment.setEnrolledDate(LocalDate.of(2026, 9, 1));
         enrollment.setStatus(EnrollmentStatus.ACTIVE);
         return enrollment;
+    }
+
+    @Test
+    void shouldRejectEnrollingGraduatedStudent() {
+        EnrollmentRequest request = new EnrollmentRequest();
+        request.setStudentId(1L);
+        request.setSubjectId(10L);
+        request.setTermId(5L);
+        request.setEnrolledDate(LocalDate.of(2026, 9, 1));
+        request.setStatus(EnrollmentStatus.ACTIVE);
+
+        Student graduate = new Student();
+        graduate.setId(1L);
+        graduate.setStatus(StudentStatus.GRADUATED);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(graduate));
+
+        assertThatThrownBy(() -> enrollmentService.create(request))
+                .isInstanceOf(StudentNotActiveException.class)
+                .hasMessageContaining("GRADUATED");
+        verify(enrollmentRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectSelfEnrollmentByGraduatedStudent() {
+        SelfEnrollmentRequest request = new SelfEnrollmentRequest();
+        request.setSubjectId(10L);
+
+        Subject subject = new Subject();
+        subject.setId(10L);
+
+        Term currentTerm = new Term();
+        currentTerm.setId(5L);
+        currentTerm.setCurrent(true);
+        currentTerm.setRegistrationOpen(true);
+
+        Student graduate = new Student();
+        graduate.setId(1L);
+        graduate.setStatus(StudentStatus.GRADUATED);
+
+        when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
+        when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
+        when(subjectRepository.findById(10L)).thenReturn(Optional.of(subject));
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndTerm_Id(1L, 10L, 5L)).thenReturn(false);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(graduate));
+
+        assertThatThrownBy(() -> enrollmentService.selfEnroll(request))
+                .isInstanceOf(StudentNotActiveException.class);
+        verify(enrollmentRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldScopeGetAllToOwnChildrensEnrollmentsForParent() {
+        Page<Enrollment> page = new PageImpl<>(List.of(buildEnrollment()), PageRequest.of(0, 10), 1);
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
+        when(enrollmentRepository.findByStudent_IdIn(Set.of(1L), PageRequest.of(0, 10))).thenReturn(page);
+
+        PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
+
+        assertThat(result.getData()).hasSize(1);
+        verify(enrollmentRepository, never()).findAll(any(PageRequest.class));
+    }
+
+    @Test
+    void shouldDenyParentAccessToEnrollmentOfChildThatIsNotTheirs() {
+        when(enrollmentRepository.findById(1L)).thenReturn(Optional.of(buildEnrollment()));
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(2L));
+
+        assertThatThrownBy(() -> enrollmentService.getById(1L))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

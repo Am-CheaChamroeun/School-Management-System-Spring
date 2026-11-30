@@ -14,4 +14,6 @@ public interface TimetableRepository extends JpaRepository<Timetable, Long> {
     List<Timetable> findByTeacherId(Long teacherId);
 
     List<Timetable> findByClassRoomId(Long classRoomId);
+
+    boolean existsByClassRoom_IdAndTeacher_Id(Long classRoomId, Long teacherId);
 }

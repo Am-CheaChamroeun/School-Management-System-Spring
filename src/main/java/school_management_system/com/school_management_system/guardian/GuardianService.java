@@ -11,8 +11,10 @@ public interface GuardianService {
     @PreAuthorize("hasRole('ADMIN')")
     GuardianResponse create(GuardianRequest request);
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     GuardianResponse getById(Long id);
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     PageResponse<GuardianResponse> getAll(int page, int size);
 
     @PreAuthorize("hasRole('ADMIN')")

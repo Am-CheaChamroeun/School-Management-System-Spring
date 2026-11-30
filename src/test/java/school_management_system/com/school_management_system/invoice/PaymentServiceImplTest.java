@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import org.springframework.security.access.AccessDeniedException;
+import java.util.Set;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -174,5 +176,20 @@ class PaymentServiceImplTest {
 
         assertThatThrownBy(() -> paymentService.getPaymentsForInvoice(1L))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldDenyParentViewingPaymentsOnAnotherFamilysInvoice() {
+        Student student = new Student();
+        student.setId(2L);
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setStudent(student);
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
+
+        assertThatThrownBy(() -> paymentService.getPaymentsForInvoice(1L))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

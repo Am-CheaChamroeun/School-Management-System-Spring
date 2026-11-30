@@ -32,6 +32,8 @@ Table students {
   phone_number varchar
   class_room_id bigint [ref: > class_rooms.id]
   user_id bigint [unique, ref: > users.id]
+  // ACTIVE or GRADUATED - set to GRADUATED (and class_room_id cleared) by the year-end rollover.
+  status varchar [not null, default: 'ACTIVE']
 }
 
 Table class_rooms {
@@ -288,4 +290,68 @@ Table holidays {
   start_date date [not null]
   end_date date [not null]
   description varchar
+}
+
+// One table for every audience rather than one per audience: class_room_id is
+// set only when audience = CLASSROOM (enforced by a CHECK constraint), and is
+// ON DELETE CASCADE since a class notice is meaningless once its class is gone.
+Table announcements {
+  id bigint [pk, increment]
+  title varchar [not null]
+  body varchar [not null]
+  audience varchar [not null]
+  class_room_id bigint [ref: > class_rooms.id]
+  author_user_id bigint [not null, ref: > users.id]
+  author_role varchar [not null]
+  pinned boolean [not null, default: false]
+  created_at timestamp [not null]
+  updated_at timestamp
+}
+
+// A parent's after-the-fact note for a past absence (planned future absences
+// go through leave_requests instead). Approving it flips the student's ABSENT
+// attendances in the date range to EXCUSED; excused_attendance_count records
+// how many were changed.
+Table absence_excuses {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  guardian_id bigint [not null, ref: > guardians.id]
+  start_date date [not null]
+  end_date date [not null]
+  reason varchar [not null]
+  status varchar [not null]
+  reviewer_user_id bigint [ref: > users.id]
+  review_note varchar
+  excused_attendance_count integer
+  created_at timestamp [not null]
+  decided_at timestamp
+}
+
+// Always one parent (guardian) and one teacher, about one student. Each side
+// has its own read marker; sending a message also moves the sender's marker,
+// so "unread" = messages newer than my marker. last_message_at is copied from
+// the newest message so the inbox can sort without reading messages.
+Table conversations {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  guardian_id bigint [not null, ref: > guardians.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  subject varchar [not null]
+  created_at timestamp [not null]
+  last_message_at timestamp [not null]
+  guardian_last_read_at timestamp
+  teacher_last_read_at timestamp
+}
+
+Table messages {
+  id bigint [pk, increment]
+  conversation_id bigint [not null, ref: > conversations.id]
+  sender_role varchar [not null]
+  sender_user_id bigint [not null, ref: > users.id]
+  body varchar [not null]
+  sent_at timestamp [not null]
+
+  indexes {
+    (conversation_id, sent_at)
+  }
 }

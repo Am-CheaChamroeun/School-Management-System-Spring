@@ -10,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import school_management_system.com.school_management_system.absence.AbsenceExcuseAlreadyDecidedException;
+import school_management_system.com.school_management_system.absence.InvalidAbsenceExcuseDateRangeException;
+import school_management_system.com.school_management_system.announcement.InvalidAnnouncementAudienceException;
 import school_management_system.com.school_management_system.assignment.AlreadySubmittedException;
 import school_management_system.com.school_management_system.assignment.AssignmentTeacherNotQualifiedException;
 import school_management_system.com.school_management_system.attendance.BulkAttendanceSubjectMismatchException;
@@ -20,11 +23,15 @@ import school_management_system.com.school_management_system.checkin.NoOpenCheck
 import school_management_system.com.school_management_system.checkin.NotOnCompanyNetworkException;
 import school_management_system.com.school_management_system.enrollment.AlreadyEnrolledException;
 import school_management_system.com.school_management_system.enrollment.RegistrationClosedException;
+import school_management_system.com.school_management_system.enrollment.StudentNotActiveException;
 import school_management_system.com.school_management_system.examperiod.ExamPeriodOutsideTermRangeException;
 import school_management_system.com.school_management_system.examperiod.InvalidExamPeriodDateRangeException;
 import school_management_system.com.school_management_system.grade.BulkGradeSubjectMismatchException;
 import school_management_system.com.school_management_system.holiday.InvalidHolidayDateRangeException;
 import school_management_system.com.school_management_system.invoice.InvoiceCancelledException;
+import school_management_system.com.school_management_system.messaging.InvalidConversationRequestException;
+import school_management_system.com.school_management_system.rollover.InvalidRolloverRequestException;
+import school_management_system.com.school_management_system.rollover.RolloverCapacityExceededException;
 import school_management_system.com.school_management_system.invoice.InvoiceHasPaymentsException;
 import school_management_system.com.school_management_system.invoice.PaymentExceedsInvoiceAmountException;
 import school_management_system.com.school_management_system.leave.InvalidLeaveDateRangeException;
@@ -247,6 +254,69 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ExamPeriodOutsideTermRangeException.class)
     public ResponseEntity<ErrorResponse> handleExamPeriodOutsideTermRange(ExamPeriodOutsideTermRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAnnouncementAudienceException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAnnouncementAudience(InvalidAnnouncementAudienceException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(InvalidAbsenceExcuseDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAbsenceExcuseDateRange(InvalidAbsenceExcuseDateRangeException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(AbsenceExcuseAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleAbsenceExcuseAlreadyDecided(AbsenceExcuseAlreadyDecidedException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidRolloverRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRolloverRequest(InvalidRolloverRequestException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    @ExceptionHandler(RolloverCapacityExceededException.class)
+    public ResponseEntity<ErrorResponse> handleRolloverCapacityExceeded(RolloverCapacityExceededException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(StudentNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleStudentNotActive(StudentNotActiveException ex) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(InvalidConversationRequestException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidConversationRequest(InvalidConversationRequestException ex) {
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Bad Request",

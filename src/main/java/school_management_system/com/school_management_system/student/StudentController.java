@@ -62,9 +62,10 @@ public class StudentController {
 
     @GetMapping
     public PageResponse<StudentResponse> getAll(
+            @RequestParam(defaultValue = "ACTIVE") StudentStatus status,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return studentService.getAll(page, size);
+        return studentService.getAll(status, page, size);
     }
 
     @PutMapping("/{id}")
