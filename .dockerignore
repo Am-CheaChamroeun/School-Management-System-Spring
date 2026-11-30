@@ -1,0 +1,6 @@
+# Only what the build needs goes into the image. Local settings and secrets never do.
+**
+!pom.xml
+!src/**
+src/main/resources/application-local.properties
+**/.DS_Store

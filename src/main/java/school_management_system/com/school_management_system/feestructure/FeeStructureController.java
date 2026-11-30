@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.feestructure;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,16 +24,19 @@ public class FeeStructureController {
         this.feeStructureService = feeStructureService;
     }
 
+    @Operation(summary = "Create fee structure")
     @PostMapping
     public FeeStructureResponse create(@Valid @RequestBody FeeStructureRequest request) {
         return feeStructureService.create(request);
     }
 
+    @Operation(summary = "View one fee structure")
     @GetMapping("/{id}")
     public FeeStructureResponse getById(@PathVariable Long id) {
         return feeStructureService.getById(id);
     }
 
+    @Operation(summary = "List fee structures")
     @GetMapping
     public PageResponse<FeeStructureResponse> getAll(
             @RequestParam(defaultValue = "1") int page,
@@ -40,11 +44,13 @@ public class FeeStructureController {
         return feeStructureService.getAll(page, size);
     }
 
+    @Operation(summary = "Replace fee structure")
     @PutMapping("/{id}")
     public FeeStructureResponse update(@PathVariable Long id, @Valid @RequestBody FeeStructureRequest request) {
         return feeStructureService.update(id, request);
     }
 
+    @Operation(summary = "Delete fee structure (hard delete)")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         feeStructureService.delete(id);

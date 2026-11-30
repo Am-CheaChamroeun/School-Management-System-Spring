@@ -12,6 +12,10 @@ public class RolloverResponse {
     private int promotedCount;
     private int graduatedCount;
     private int heldBackCount;
+    // The rollover cycle (calendar year). Each student is processed at most once per cycle.
+    private String cycle;
+    // Students in the plan who were already handled this cycle and are left alone.
+    private int alreadyProcessedCount;
     private List<ClassRoomMoveSummary> moves;
     private List<ClassRoomGraduationSummary> graduations;
     private List<StudentSummary> heldBackStudents;

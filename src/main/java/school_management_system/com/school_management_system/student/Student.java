@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.student;
 
+import jakarta.persistence.Column;
+import org.hibernate.generator.EventType;
+import org.hibernate.annotations.Generated;
 import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
@@ -46,4 +49,11 @@ public class Student {
 
     @Enumerated(EnumType.STRING)
     private StudentStatus status = StudentStatus.ACTIVE;
+
+    // Issued by the database when the row is created.
+    @Generated(event = EventType.INSERT)
+    @Column(insertable = false, updatable = false)
+    private String studentNumber;
+
+    private LocalDate admissionDate;
 }

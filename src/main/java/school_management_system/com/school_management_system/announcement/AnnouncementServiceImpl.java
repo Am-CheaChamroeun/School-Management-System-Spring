@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,6 +17,7 @@ import school_management_system.com.school_management_system.classroom.ClassRoom
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.ClassRoomSummary;
 import school_management_system.com.school_management_system.student.Student;
@@ -28,7 +29,7 @@ import school_management_system.com.school_management_system.user.Role;
 public class AnnouncementServiceImpl implements AnnouncementService {
 
     // Pinned notices first, then newest first - what a notice board looks like.
-    private static final Sort FEED_ORDER = Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("createdAt"));
+    private static final Sort FEED_ORDER = Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final AnnouncementRepository announcementRepository;
     private final ClassRoomRepository classRoomRepository;
@@ -50,6 +51,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override
+    @Transactional
     public AnnouncementResponse create(AnnouncementRequest request) {
         ClassRoom classRoom = resolveClassRoom(request);
         assertCanPostTo(request.getAudience(), classRoom);
@@ -70,8 +72,9 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<AnnouncementResponse> getMyFeed(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size, FEED_ORDER);
+        Pageable pageable = Paging.of(page, size, FEED_ORDER);
         Page<Announcement> announcementPage = isAdmin()
                 ? announcementRepository.findAll(pageable)
                 : announcementRepository.findVisible(visibleAudiences(), visibleClassRoomIds(), pageable);
@@ -79,12 +82,14 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<AnnouncementResponse> getAll(int page, int size) {
-        Page<Announcement> announcementPage = announcementRepository.findAll(PageRequest.of(page - 1, size, FEED_ORDER));
+        Page<Announcement> announcementPage = announcementRepository.findAll(Paging.of(page, size, FEED_ORDER));
         return PageResponse.from(announcementPage.map(this::toResponse));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public AnnouncementResponse getById(Long id) {
         Announcement announcement = findAnnouncement(id);
         if (!isAdmin() && !isVisibleToMe(announcement)) {
@@ -95,6 +100,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override
+    @Transactional
     public AnnouncementResponse update(Long id, AnnouncementRequest request) {
         Announcement announcement = findAnnouncement(id);
         assertCanEdit(announcement);
@@ -110,6 +116,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         Announcement announcement = findAnnouncement(id);
         assertCanEdit(announcement);

@@ -46,4 +46,7 @@ public class CheckIn {
 
     private LocalDateTime checkOutTime;
     private String checkOutIpAddress;
+
+    // Set by migration V48 on extra open sessions; they are kept but ignored.
+    private boolean legacyDuplicate;
 }

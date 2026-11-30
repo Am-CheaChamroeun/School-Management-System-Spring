@@ -7,6 +7,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -37,6 +41,9 @@ class OverdueInvoiceSchedulerTest {
     @Mock
     private GuardianRepository guardianRepository;
 
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
+
     @InjectMocks
     private OverdueInvoiceScheduler scheduler;
 
@@ -46,6 +53,7 @@ class OverdueInvoiceSchedulerTest {
         invoice.setAmount(new BigDecimal("100.00"));
         invoice.setDueDate(LocalDate.of(2026, 1, 1));
         invoice.setStatus(status);
+        invoice.setDescription("Term fee");
 
         Student student = new Student();
         student.setId(id);

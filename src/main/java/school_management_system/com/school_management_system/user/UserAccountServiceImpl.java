@@ -5,8 +5,10 @@ import java.time.LocalDateTime;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import school_management_system.com.school_management_system.common.exception.AccountAlreadyExistsException;
+import school_management_system.com.school_management_system.auth.RefreshTokenStore;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.guardian.Guardian;
 import school_management_system.com.school_management_system.guardian.GuardianNotFoundException;
@@ -27,6 +29,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     private final GuardianRepository guardianRepository;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserProvider currentUserProvider;
+    private final RefreshTokenStore refreshTokenStore;
 
     public UserAccountServiceImpl(
             UserRepository userRepository,
@@ -34,16 +37,19 @@ public class UserAccountServiceImpl implements UserAccountService {
             StudentRepository studentRepository,
             GuardianRepository guardianRepository,
             PasswordEncoder passwordEncoder,
-            CurrentUserProvider currentUserProvider) {
+            CurrentUserProvider currentUserProvider,
+            RefreshTokenStore refreshTokenStore) {
         this.userRepository = userRepository;
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.passwordEncoder = passwordEncoder;
         this.currentUserProvider = currentUserProvider;
+        this.refreshTokenStore = refreshTokenStore;
     }
 
     @Override
+    @Transactional
     public UserAccountResponse createTeacherAccount(CreateTeacherAccountRequest request) {
         Teacher teacher = teacherRepository.findById(request.teacherId())
                 .orElseThrow(() -> new TeacherNotFoundException(request.teacherId()));
@@ -60,6 +66,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
+    @Transactional
     public UserAccountResponse createStudentAccount(CreateStudentAccountRequest request) {
         Student student = studentRepository.findById(request.studentId())
                 .orElseThrow(() -> new StudentNotFoundException(request.studentId()));
@@ -76,6 +83,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
+    @Transactional
     public UserAccountResponse createGuardianAccount(CreateGuardianAccountRequest request) {
         Guardian guardian = guardianRepository.findById(request.guardianId())
                 .orElseThrow(() -> new GuardianNotFoundException(request.guardianId()));
@@ -92,6 +100,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
+    @Transactional
     public void changeOwnPassword(ChangePasswordRequest request) {
         Long userId = currentUserProvider.getPrincipal().getId();
         User user = userRepository.findById(userId)
@@ -102,7 +111,11 @@ public class UserAccountServiceImpl implements UserAccountService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setPasswordChangedAt(LocalDateTime.now());
+        // Signs out every device, this one included: the caller logs in again.
+        user.invalidateTokens();
         userRepository.save(user);
+        refreshTokenStore.revokeAll(userId);
     }
 
     //   ========================= Private Helper Methods ========================

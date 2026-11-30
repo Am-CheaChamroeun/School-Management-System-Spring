@@ -4,10 +4,10 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
@@ -15,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
 import school_management_system.com.school_management_system.guardian.Guardian;
@@ -39,8 +41,8 @@ import school_management_system.com.school_management_system.user.User;
 @Service
 public class ConversationServiceImpl implements ConversationService {
 
-    private static final Sort INBOX_ORDER = Sort.by(Sort.Order.desc("lastMessageAt"));
-    private static final Sort NEWEST_MESSAGE_FIRST = Sort.by(Sort.Order.desc("sentAt"));
+    private static final Sort INBOX_ORDER = Sort.by(Sort.Order.desc("lastMessageAt"), Sort.Order.desc("id"));
+    private static final Sort NEWEST_MESSAGE_FIRST = Sort.by(Sort.Order.desc("sentAt"), Sort.Order.desc("id"));
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -86,7 +88,10 @@ public class ConversationServiceImpl implements ConversationService {
             conversation.setGuardian(resolveGuardianForTeacher(request, student));
         }
         conversation.setSubject(request.getSubject());
-        conversation.setCreatedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        conversation.setCreatedAt(now);
+        // Required by the database, and the identity key makes save() insert at once.
+        conversation.setLastMessageAt(now);
 
         Conversation saved = conversationRepository.save(conversation);
         addMessage(saved, request.getBody());
@@ -94,13 +99,17 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<ConversationResponse> getMine(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size, INBOX_ORDER);
+        Pageable pageable = Paging.of(page, size, INBOX_ORDER);
         Page<Conversation> conversationPage;
         if (currentUserProvider.isParent()) {
-            conversationPage = conversationRepository.findByGuardian_Id(currentUserProvider.getOwnGuardianId(), pageable);
+            conversationPage = conversationRepository.findByGuardian_IdAndStudent_IdIn(
+                    currentUserProvider.getOwnGuardianId(), currentUserProvider.getOwnStudentIds(), pageable);
         } else if (currentUserProvider.isTeacher()) {
-            conversationPage = conversationRepository.findByTeacher_Id(currentUserProvider.getOwnTeacherId(), pageable);
+            Long teacherId = currentUserProvider.getOwnTeacherId();
+            conversationPage = conversationRepository.findByTeacher_IdAndStudent_IdIn(
+                    teacherId, studentsTaughtBy(teacherId), pageable);
         } else {
             conversationPage = conversationRepository.findAll(pageable);
         }
@@ -111,6 +120,7 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TeacherSummary> getContacts(Long studentId) {
         if (!currentUserProvider.getOwnStudentIds().contains(studentId)) {
             throw new AccessDeniedException("You can only see teachers of your own children");
@@ -134,6 +144,7 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<MessageResponse> getMessages(Long conversationId, int page, int size) {
         Conversation conversation = findConversation(conversationId);
         if (!isAdmin()) {
@@ -142,7 +153,7 @@ public class ConversationServiceImpl implements ConversationService {
 
         Long myUserId = currentUserProvider.getPrincipal().getId();
         Page<Message> messagePage = messageRepository.findByConversation_Id(
-                conversationId, PageRequest.of(page - 1, size, NEWEST_MESSAGE_FIRST));
+                conversationId, Paging.of(page, size, NEWEST_MESSAGE_FIRST));
         return PageResponse.from(messagePage.map(message -> toResponse(message, myUserId)));
     }
 
@@ -151,12 +162,14 @@ public class ConversationServiceImpl implements ConversationService {
     public MessageResponse sendMessage(Long conversationId, SendMessageRequest request) {
         Conversation conversation = findConversation(conversationId);
         assertIsParticipant(conversation);
+        assertOtherSideStillConnected(conversation);
 
         Message saved = addMessage(conversation, request.getBody());
         return toResponse(saved, currentUserProvider.getPrincipal().getId());
     }
 
     @Override
+    @Transactional
     public void markAsRead(Long conversationId) {
         Conversation conversation = findConversation(conversationId);
         assertIsParticipant(conversation);
@@ -237,6 +250,23 @@ public class ConversationServiceImpl implements ConversationService {
         return findGuardian(request.getGuardianId());
     }
 
+    // The same definition as teachesStudent, as a set for filtering lists.
+    private Set<Long> studentsTaughtBy(Long teacherId) {
+        return studentRepository.findIdsVisibleToTeacher(teacherId, false);
+    }
+
+    // Nobody should be able to send a message that its recipient is no longer allowed to read.
+    private void assertOtherSideStillConnected(Conversation conversation) {
+        boolean connected = currentUserProvider.isParent()
+                ? teachesStudent(conversation.getTeacher().getId(), conversation.getStudent())
+                : guardianRepository.existsByIdAndStudents_Id(
+                        conversation.getGuardian().getId(), conversation.getStudent().getId());
+        if (!connected) {
+            throw ApiException.conflict("This conversation is closed because the other person is no longer "
+                    + "connected to this student");
+        }
+    }
+
     // "Teaches this child" = homeroom teacher of the child's class, or has a
     // timetable slot in it.
     private boolean teachesStudent(Long teacherId, Student student) {
@@ -250,11 +280,17 @@ public class ConversationServiceImpl implements ConversationService {
         return timetableRepository.existsByClassRoom_IdAndTeacher_Id(classRoom.getId(), teacherId);
     }
 
+    // Taking part once is not enough: the parent must still be linked to the child,
+    // and the teacher must still teach them.
     private void assertIsParticipant(Conversation conversation) {
-        boolean isParticipant = currentUserProvider.isParent()
-                ? conversation.getGuardian().getId().equals(currentUserProvider.getOwnGuardianId())
-                : currentUserProvider.isTeacher()
-                        && conversation.getTeacher().getId().equals(currentUserProvider.getOwnTeacherId());
+        boolean isParticipant = false;
+        if (currentUserProvider.isParent()) {
+            isParticipant = conversation.getGuardian().getId().equals(currentUserProvider.getOwnGuardianId())
+                    && currentUserProvider.getOwnStudentIds().contains(conversation.getStudent().getId());
+        } else if (currentUserProvider.isTeacher()) {
+            isParticipant = conversation.getTeacher().getId().equals(currentUserProvider.getOwnTeacherId())
+                    && teachesStudent(conversation.getTeacher().getId(), conversation.getStudent());
+        }
         if (!isParticipant) {
             // 404 rather than 403, so nobody can probe which conversation ids exist.
             throw new ConversationNotFoundException(conversation.getId());

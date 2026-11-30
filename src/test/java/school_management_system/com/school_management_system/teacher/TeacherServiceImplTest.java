@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.common.response.PageResponse;
@@ -119,8 +120,8 @@ class TeacherServiceImplTest {
         teacher.setLastName("Doe");
         teacher.setEmail("john.doe@school.com");
 
-        Page<Teacher> page = new PageImpl<>(java.util.List.of(teacher), PageRequest.of(0, 10), 1);
-        when(teacherRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Teacher> page = new PageImpl<>(java.util.List.of(teacher), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(teacherRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<TeacherResponse> result = teacherService.getAll(1, 10);
 
@@ -219,10 +220,9 @@ class TeacherServiceImplTest {
         when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of(todayEntry));
         when(timetableRepository.findByTeacherIdAndDayOfWeek(1L, today)).thenReturn(List.of(todayEntry));
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
-        when(enrollmentRepository.findBySubject_IdInAndStatusAndTerm_Id(Set.of(10L), EnrollmentStatus.ACTIVE, 7L))
+        when(enrollmentRepository.findForTeacher(1L, false, EnrollmentStatus.ACTIVE, 7L))
                 .thenReturn(List.of(enrollmentA, enrollmentB));
-        when(gradeRepository.existsByEnrollment_Id(200L)).thenReturn(true);
-        when(gradeRepository.existsByEnrollment_Id(201L)).thenReturn(false);
+        when(gradeRepository.findGradedEnrollmentIds(List.of(200L, 201L))).thenReturn(Set.of(200L));
 
         TeacherMeResponse result = teacherService.getMe();
 

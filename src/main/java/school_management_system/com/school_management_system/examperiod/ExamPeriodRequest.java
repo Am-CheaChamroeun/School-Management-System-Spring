@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.examperiod;
 
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotBlank;
@@ -17,6 +18,7 @@ public class ExamPeriodRequest {
     private ExamType examType;
 
     @NotBlank(message = "name is required")
+    @Size(max = 255, message = "name must be at most 255 characters")
     private String name;
 
     @NotNull(message = "startDate is required")

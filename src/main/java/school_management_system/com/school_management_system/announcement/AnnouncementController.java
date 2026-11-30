@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.announcement;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,11 +24,13 @@ public class AnnouncementController {
         this.announcementService = announcementService;
     }
 
+    @Operation(summary = "Publish; teachers only to own homeroom class")
     @PostMapping
     public AnnouncementResponse create(@Valid @RequestBody AnnouncementRequest request) {
         return announcementService.create(request);
     }
 
+    @Operation(summary = "Personal feed, pinned then newest")
     @GetMapping("/me")
     public PageResponse<AnnouncementResponse> getMyFeed(
             @RequestParam(defaultValue = "1") int page,
@@ -35,6 +38,7 @@ public class AnnouncementController {
         return announcementService.getMyFeed(page, size);
     }
 
+    @Operation(summary = "List announcements")
     @GetMapping
     public PageResponse<AnnouncementResponse> getAll(
             @RequestParam(defaultValue = "1") int page,
@@ -42,16 +46,19 @@ public class AnnouncementController {
         return announcementService.getAll(page, size);
     }
 
+    @Operation(summary = "View if visible to caller, else 404")
     @GetMapping("/{id}")
     public AnnouncementResponse getById(@PathVariable Long id) {
         return announcementService.getById(id);
     }
 
+    @Operation(summary = "Edit; teachers own posts only")
     @PutMapping("/{id}")
     public AnnouncementResponse update(@PathVariable Long id, @Valid @RequestBody AnnouncementRequest request) {
         return announcementService.update(id, request);
     }
 
+    @Operation(summary = "Delete; teachers own posts only")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         announcementService.delete(id);

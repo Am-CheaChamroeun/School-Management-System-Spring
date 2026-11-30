@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -34,6 +35,9 @@ class NotificationServiceImplTest {
 
     @Mock
     private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private NotificationMutes mutes;
 
     @InjectMocks
     private NotificationServiceImpl notificationService;
@@ -75,10 +79,10 @@ class NotificationServiceImplTest {
     @Test
     void shouldReturnOnlyCallersOwnNotifications() {
         InAppNotification notification = buildNotification(1L, 7L);
-        Page<InAppNotification> page = new PageImpl<>(List.of(notification), PageRequest.of(0, 10), 1);
+        Page<InAppNotification> page = new PageImpl<>(List.of(notification), PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id")), 1);
 
         when(currentUserProvider.getPrincipal()).thenReturn(principalWithId(7L));
-        when(notificationRepository.findByRecipientIdOrderByCreatedAtDesc(7L, PageRequest.of(0, 10)))
+        when(notificationRepository.findByRecipientIdOrderByCreatedAtDesc(7L, PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"))))
                 .thenReturn(page);
 
         PageResponse<NotificationResponse> result = notificationService.getMyNotifications(1, 10);

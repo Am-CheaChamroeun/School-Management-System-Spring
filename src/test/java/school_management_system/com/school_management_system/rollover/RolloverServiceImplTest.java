@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.rollover;
 
+import school_management_system.com.school_management_system.lifecycle.LifecycleRecorder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -8,6 +9,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -18,12 +22,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.common.exception.ApiException;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
+import school_management_system.com.school_management_system.student.ClassRoomHeadcount;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.student.StudentStatus;
@@ -40,6 +48,18 @@ class RolloverServiceImplTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private RolloverRecordRepository rolloverRecordRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-06-15T08:00:00Z"), ZoneOffset.UTC);
+
+    @Mock
+    private LifecycleRecorder recorder;
+
     @InjectMocks
     private RolloverServiceImpl rolloverService;
 
@@ -50,6 +70,18 @@ class RolloverServiceImplTest {
         classRoom.setCapacity(capacity);
         when(classRoomRepository.findById(id)).thenReturn(Optional.of(classRoom));
         return classRoom;
+    }
+
+    private ClassRoomHeadcount headcount(Long classRoomId, long students) {
+        return new ClassRoomHeadcount() {
+            public Long getClassRoomId() {
+                return classRoomId;
+            }
+
+            public long getStudentCount() {
+                return students;
+            }
+        };
     }
 
     private Student student(Long id, ClassRoom classRoom) {
@@ -173,8 +205,7 @@ class RolloverServiceImplTest {
         grade1.setId(1L);
         grade1.setName("Grade 1 - A");
         studentsIn(grade9);
-        lenient().when(studentRepository.countByClassRoom_Id(10L)).thenReturn(0L);
-        when(studentRepository.countByClassRoom_Id(1L)).thenReturn(25L);
+        when(studentRepository.countPerClassRoom()).thenReturn(List.of(headcount(1L, 25L)));
         when(classRoomRepository.findAll()).thenReturn(List.of(grade1, grade9, grade10));
 
         RolloverResponse result = rolloverService.preview(plan(List.of(mapping(9L, 10L)), List.of(), Set.of()));
@@ -217,5 +248,24 @@ class RolloverServiceImplTest {
 
         assertThatThrownBy(() -> rolloverService.preview(plan(List.of(), List.of(77L), Set.of())))
                 .isInstanceOf(ClassRoomNotFoundException.class);
+    }
+
+    @Test
+    void shouldLeaveStudentsAloneWhenTheyWereAlreadyProcessedThisCycle() {
+        ClassRoom grade9 = classRoom(9L, "Grade 9 - A", 35);
+        ClassRoom grade10 = classRoom(10L, "Grade 10 - A", 35);
+        Student promotedEarlier = student(1L, grade10);
+        studentsIn(grade9);
+        studentsIn(grade10, promotedEarlier);
+        when(classRoomRepository.findAll()).thenReturn(List.of(grade9, grade10));
+        when(rolloverRecordRepository.findProcessedStudentIds("2026", List.of(1L))).thenReturn(Set.of(1L));
+
+        assertThatThrownBy(() -> rolloverService.execute(plan(List.of(mapping(9L, 10L)), List.of(10L), Set.of())))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("already been applied");
+
+        assertThat(promotedEarlier.getStatus()).isEqualTo(StudentStatus.ACTIVE);
+        assertThat(promotedEarlier.getClassRoom()).isEqualTo(grade10);
+        verify(studentRepository, never()).saveAll(any());
     }
 }

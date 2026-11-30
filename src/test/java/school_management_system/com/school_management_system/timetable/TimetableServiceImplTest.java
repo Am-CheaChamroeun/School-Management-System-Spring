@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
@@ -197,8 +198,8 @@ class TimetableServiceImplTest {
     void shouldReturnPagedTimetables() {
         Timetable timetable = existingTimetable(1L, DayOfWeek.MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0));
 
-        Page<Timetable> page = new PageImpl<>(List.of(timetable), PageRequest.of(0, 10), 1);
-        when(timetableRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Timetable> page = new PageImpl<>(List.of(timetable), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(timetableRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<TimetableResponse> result = timetableService.getAll(1, 10);
 

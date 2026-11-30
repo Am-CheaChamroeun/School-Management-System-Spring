@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-This is a freshly-generated Spring Boot skeleton (Spring Initializr) for a "school management system." There is no business logic yet — only the generated application entry point, an empty `application.properties`, and the default placeholder test. When implementing features, you are establishing the architecture from scratch; there are no existing patterns (controllers, entities, services, repositories) to conform to yet, so ask the user about their intended structure/stack (e.g. web layer, persistence, security) before assuming one.
+A working Spring Boot backend for a single school (accounts, students, teachers, guardians, terms, enrollment, timetables, attendance, grades, assignments, communication, fees). `SUMMARY.md` is the source of truth for what exists and `docs/AUDIT.md` tracks known findings; read both before changing behaviour. Follow the patterns already in the code.
 
 ## This is a learning project
 
@@ -37,16 +37,17 @@ docker compose down              # stop Postgres
 
 - Java 17 (compile target; builds fine on newer JDKs, e.g. 26 — Lombok is registered explicitly as an annotation processor in `pom.xml` because JDK 23+ stopped running classpath processors automatically)
 - Spring Boot 4.1.1 (via `spring-boot-starter-parent`)
-- Dependencies currently declared: `spring-boot-starter` (core), `spring-boot-starter-data-jpa`, `postgresql` (JDBC driver, runtime scope), and `spring-boot-starter-test` (test scope) — no web (`spring-boot-starter-web`) or security starter has been added yet.
+- Web MVC, Spring Security (stateless JWT), Spring Data JPA, Flyway, PostgreSQL, Redis, Bean Validation, Mail, springdoc, OpenPDF, Lombok; JUnit, Mockito and Testcontainers for tests. `pom.xml` is the authority.
 - Build tool: Maven (wrapper committed at `./mvnw` / `./mvnw.cmd`)
 
 ## Code structure
 
-- Base package: `school_management_system.com.school_management_system`
+- Base package: `school_management_system.com.school_management_system`, one package per feature (controller, service interface and implementation, entity, repository, DTOs, exceptions); shared code in `common`
   - Main source: `src/main/java/school_management_system/com/school_management_system/`
-  - Test source: `src/test/java/school_management_system/com/school_management_system/`
+  - Test source: `src/test/java/school_management_system/com/school_management_system/` (whole-application tests at the top level, helpers in `support`)
   - Application entry point: `SchoolManagementSystemApplication.java`
-- Configuration: `src/main/resources/application.properties` (currently only sets `spring.application.name`)
+- Configuration: `application.properties`, `application-prod.properties`, and the ignored `application-local.properties`
+- Database changes: add a new Flyway migration; never edit an applied one
 
 ## Database schema diagram
 

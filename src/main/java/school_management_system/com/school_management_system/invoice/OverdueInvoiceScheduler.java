@@ -1,11 +1,16 @@
 package school_management_system.com.school_management_system.invoice;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
+import school_management_system.com.school_management_system.common.scheduling.JobLocks;
 import school_management_system.com.school_management_system.guardian.Guardian;
 import school_management_system.com.school_management_system.guardian.GuardianRepository;
 import school_management_system.com.school_management_system.notification.NotificationService;
@@ -22,26 +27,45 @@ public class OverdueInvoiceScheduler {
     private final InvoiceRepository invoiceRepository;
     private final NotificationService notificationService;
     private final GuardianRepository guardianRepository;
+    private final Clock clock;
 
     public OverdueInvoiceScheduler(
             InvoiceRepository invoiceRepository,
             NotificationService notificationService,
-            GuardianRepository guardianRepository) {
+            GuardianRepository guardianRepository,
+            Clock clock) {
         this.invoiceRepository = invoiceRepository;
         this.notificationService = notificationService;
         this.guardianRepository = guardianRepository;
+        this.clock = clock;
     }
 
-    @Scheduled(cron = "0 0 1 * * *")
+    /**
+     * Safe to run repeatedly: each invoice records when its reminder went out,
+     * and the status change and the reminder commit together.
+     */
+    @Scheduled(cron = "0 0 1 * * *", zone = "${app.time-zone:}")
+    @Transactional
     public void flagOverdueInvoices() {
-        List<Invoice> overdue = invoiceRepository.findByStatusInAndDueDateBefore(
-                OVERDUE_ELIGIBLE_STATUSES, LocalDate.now());
+        invoiceRepository.acquireJobLock(JobLocks.OVERDUE_INVOICES);
 
-        overdue.forEach(invoice -> invoice.setStatus(InvoiceStatus.OVERDUE));
-        invoiceRepository.saveAll(overdue);
+        List<Invoice> newlyOverdue = invoiceRepository.findByStatusInAndDueDateBefore(
+                OVERDUE_ELIGIBLE_STATUSES, LocalDate.now(clock));
+        newlyOverdue.forEach(invoice -> invoice.setStatus(InvoiceStatus.OVERDUE));
+        invoiceRepository.saveAll(newlyOverdue);
 
-        overdue.forEach(this::notifyStudent);
-        overdue.forEach(this::notifyGuardians);
+        List<Invoice> toNotify = new ArrayList<>(newlyOverdue);
+        invoiceRepository.findByStatusAndOverdueNotifiedAtIsNull(InvoiceStatus.OVERDUE).stream()
+                .filter(invoice -> !toNotify.contains(invoice))
+                .forEach(toNotify::add);
+
+        toNotify.stream()
+                .filter(invoice -> invoice.getOverdueNotifiedAt() == null)
+                .forEach(invoice -> {
+                    notifyStudent(invoice);
+                    notifyGuardians(invoice);
+                    invoice.setOverdueNotifiedAt(LocalDateTime.now(clock));
+                });
     }
 
     //   ========================= Private Helper Methods ========================
@@ -67,7 +91,7 @@ public class OverdueInvoiceScheduler {
     }
 
     private String overdueMessage(Invoice invoice) {
-        return "Invoice \"" + invoice.getDescription() + "\" (amount " + invoice.getAmount()
+        return "Invoice \"" + invoice.getDescription() + "\" (outstanding " + invoice.balance()
                 + ") is now overdue. Due date was " + invoice.getDueDate() + ".";
     }
 }

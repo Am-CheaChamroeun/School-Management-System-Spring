@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.guardian;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -17,6 +18,7 @@ public class ParentServiceImpl implements ParentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ParentMeResponse getMe() {
         ParentMeResponse response = new ParentMeResponse();
         response.setChildren(

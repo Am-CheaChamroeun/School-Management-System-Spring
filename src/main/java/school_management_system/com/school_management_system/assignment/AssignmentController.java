@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.assignment;
 
+import org.springframework.web.bind.annotation.PatchMapping;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,16 +25,19 @@ public class AssignmentController {
         this.assignmentService = assignmentService;
     }
 
+    @Operation(summary = "Create assignment")
     @PostMapping
     public AssignmentResponse create(@Valid @RequestBody AssignmentRequest request) {
         return assignmentService.create(request);
     }
 
+    @Operation(summary = "View an assignment the caller is allowed to see")
     @GetMapping("/{id}")
     public AssignmentResponse getById(@PathVariable Long id) {
         return assignmentService.getById(id);
     }
 
+    @Operation(summary = "List; students by active enrollment, teachers by subject")
     @GetMapping
     public PageResponse<AssignmentResponse> getAll(
             @RequestParam(defaultValue = "1") int page,
@@ -40,11 +45,19 @@ public class AssignmentController {
         return assignmentService.getAll(page, size);
     }
 
+    @Operation(summary = "Replace assignment")
     @PutMapping("/{id}")
     public AssignmentResponse update(@PathVariable Long id, @Valid @RequestBody AssignmentRequest request) {
         return assignmentService.update(id, request);
     }
 
+    @Operation(summary = "Publish a draft")
+    @PatchMapping("/{id}/publish")
+    public AssignmentResponse publish(@PathVariable Long id) {
+        return assignmentService.publish(id);
+    }
+
+    @Operation(summary = "Delete assignment (hard delete)")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         assignmentService.delete(id);

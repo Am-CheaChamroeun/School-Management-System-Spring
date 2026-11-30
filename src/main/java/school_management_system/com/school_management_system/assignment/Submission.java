@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.assignment;
 
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Entity;
@@ -41,4 +43,21 @@ public class Submission {
 
     @Enumerated(EnumType.STRING)
     private SubmissionStatus status;
+
+    @Enumerated(EnumType.STRING)
+    private ReviewState reviewState = ReviewState.SUBMITTED;
+
+    private int attempt = 1;
+    private BigDecimal score;
+    private String feedback;
+    private Long reviewedBy;
+    private LocalDateTime reviewedAt;
+
+    /** Deadline for another attempt, when the teacher set one. */
+    private LocalDate resubmitBy;
+
+    /** The date after which handing in counts as late. */
+    public LocalDate deadline() {
+        return resubmitBy != null ? resubmitBy : assignment.getDueDate();
+    }
 }

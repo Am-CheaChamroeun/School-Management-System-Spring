@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.assignment;
 
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import lombok.Data;
@@ -14,4 +16,7 @@ public class AssignmentResponse {
     private String title;
     private String description;
     private LocalDate dueDate;
+    private AssignmentStatus status;
+    private LocalDateTime publishedAt;
+    private BigDecimal maxScore;
 }

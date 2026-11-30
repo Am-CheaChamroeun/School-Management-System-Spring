@@ -18,5 +18,13 @@ public record GradePostedEvent(
         ExamType examType,
         int score,
         String letterGrade,
-        LocalDate examDate) {
+        LocalDate examDate,
+        boolean updated) {
+
+    /** A newly posted grade. */
+    public GradePostedEvent(Long studentId, String studentEmail, String studentFirstName, Long studentUserId,
+            String subjectName, ExamType examType, int score, String letterGrade, LocalDate examDate) {
+        this(studentId, studentEmail, studentFirstName, studentUserId, subjectName, examType, score, letterGrade,
+                examDate, false);
+    }
 }

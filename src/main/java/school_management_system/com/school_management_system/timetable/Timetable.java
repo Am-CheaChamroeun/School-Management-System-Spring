@@ -51,4 +51,7 @@ public class Timetable {
     @ManyToOne
     @JoinColumn(name = "teacher_id")
     private Teacher teacher;
+
+    // Set by migration V48 on slots that already overlapped; cleared once edited.
+    private boolean conflictExempt;
 }

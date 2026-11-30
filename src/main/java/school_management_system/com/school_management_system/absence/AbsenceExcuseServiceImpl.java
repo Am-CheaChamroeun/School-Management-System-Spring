@@ -1,11 +1,13 @@
 package school_management_system.com.school_management_system.absence;
 
+import school_management_system.com.school_management_system.attendance.AttendanceJournal;
+import school_management_system.com.school_management_system.attendance.AttendanceAction;
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,6 +18,7 @@ import school_management_system.com.school_management_system.attendance.Attendan
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
 import school_management_system.com.school_management_system.attendance.AttendanceStatus;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
 import school_management_system.com.school_management_system.guardian.Guardian;
@@ -33,7 +36,7 @@ import school_management_system.com.school_management_system.user.User;
 @Service
 public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
 
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"));
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final AbsenceExcuseRepository absenceExcuseRepository;
     private final AttendanceRepository attendanceRepository;
@@ -41,6 +44,8 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
     private final GuardianRepository guardianRepository;
     private final CurrentUserProvider currentUserProvider;
     private final NotificationService notificationService;
+    private final AcademicYearGuard academicYearGuard;
+    private final AttendanceJournal attendanceJournal;
 
     public AbsenceExcuseServiceImpl(
             AbsenceExcuseRepository absenceExcuseRepository,
@@ -48,16 +53,21 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
             StudentRepository studentRepository,
             GuardianRepository guardianRepository,
             CurrentUserProvider currentUserProvider,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            AcademicYearGuard academicYearGuard,
+            AttendanceJournal attendanceJournal) {
         this.absenceExcuseRepository = absenceExcuseRepository;
         this.attendanceRepository = attendanceRepository;
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.currentUserProvider = currentUserProvider;
         this.notificationService = notificationService;
+        this.academicYearGuard = academicYearGuard;
+        this.attendanceJournal = attendanceJournal;
     }
 
     @Override
+    @Transactional
     public AbsenceExcuseResponse create(AbsenceExcuseRequest request) {
         validateDateRange(request);
         if (!currentUserProvider.getOwnStudentIds().contains(request.getStudentId())) {
@@ -79,16 +89,18 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<AbsenceExcuseResponse> getMine(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size, NEWEST_FIRST);
+        Pageable pageable = Paging.of(page, size, NEWEST_FIRST);
         Page<AbsenceExcuse> absenceExcusePage =
                 absenceExcuseRepository.findByGuardian_Id(currentUserProvider.getOwnGuardianId(), pageable);
         return PageResponse.from(absenceExcusePage.map(this::toResponse));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<AbsenceExcuseResponse> getAll(AbsenceExcuseStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size, NEWEST_FIRST);
+        Pageable pageable = Paging.of(page, size, NEWEST_FIRST);
         Page<AbsenceExcuse> absenceExcusePage;
         if (currentUserProvider.isTeacher()) {
             Long teacherId = currentUserProvider.getOwnTeacherId();
@@ -116,7 +128,12 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
                 absenceExcuse.getStartDate(),
                 absenceExcuse.getEndDate(),
                 AttendanceStatus.ABSENT);
-        absences.forEach(attendance -> attendance.setStatus(AttendanceStatus.EXCUSED));
+        absences.forEach(attendance -> academicYearGuard.assertOpen(attendance.getEnrollment().getTerm()));
+        absences.forEach(attendance -> {
+            attendance.setStatus(AttendanceStatus.EXCUSED);
+            attendanceJournal.changed(attendance, AttendanceAction.EXCUSED,
+                    attendance.getAttendanceDate(), AttendanceStatus.ABSENT, absenceExcuse.getReason());
+        });
         attendanceRepository.saveAll(absences);
 
         absenceExcuse.setExcusedAttendanceCount(absences.size());
@@ -124,6 +141,7 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
     }
 
     @Override
+    @Transactional
     public AbsenceExcuseResponse reject(Long id, AbsenceExcuseDecisionRequest request) {
         AbsenceExcuse absenceExcuse = findPendingExcuseICanDecide(id);
         return decide(absenceExcuse, AbsenceExcuseStatus.REJECTED, request, NotificationType.ABSENCE_EXCUSE_REJECTED);

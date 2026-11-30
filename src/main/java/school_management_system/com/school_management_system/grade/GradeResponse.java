@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.grade;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import lombok.Data;
@@ -16,4 +17,6 @@ public class GradeResponse {
     private Integer score;
     private String letterGrade;
     private LocalDate examDate;
+    private BigDecimal gradePoint;
+    private GradeStatus status;
 }

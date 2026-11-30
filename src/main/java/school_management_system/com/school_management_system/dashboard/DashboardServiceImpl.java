@@ -7,6 +7,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
@@ -52,6 +53,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public AdminDashboardResponse getAdminDashboard() {
         List<Invoice> overdueInvoices = invoiceRepository.findByStatus(InvoiceStatus.OVERDUE);
 
@@ -77,7 +79,7 @@ public class DashboardServiceImpl implements DashboardService {
 
     private BigDecimal sumAmounts(List<Invoice> invoices) {
         return invoices.stream()
-                .map(Invoice::getAmount)
+                .map(Invoice::balance)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 

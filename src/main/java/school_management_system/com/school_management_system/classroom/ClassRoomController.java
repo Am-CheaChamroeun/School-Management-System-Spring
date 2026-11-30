@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.classroom;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,16 +24,19 @@ public class ClassRoomController {
         this.classRoomService = classRoomService;
     }
 
+    @Operation(summary = "Create classroom")
     @PostMapping
     public ClassRoomResponse create(@Valid @RequestBody ClassRoomRequest request) {
         return classRoomService.create(request);
     }
 
+    @Operation(summary = "View one classroom")
     @GetMapping("/{id}")
     public ClassRoomResponse getById(@PathVariable Long id) {
         return classRoomService.getById(id);
     }
 
+    @Operation(summary = "List classrooms")
     @GetMapping
     public PageResponse<ClassRoomResponse> getAll(
             @RequestParam(defaultValue = "1") int page,
@@ -40,11 +44,13 @@ public class ClassRoomController {
         return classRoomService.getAll(page, size);
     }
 
+    @Operation(summary = "Replace classroom")
     @PutMapping("/{id}")
     public ClassRoomResponse update(@PathVariable Long id, @Valid @RequestBody ClassRoomRequest request) {
         return classRoomService.update(id, request);
     }
 
+    @Operation(summary = "Delete classroom (hard delete)")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         classRoomService.delete(id);

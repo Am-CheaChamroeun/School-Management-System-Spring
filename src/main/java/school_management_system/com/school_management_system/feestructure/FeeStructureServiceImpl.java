@@ -1,10 +1,12 @@
 package school_management_system.com.school_management_system.feestructure;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.enrollment.TermSummary;
 import school_management_system.com.school_management_system.term.Term;
 import school_management_system.com.school_management_system.term.TermNotFoundException;
@@ -22,6 +24,7 @@ public class FeeStructureServiceImpl implements FeeStructureService {
     }
 
     @Override
+    @Transactional
     public FeeStructureResponse create(FeeStructureRequest request) {
         FeeStructure feeStructure = new FeeStructure();
         feeStructure.setGradeLevel(request.getGradeLevel());
@@ -34,18 +37,21 @@ public class FeeStructureServiceImpl implements FeeStructureService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FeeStructureResponse getById(Long id) {
         return toResponse(findFeeStructure(id));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<FeeStructureResponse> getAll(int page, int size) {
-        Page<FeeStructure> feeStructurePage = feeStructureRepository.findAll(PageRequest.of(page - 1, size));
+        Page<FeeStructure> feeStructurePage = feeStructureRepository.findAll(Paging.of(page, size, Sort.by("id")));
         Page<FeeStructureResponse> responsePage = feeStructurePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
 
     @Override
+    @Transactional
     public FeeStructureResponse update(Long id, FeeStructureRequest request) {
         FeeStructure feeStructure = findFeeStructure(id);
         feeStructure.setGradeLevel(request.getGradeLevel());
@@ -58,6 +64,7 @@ public class FeeStructureServiceImpl implements FeeStructureService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         feeStructureRepository.deleteById(id);
     }

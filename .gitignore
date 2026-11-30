@@ -36,3 +36,9 @@ build/
 
 ### Local Maven repository used for offline builds ###
 .m2-local/
+
+### macOS ###
+.DS_Store
+
+### Uploaded files ###
+/data/

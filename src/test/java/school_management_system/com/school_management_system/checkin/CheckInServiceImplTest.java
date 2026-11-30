@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -172,11 +173,11 @@ class CheckInServiceImplTest {
 
     @Test
     void shouldScopeGetMineToOwnSessionsForStudent() {
-        Page<CheckIn> page = new PageImpl<>(java.util.List.of(openStudentSession(1L, 5L)), PageRequest.of(0, 10), 1);
+        Page<CheckIn> page = new PageImpl<>(java.util.List.of(openStudentSession(1L, 5L)), PageRequest.of(0, 10, Sort.by(Sort.Order.desc("checkInTime"), Sort.Order.desc("id"))), 1);
 
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
-        when(checkInRepository.findByStudent_Id(5L, PageRequest.of(0, 10))).thenReturn(page);
+        when(checkInRepository.findByStudent_Id(5L, PageRequest.of(0, 10, Sort.by(Sort.Order.desc("checkInTime"), Sort.Order.desc("id"))))).thenReturn(page);
 
         PageResponse<CheckInResponse> result = checkInService.getMine(1, 10);
 
@@ -186,8 +187,8 @@ class CheckInServiceImplTest {
 
     @Test
     void shouldReturnAllSessionsForAdmin() {
-        Page<CheckIn> page = new PageImpl<>(java.util.List.of(openStudentSession(1L, 5L)), PageRequest.of(0, 10), 1);
-        when(checkInRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<CheckIn> page = new PageImpl<>(java.util.List.of(openStudentSession(1L, 5L)), PageRequest.of(0, 10, Sort.by(Sort.Order.desc("checkInTime"), Sort.Order.desc("id"))), 1);
+        when(checkInRepository.findAll(PageRequest.of(0, 10, Sort.by(Sort.Order.desc("checkInTime"), Sort.Order.desc("id"))))).thenReturn(page);
 
         PageResponse<CheckInResponse> result = checkInService.getAll(1, 10);
 

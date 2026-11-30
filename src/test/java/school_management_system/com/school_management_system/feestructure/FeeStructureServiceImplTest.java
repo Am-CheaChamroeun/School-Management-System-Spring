@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.term.Term;
@@ -98,8 +99,8 @@ class FeeStructureServiceImplTest {
         feeStructure.setDescription("Grade 5 Term Fee");
         feeStructure.setAmount(new BigDecimal("500.00"));
 
-        Page<FeeStructure> page = new PageImpl<>(List.of(feeStructure), PageRequest.of(0, 10), 1);
-        when(feeStructureRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<FeeStructure> page = new PageImpl<>(List.of(feeStructure), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(feeStructureRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<FeeStructureResponse> result = feeStructureService.getAll(1, 10);
 

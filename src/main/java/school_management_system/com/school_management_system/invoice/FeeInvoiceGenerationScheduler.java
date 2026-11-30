@@ -1,10 +1,15 @@
 package school_management_system.com.school_management_system.invoice;
 
+import school_management_system.com.school_management_system.scholarship.ScholarshipApplier;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import school_management_system.com.school_management_system.common.scheduling.JobLocks;
 
 import school_management_system.com.school_management_system.feestructure.FeeStructure;
 import school_management_system.com.school_management_system.feestructure.FeeStructureRepository;
@@ -26,20 +31,25 @@ public class FeeInvoiceGenerationScheduler {
     private final FeeStructureRepository feeStructureRepository;
     private final StudentRepository studentRepository;
     private final InvoiceRepository invoiceRepository;
+    private final ScholarshipApplier scholarshipApplier;
 
     public FeeInvoiceGenerationScheduler(
             TermRepository termRepository,
             FeeStructureRepository feeStructureRepository,
             StudentRepository studentRepository,
-            InvoiceRepository invoiceRepository) {
+            InvoiceRepository invoiceRepository,
+            ScholarshipApplier scholarshipApplier) {
         this.termRepository = termRepository;
         this.feeStructureRepository = feeStructureRepository;
         this.studentRepository = studentRepository;
         this.invoiceRepository = invoiceRepository;
+        this.scholarshipApplier = scholarshipApplier;
     }
 
-    @Scheduled(cron = "0 0 2 * * *")
+    @Scheduled(cron = "0 0 2 * * *", zone = "${app.time-zone:}")
+    @Transactional
     public void generateInvoicesForCurrentTerm() {
+        invoiceRepository.acquireJobLock(JobLocks.FEE_INVOICES);
         Optional<Term> currentTerm = termRepository.findByCurrentTrue();
         if (currentTerm.isEmpty()) {
             return;
@@ -54,12 +64,14 @@ public class FeeInvoiceGenerationScheduler {
     private void generateMissingInvoices(FeeStructure feeStructure) {
         List<Student> students = studentRepository.findByClassRoom_GradeLevel(feeStructure.getGradeLevel());
 
+        Set<Long> alreadyInvoiced = invoiceRepository.findStudentIdsInvoicedFor(feeStructure.getId());
+
         List<Invoice> newInvoices = students.stream()
-                .filter(student -> !invoiceRepository.existsByStudent_IdAndFeeStructure_Id(student.getId(), feeStructure.getId()))
+                .filter(student -> !alreadyInvoiced.contains(student.getId()))
                 .map(student -> buildInvoice(student, feeStructure))
                 .toList();
 
-        invoiceRepository.saveAll(newInvoices);
+        scholarshipApplier.apply(invoiceRepository.saveAll(newInvoices));
     }
 
     private Invoice buildInvoice(Student student, FeeStructure feeStructure) {

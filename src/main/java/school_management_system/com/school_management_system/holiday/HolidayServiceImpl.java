@@ -2,6 +2,8 @@ package school_management_system.com.school_management_system.holiday;
 
 import java.util.List;
 
+import school_management_system.com.school_management_system.common.response.ListOrder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -14,6 +16,7 @@ public class HolidayServiceImpl implements HolidayService {
     }
 
     @Override
+    @Transactional
     public HolidayResponse create(HolidayRequest request) {
         validateDateRange(request);
 
@@ -28,18 +31,22 @@ public class HolidayServiceImpl implements HolidayService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public HolidayResponse getById(Long id) {
         return toResponse(findHoliday(id));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<HolidayResponse> getAll() {
         return holidayRepository.findAll().stream()
                 .map(this::toResponse)
+                .sorted(ListOrder.by(HolidayResponse::getStartDate, HolidayResponse::getId))
                 .toList();
     }
 
     @Override
+    @Transactional
     public HolidayResponse update(Long id, HolidayRequest request) {
         validateDateRange(request);
 
@@ -54,6 +61,7 @@ public class HolidayServiceImpl implements HolidayService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (!holidayRepository.existsById(id)) {
             throw new HolidayNotFoundException(id);

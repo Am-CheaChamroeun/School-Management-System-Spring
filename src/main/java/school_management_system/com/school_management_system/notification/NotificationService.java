@@ -9,4 +9,10 @@ public interface NotificationService {
     PageResponse<NotificationResponse> getMyNotifications(int page, int size);
 
     NotificationResponse markAsRead(Long id);
+
+    PageResponse<NotificationResponse> getMyUnread(int page, int size);
+
+    UnreadCountResponse countMyUnread();
+
+    MarkedReadResponse markAllAsRead();
 }

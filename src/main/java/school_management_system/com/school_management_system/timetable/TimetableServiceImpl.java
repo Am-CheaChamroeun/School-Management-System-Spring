@@ -3,14 +3,18 @@ package school_management_system.com.school_management_system.timetable;
 import java.time.LocalTime;
 import java.util.List;
 
+import school_management_system.com.school_management_system.common.response.ListOrder;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.subject.Subject;
 import school_management_system.com.school_management_system.subject.SubjectNotFoundException;
 import school_management_system.com.school_management_system.subject.SubjectRepository;
@@ -40,6 +44,7 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
+    @Transactional
     public TimetableResponse create(TimetableRequest request) {
         Timetable timetable = new Timetable();
         applyRequest(timetable, request);
@@ -49,6 +54,7 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TimetableResponse getById(Long id) {
         Timetable timetable = timetableRepository.findById(id)
                 .orElseThrow(() -> new TimetableNotFoundException(id));
@@ -56,33 +62,39 @@ public class TimetableServiceImpl implements TimetableService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<TimetableResponse> getAll(int page, int size) {
-        Page<Timetable> timetablePage = timetableRepository.findAll(PageRequest.of(page - 1, size));
+        Page<Timetable> timetablePage = timetableRepository.findAll(Paging.of(page, size, Sort.by("id")));
         Page<TimetableResponse> responsePage = timetablePage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TimetableResponse> getByTeacherId(Long teacherId) {
         if (!teacherRepository.existsById(teacherId)) {
             throw new TeacherNotFoundException(teacherId);
         }
         return timetableRepository.findByTeacherId(teacherId).stream()
                 .map(this::toResponse)
+                .sorted(ListOrder.by(TimetableResponse::getDayOfWeek, TimetableResponse::getStartTime))
                 .toList();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<TimetableResponse> getByClassRoomId(Long classRoomId) {
         if (!classRoomRepository.existsById(classRoomId)) {
             throw new ClassRoomNotFoundException(classRoomId);
         }
         return timetableRepository.findByClassRoomId(classRoomId).stream()
                 .map(this::toResponse)
+                .sorted(ListOrder.by(TimetableResponse::getDayOfWeek, TimetableResponse::getStartTime))
                 .toList();
     }
 
     @Override
+    @Transactional
     public TimetableResponse update(Long id, TimetableRequest request) {
         Timetable timetable = timetableRepository.findById(id)
                 .orElseThrow(() -> new TimetableNotFoundException(id));
@@ -109,12 +121,16 @@ public class TimetableServiceImpl implements TimetableService {
         validateTeacherTeachesSubject(teacher, subject);
         validateNoTeacherConflict(timetable, teacher, request);
         validateNoClassRoomConflict(timetable, classRoom, request);
+        String room = request.getRoom() == null || request.getRoom().isBlank() ? null : request.getRoom().trim();
+        validateNoRoomConflict(timetable, room, request);
+        // An edited slot passes every check above, so the database enforces it too.
+        timetable.setConflictExempt(false);
 
         timetable.setTitle(request.getTitle());
         timetable.setDayOfWeek(request.getDayOfWeek());
         timetable.setStartTime(request.getStartTime());
         timetable.setEndTime(request.getEndTime());
-        timetable.setRoom(request.getRoom());
+        timetable.setRoom(room);
         timetable.setClassRoom(classRoom);
         timetable.setSubject(subject);
         timetable.setTeacher(teacher);
@@ -165,6 +181,19 @@ public class TimetableServiceImpl implements TimetableService {
             if (overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
                 throw new ClassRoomScheduleConflictException(
                         classRoom.getId(), request.getDayOfWeek(), other.getStartTime(), other.getEndTime());
+            }
+        }
+    }
+
+    private void validateNoRoomConflict(Timetable timetable, String room, TimetableRequest request) {
+        if (room == null) {
+            return;
+        }
+        for (Timetable other : timetableRepository.findByDayAndRoom(request.getDayOfWeek(), room)) {
+            if (!other.getId().equals(timetable.getId())
+                    && overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
+                throw ApiException.conflict("Room " + room + " is already booked on " + request.getDayOfWeek()
+                        + " from " + other.getStartTime() + " to " + other.getEndTime());
             }
         }
     }

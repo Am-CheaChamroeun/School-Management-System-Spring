@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.student;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,36 +31,43 @@ public class StudentController {
         this.reportService = reportService;
     }
 
+    @Operation(summary = "Create student")
     @PostMapping
     public StudentResponse create(@Valid @RequestBody StudentRequest request) {
         return studentService.create(request);
     }
 
+    @Operation(summary = "Student dashboard")
     @GetMapping("/me")
     public StudentMeResponse getMe() {
         return studentService.getMe();
     }
 
+    @Operation(summary = "Own report card for a term")
     @GetMapping("/me/report-card")
     public ResponseEntity<byte[]> getMyReportCard(@RequestParam Long termId) {
         return pdfResponse(reportService.generateMyReportCard(termId), "report-card.pdf");
     }
 
+    @Operation(summary = "Update own phone number")
     @PatchMapping("/me")
     public StudentResponse updateOwnPhoneNumber(@Valid @RequestBody UpdateOwnPhoneNumberRequest request) {
         return studentService.updateOwnPhoneNumber(request);
     }
 
+    @Operation(summary = "View student; self, linked children, or the teacher's own students")
     @GetMapping("/{id}")
     public StudentResponse getById(@PathVariable Long id) {
         return studentService.getById(id);
     }
 
+    @Operation(summary = "Report card; teachers only as homeroom teacher")
     @GetMapping("/{id}/report-card")
     public ResponseEntity<byte[]> getReportCard(@PathVariable Long id, @RequestParam Long termId) {
         return pdfResponse(reportService.generateReportCard(id, termId), "report-card-" + id + ".pdf");
     }
 
+    @Operation(summary = "Student directory (status defaults to ACTIVE); teachers see their own students")
     @GetMapping
     public PageResponse<StudentResponse> getAll(
             @RequestParam(defaultValue = "ACTIVE") StudentStatus status,
@@ -68,11 +76,13 @@ public class StudentController {
         return studentService.getAll(status, page, size);
     }
 
+    @Operation(summary = "Replace student")
     @PutMapping("/{id}")
     public StudentResponse update(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
         return studentService.update(id, request);
     }
 
+    @Operation(summary = "Delete student (hard delete)")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         studentService.delete(id);

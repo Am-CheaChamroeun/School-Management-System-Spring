@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.leave;
 
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.FutureOrPresent;
@@ -18,5 +19,6 @@ public class LeaveRequestRequest {
     private LocalDate endDate;
 
     @NotBlank(message = "reason is required")
+    @Size(max = 500, message = "reason must be at most 500 characters")
     private String reason;
 }

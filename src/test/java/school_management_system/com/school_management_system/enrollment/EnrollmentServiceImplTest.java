@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.enrollment;
 
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -53,6 +55,9 @@ class EnrollmentServiceImplTest {
 
     @Mock
     private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private AcademicYearGuard academicYearGuard;
 
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
@@ -109,10 +114,10 @@ class EnrollmentServiceImplTest {
     void shouldScopeGetAllToOwnEnrollmentsForStudent() {
         Enrollment enrollment = buildEnrollment();
 
-        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10), 1);
+        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10, Sort.by("id")), 1);
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
-        when(enrollmentRepository.findByStudentId(1L, PageRequest.of(0, 10))).thenReturn(page);
+        when(enrollmentRepository.findByStudentId(1L, PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
 
@@ -304,8 +309,8 @@ class EnrollmentServiceImplTest {
     void shouldReturnPagedEnrollments() {
         Enrollment enrollment = buildEnrollment();
 
-        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10), 1);
-        when(enrollmentRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Enrollment> page = new PageImpl<>(List.of(enrollment), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(enrollmentRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
 
@@ -417,10 +422,10 @@ class EnrollmentServiceImplTest {
 
     @Test
     void shouldScopeGetAllToOwnChildrensEnrollmentsForParent() {
-        Page<Enrollment> page = new PageImpl<>(List.of(buildEnrollment()), PageRequest.of(0, 10), 1);
+        Page<Enrollment> page = new PageImpl<>(List.of(buildEnrollment()), PageRequest.of(0, 10, Sort.by("id")), 1);
         when(currentUserProvider.isParent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
-        when(enrollmentRepository.findByStudent_IdIn(Set.of(1L), PageRequest.of(0, 10))).thenReturn(page);
+        when(enrollmentRepository.findByStudent_IdIn(Set.of(1L), PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<EnrollmentResponse> result = enrollmentService.getAll(1, 10);
 

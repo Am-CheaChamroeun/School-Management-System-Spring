@@ -1,5 +1,11 @@
 package school_management_system.com.school_management_system.student;
 
+import school_management_system.com.school_management_system.lifecycle.ClassRoomMembershipRepository;
+import school_management_system.com.school_management_system.lifecycle.StudentStatusChangeRepository;
+import school_management_system.com.school_management_system.lifecycle.LifecycleRecorder;
+import school_management_system.com.school_management_system.classroom.ClassRoomSeats;
+import org.mockito.Spy;
+import java.time.Clock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,27 +20,34 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.mock;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
 import school_management_system.com.school_management_system.attendance.AttendanceStatus;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
-import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
 import school_management_system.com.school_management_system.grade.ExamType;
 import school_management_system.com.school_management_system.grade.Grade;
+import school_management_system.com.school_management_system.grade.GradeMarker;
 import school_management_system.com.school_management_system.grade.GradeRepository;
+import school_management_system.com.school_management_system.grade.GradeStatus;
+import school_management_system.com.school_management_system.grading.GradingScaleRepository;
+import school_management_system.com.school_management_system.grading.GradingScales;
 import school_management_system.com.school_management_system.invoice.Invoice;
 import school_management_system.com.school_management_system.invoice.InvoiceRepository;
 import school_management_system.com.school_management_system.invoice.InvoiceStatus;
@@ -50,7 +63,19 @@ class StudentServiceImplTest {
     private StudentRepository studentRepository;
 
     @Mock
-    private ClassRoomRepository classRoomRepository;
+    private ClassRoomSeats seats;
+
+    @Mock
+    private LifecycleRecorder recorder;
+
+    @Mock
+    private StudentStatusChangeRepository statusRepository;
+
+    @Mock
+    private ClassRoomMembershipRepository membershipRepository;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @Mock
     private CurrentUserProvider currentUserProvider;
@@ -66,6 +91,9 @@ class StudentServiceImplTest {
 
     @Mock
     private InvoiceRepository invoiceRepository;
+
+    @Spy
+    private GradeMarker gradeMarker = new GradeMarker(new GradingScales(mock(GradingScaleRepository.class)));
 
     @InjectMocks
     private StudentServiceImpl studentService;
@@ -126,8 +154,8 @@ class StudentServiceImplTest {
         student.setLastName("Harris");
         student.setEmail("olivia.harris@student.school.edu");
 
-        Page<Student> page = new PageImpl<>(java.util.List.of(student), PageRequest.of(0, 10), 1);
-        when(studentRepository.findByStatus(StudentStatus.ACTIVE, PageRequest.of(0, 10))).thenReturn(page);
+        Page<Student> page = new PageImpl<>(java.util.List.of(student), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(studentRepository.findByStatus(StudentStatus.ACTIVE, PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<StudentResponse> result = studentService.getAll(StudentStatus.ACTIVE, 1, 10);
 
@@ -155,7 +183,7 @@ class StudentServiceImplTest {
         classRoom.setId(2L);
         classRoom.setName("Grade 5 - A");
 
-        when(classRoomRepository.findById(2L)).thenReturn(Optional.of(classRoom));
+        when(seats.claim(2L)).thenReturn(classRoom);
         when(studentRepository.save(any(Student.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         StudentResponse result = studentService.create(request);
@@ -214,13 +242,15 @@ class StudentServiceImplTest {
         invoice.setId(50L);
         invoice.setStudent(student);
         invoice.setDescription("Term fee");
+        invoice.setAmount(new java.math.BigDecimal("100.00"));
         invoice.setStatus(InvoiceStatus.UNPAID);
         invoice.setDueDate(LocalDate.of(2026, 11, 1));
 
         when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
         when(timetableRepository.findByClassRoomId(2L)).thenReturn(List.of(timetable));
-        when(gradeRepository.findByEnrollment_Student_Id(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+        when(gradeRepository.findByEnrollment_Student_IdAndStatusIn(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq(GradeStatus.VISIBLE), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new PageImpl<>(List.of(grade)));
         when(attendanceRepository.countByEnrollment_Student_Id(1L)).thenReturn(10L);
         when(attendanceRepository.countByEnrollment_Student_IdAndStatus(1L, AttendanceStatus.PRESENT)).thenReturn(9L);
@@ -248,7 +278,8 @@ class StudentServiceImplTest {
 
         when(currentUserProvider.getOwnStudentIds()).thenReturn(java.util.Set.of(1L, 2L));
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
-        when(gradeRepository.findByEnrollment_Student_Id(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
+        when(gradeRepository.findByEnrollment_Student_IdAndStatusIn(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq(GradeStatus.VISIBLE), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new PageImpl<>(List.of()));
         when(attendanceRepository.countByEnrollment_Student_Id(1L)).thenReturn(0L);
         when(invoiceRepository.findByStudentIdAndStatusIn(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))
@@ -296,7 +327,7 @@ class StudentServiceImplTest {
         request.setEmail("noah.allen@student.school.edu");
         request.setClassRoomId(999L);
 
-        when(classRoomRepository.findById(999L)).thenReturn(Optional.empty());
+        when(seats.claim(999L)).thenThrow(new ClassRoomNotFoundException(999L));
 
         assertThatThrownBy(() -> studentService.create(request))
                 .isInstanceOf(ClassRoomNotFoundException.class)

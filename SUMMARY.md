@@ -1,13 +1,13 @@
 # School Management System — Project Summary
 
 > Central source of truth for the backend's current state.
-> Last verified **30 November 2026** on branch `development`, commit `bc61fb1`.
-> **141 API operations · 29 controllers · 27 application tables · 46 Flyway migrations.**
-> Automated tests have **not** been run in this verification. See section 20 and the [audit report](docs/AUDIT.md).
+> Last verified **30 November 2026** on branch `development`: Phase 1 (audit fixes), Phase 2 (academic lifecycle, scheduling, grading) Phase 3 (attendance workflow, finance) and Phase 4 (accounts, audit, settings; assignments; notifications, calendar, dashboards; CSV import and export) applied on top of commit `4977964`, not yet committed.
+> **272 API operations · 57 controllers · 57 application tables · 59 Flyway migrations.**
+> **522 automated tests pass.** The Docker image and CI workflow have not been run. See section 20 and the [audit report](docs/AUDIT.md).
 
 ## 1. Project overview
 
-A Spring Boot REST backend for a single school, covering accounts, student, teacher and guardian records, academic terms, enrollment, timetables, attendance, grades, assignments, communication and fees. Four roles: `ADMIN`, `TEACHER`, `STUDENT`, `PARENT`. There is no frontend; Swagger UI is the demonstration interface.
+A Spring Boot REST backend for a single school, covering accounts, student, teacher and guardian records, academic years and terms, admissions, student history, enrollment, timetables, exams, attendance, grades, transcripts, assignments, communication and fees. Four roles: `ADMIN`, `TEACHER`, `STUDENT`, `PARENT`. There is no frontend; Swagger UI is the demonstration interface.
 
 ## 2. Technology stack and versions
 
@@ -26,7 +26,7 @@ A Spring Boot REST backend for a single school, covering accounts, student, teac
 | Build | Maven wrapper; Lombok annotation processing |
 | Test (declared) | Spring Boot Test, Spring Security Test, Testcontainers |
 
-Library versions are those inside the packaged jar of 23 October 2026.
+Library versions are those resolved from the Maven dependency cache used for the 30 November 2026 test run.
 
 ## 3. System architecture
 
@@ -47,35 +47,40 @@ flowchart LR
 ```
 
 - Role checks are `@PreAuthorize` on **service interfaces**; record-level checks are in service implementations using `CurrentUserProvider`.
-- Events: `GradePostedEvent`, `AnnouncementPublishedEvent` (plain async listeners) and `RolloverCompletedEvent` (after commit).
-- Only rollover, absence-excuse approval and conversation start/send declare `@Transactional`.
+- Events (`GradePostedEvent`, `AnnouncementPublishedEvent`, `RolloverCompletedEvent`) are handled after the saving transaction commits.
+- Service methods declare `@Transactional`; open-in-view is off, so database access ends with the service call.
+- Notification email goes through a database queue (`email_outbox`) with retry.
 
 ## 4. Project structure
 
 Base package `school_management_system.com.school_management_system` under `src/main/java`. Each feature package holds its controller, service, entity, repository, DTOs and exceptions.
 
-`absence, announcement, assignment, attendance, auth, checkin, classroom, common (config, exception, response, security), dashboard, enrollment, examperiod, feestructure, grade, guardian, holiday, invoice, leave, messaging, notification, report, rollover, student, subject, teacher, term, timetable, user`
+`absence, academicyear, admission, announcement, assignment, attendance, auth, checkin, classroom, common (config, exception, logging, response, scheduling, security, time), dashboard, emergencycontact, enrollment, examperiod, examsession, feestructure, grade, grading, guardian, holiday, invoice, leave, lifecycle, messaging, notification, report, rollover, room, schedule, student, subject, teacher, term, timetable, transcript, user`
 
-Other: `src/main/resources/db/migration`, `src/test/java`, `postman/`, `docs/`, `schema.dbml`, `docker-compose.yml`.
+Other: `src/main/resources/db/migration`, `src/test/java`, `src/test/resources`, `Dockerfile`, `.github/`, `postman/`, `docs/`, `schema.dbml`, `docker-compose.yml`.
 
 ## 5. Implemented feature inventory
 
-Authentication with JWT and refresh tokens; password recovery and change; account provisioning; student, teacher, guardian, classroom and subject management; terms with registration windows; admin and self enrollment; weekly timetables; holidays; exam periods; subject attendance; leave requests; absence excuses; IP-restricted check-in/out; grades with bulk entry; assignments and text submissions; PDF report cards; announcements; parent–teacher messaging; year-end rollover; fee structures with daily invoice generation; invoices, partial payments and overdue flagging; admin, teacher, student and parent dashboards; class-performance and attendance reports; in-app notifications and email.
+Authentication with JWT and refresh tokens; password recovery and change; account provisioning; student, teacher, guardian, classroom and subject management; terms with registration windows; admin and self enrollment; weekly timetables; holidays; exam periods; subject attendance; leave requests; absence excuses; IP-restricted check-in/out; grades with bulk entry, review, publication, locking and history; grading scales, assessment weights, GPA and transcripts; academic years with closure; admissions; student numbers, emergency contacts, withdrawal, reactivation and classroom history; one-off lesson changes and substitutes; exam rooms and sessions; assignments with drafts, files, feedback and resubmission; PDF report cards; announcements; parent–teacher messaging; year-end rollover; fee structures with daily invoice generation; invoices, partial payments, adjustments, reversals, cancellation, receipt numbers and overdue flagging; admin, teacher, student and parent dashboards; class-performance and attendance reports; in-app notifications and email; attendance corrections, history, alerts, calendar and CSV export; scholarships and discounts, installment plans, PDF receipts and statements, financial reports and payment reminders.
 
-**Not implemented** (see section 25): academic years, admission, lifecycle history, grade workflow and transcripts, attendance corrections, discounts, reversals, receipts, school settings, bulk import/export, audit log, file attachments.
+Also: account suspension and session management, audit log, school settings, notification preferences and unread counts, email delivery status, a unified calendar and role dashboards.
+
+Student and teacher CSV import and export.
+
+**Not implemented** (see section 25): Excel (.xlsx) files; import of other record types.
 
 ## 6. Detailed business modules
 
 ### Authentication (`auth`)
 
 - **Purpose:** Sign users in.
-- **Functionality:** Email and password login returns a JWT access token and a refresh token. Refresh rotates the token pair. Logout revokes the submitted refresh token. Users can reset a forgotten password using an expiring emailed token.
-- **Endpoints:** 5 under `/api/auth`.
-- **Roles used:** Public; Any signed-in.
-- **Rules:** Access 15 min, refresh 7 days, reset 15 min; tokens stored hashed in Redis.
+- **Functionality:** Email and password login returns an access token and a refresh token. Each refresh token works once. Logout ends the session. Password reset by an expiring emailed token. Repeated attempts are throttled. People see where they are signed in and can end those sessions. Administrators search accounts, suspend and reactivate them, and sign them out everywhere.
+- **Endpoints:** 13 under `/api/auth`, `/api/users`.
+- **Roles used:** ADMIN; Public; Any signed-in.
+- **Rules:** Access 15 min, refresh 7 days, reset 15 min; refresh and reset tokens stored hashed in Redis; a token version on the account invalidates old tokens; one session per sign-in, kept across refreshes, and ending it stops its access token; a suspended account can only be enabled by lifting the suspension; administrators cannot suspend themselves.
 - **Tables:** users.
 - **Depends on:** notification.
-- **Status:** Working; hardening needed (H3–H7).
+- **Status:** Working.
 
 ### User accounts (`user`)
 
@@ -86,7 +91,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Rules:** Email copied from profile; password min 8.
 - **Tables:** users, students, teachers, guardians.
 - **Depends on:** student, teacher, guardian.
-- **Status:** Partial: no suspend, reactivate, admin reset or session control.
+- **Status:** Working; no administrator-initiated password reset.
 
 ### Students (`student`)
 
@@ -94,7 +99,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Create, list, view, update, and delete profiles with name, email, date of birth, phone, classroom, and status. The directory defaults to `ACTIVE` and can show `GRADUATED` students. Students can update their own phone number.
 - **Endpoints:** 9 under `/api/students`.
 - **Roles used:** ADMIN; STUDENT; Any signed-in; ADMIN, TEACHER.
-- **Rules:** Status ACTIVE or GRADUATED; capacity not checked (M5).
+- **Rules:** Status ACTIVE or GRADUATED; classroom capacity enforced; teachers reach only their own students.
 - **Tables:** students.
 - **Depends on:** classroom.
 - **Status:** Working; no admission or lifecycle history.
@@ -105,7 +110,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Manage teacher profiles and assign multiple subjects to a teacher. Teachers can update their own phone number. Subject assignments are used in scheduling, grading, attendance, and assignment permissions.
 - **Endpoints:** 8 under `/api/teachers`.
 - **Roles used:** ADMIN; TEACHER; Any signed-in.
-- **Rules:** Subject assignments drive permissions.
+- **Rules:** A teacher reaches a class through a timetable slot or as homeroom teacher, for subjects they are assigned. Contact details are hidden from students and parents.
 - **Tables:** teachers, teacher_subjects.
 - **Depends on:** subject.
 - **Status:** Working.
@@ -116,7 +121,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Manage guardian contact records and link guardians to multiple students. These links determine the parent's dashboard, student record access, absence excuses, and messaging eligibility. The parent dashboard returns a summary for each linked child.
 - **Endpoints:** 7 under `/api/guardians`, `/api/parents`.
 - **Roles used:** ADMIN; ADMIN, TEACHER; PARENT.
-- **Rules:** Links control parent access.
+- **Rules:** Links control parent access; teachers see only guardians of their own students.
 - **Tables:** guardians, guardian_students.
 - **Depends on:** student.
 - **Status:** Working.
@@ -127,7 +132,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Manage classroom names, grade levels, capacities, and optional homeroom teachers. Classroom assignments connect students to timetables, grade-level fees, and classroom workflows.
 - **Endpoints:** 5 under `/api/classrooms`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** No homeroom history.
+- **Rules:** Capacity cannot drop below the current headcount. No homeroom history.
 - **Tables:** class_rooms.
 - **Depends on:** teacher.
 - **Status:** Working.
@@ -149,7 +154,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Administrators manage names and date ranges, choose the current term, and open or close registration. Activating a term clears the previous term's current flag.
 - **Endpoints:** 9 under `/api/terms`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** End after start; one current term enforced in code only (H11).
+- **Rules:** End after start; exactly one current term at most (database enforced).
 - **Tables:** terms.
 - **Depends on:** —.
 - **Status:** Working; no academic years or closure.
@@ -165,16 +170,93 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Depends on:** student, subject, term.
 - **Status:** Working.
 
+### Academic years (`academicyear`)
+
+- **Purpose:** Group terms into school years and close them.
+- **Functionality:** Create years, assign terms, activate one, check whether it can close, and close it.
+- **Endpoints:** 9 under `/api/academic-years`.
+- **Roles used:** ADMIN; Any signed-in.
+- **Rules:** No overlapping years; one active; a year closes only when active, it has terms, all have ended, none is current and no grade is waiting to be published. Closing completes active enrollments and makes grades, attendance, enrollments, terms, exam periods and weights of that year read-only.
+- **Tables:** academic_years, terms.
+- **Depends on:** term, enrollment, grade.
+- **Status:** Working.
+
+### Admissions (`admission`)
+
+- **Purpose:** Applications before a student exists.
+- **Functionality:** Record an application, review it, accept, reject or withdraw it, and create the student from an accepted one.
+- **Endpoints:** 8 under `/api/admissions`.
+- **Roles used:** ADMIN.
+- **Rules:** Administrators only (no public form); one open application per email; enrolling checks classroom capacity.
+- **Tables:** admission_applications.
+- **Depends on:** student, classroom, academicyear.
+- **Status:** Working.
+
+### Student lifecycle (`lifecycle`)
+
+- **Purpose:** What happened to a student over time.
+- **Functionality:** Withdraw, reactivate and transfer; history of status, classrooms, enrollments; homeroom teacher history.
+- **Endpoints:** 5 under `/api/classrooms`, `/api/students`.
+- **Roles used:** ADMIN; Any signed-in; ADMIN, TEACHER.
+- **Rules:** Withdrawal disables the account and keeps every record; subjects of finished terms become completed, running ones dropped. A student with history cannot be deleted.
+- **Tables:** student_status_history, class_room_memberships, homeroom_assignments.
+- **Depends on:** student, classroom, enrollment, auth.
+- **Status:** Working. History before V51 starts on the migration date and is marked as backfilled.
+
+### Emergency contacts (`emergencycontact`)
+
+- **Purpose:** Who to call.
+- **Functionality:** Ordered contacts per student.
+- **Endpoints:** 4 under `/api/students`.
+- **Roles used:** Any signed-in; ADMIN.
+- **Rules:** Administrators write; the student, linked parents and the student's teachers read.
+- **Tables:** emergency_contacts.
+- **Depends on:** student.
+- **Status:** Working.
+
+### Lesson changes and schedule (`schedule`)
+
+- **Purpose:** What actually happens on a date.
+- **Functionality:** Dated schedule combining the weekly timetable, holidays and one-off cancellations, moves and substitutions; roster for a substitute.
+- **Endpoints:** 4 under `/api/schedule`.
+- **Roles used:** Any signed-in; ADMIN; ADMIN, TEACHER.
+- **Rules:** Range up to 31 days; clashes are refused; only future changes can be undone; a substitute may take attendance for that lesson date only; families are notified.
+- **Tables:** timetable_exceptions.
+- **Depends on:** timetable, holiday, notification.
+- **Status:** Working.
+
+### Rooms (`room`)
+
+- **Purpose:** Exam rooms.
+- **Functionality:** Create, rename and remove rooms with a seat count.
+- **Endpoints:** 4 under `/api/rooms`.
+- **Roles used:** Any signed-in; ADMIN.
+- **Rules:** Unique name; capacity cannot fall below what scheduled exams need.
+- **Tables:** rooms.
+- **Depends on:** examsession.
+- **Status:** Working.
+
+### Exam sessions (`examsession`)
+
+- **Purpose:** Who sits what, where and when.
+- **Functionality:** Schedule a subject for a classroom inside an exam period, with a room and optional invigilator.
+- **Endpoints:** 4 under `/api/exam-sessions`.
+- **Roles used:** Any signed-in; ADMIN.
+- **Rules:** Date inside the period; room large enough; no classroom, room or invigilator overlap (enforced by the database); students and parents see only their classrooms.
+- **Tables:** exam_sessions.
+- **Depends on:** examperiod, room, classroom, teacher.
+- **Status:** Working.
+
 ### Timetables (`timetable`)
 
 - **Purpose:** Weekly schedule.
 - **Functionality:** Administrators manage recurring slots with weekday, start time, end time, room label, classroom, subject, and teacher. Schedules can be retrieved by teacher or classroom. The service validates time order and teacher qualifications and checks for overlapping slots for the same teacher or classroom.
 - **Endpoints:** 7 under `/api/timetables`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** Overlap checked in code; room not checked (H8, H9).
+- **Rules:** No overlap per teacher, classroom or room (code and database).
 - **Tables:** timetables.
 - **Depends on:** classroom, subject, teacher.
-- **Status:** Partial.
+- **Status:** Working.
 
 ### Holidays (`holiday`)
 
@@ -182,10 +264,10 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Administrators manage named holiday date ranges with optional descriptions.
 - **Endpoints:** 5 under `/api/holidays`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** End not before start; not used by other modules.
+- **Rules:** End not before start; attendance cannot be recorded on a holiday.
 - **Tables:** holidays.
 - **Depends on:** —.
-- **Status:** Working, standalone.
+- **Status:** Working.
 
 ### Exam periods (`examperiod`)
 
@@ -202,12 +284,45 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 
 - **Purpose:** Per-subject attendance.
 - **Functionality:** Teachers and administrators record attendance against student enrollments, individually or in bulk. Statuses are `PRESENT`, `ABSENT`, `LATE`, and `EXCUSED`. Each bulk request covers one subject and date. Teacher writes are checked against assigned subjects.
-- **Endpoints:** 6 under `/api/attendances`.
+- **Endpoints:** 7 under `/api/attendances`.
 - **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN.
-- **Rules:** PRESENT, ABSENT, LATE, EXCUSED; unique per enrollment and date.
-- **Tables:** attendances.
+- **Rules:** PRESENT, ABSENT, LATE, EXCUSED; unique per enrollment and date; no future, holiday or out-of-term dates; classroom remembered; changes and deletions are kept in history; an optional edit window sends teachers to corrections.
+- **Tables:** attendances, attendance_history.
 - **Depends on:** enrollment.
-- **Status:** Working; validation gaps (C2, M4).
+- **Status:** Working.
+
+### Attendance rules and alerts (`attendancepolicy`)
+
+- **Purpose:** Configurable alerts.
+- **Functionality:** The administrator sets whether parents hear about absences, the absence and lateness thresholds, and how long teachers may edit a record. Alerts are written in the same transaction as the attendance; email goes through the queue.
+- **Endpoints:** 2 under `/api/attendance-policy`.
+- **Roles used:** ADMIN, TEACHER; ADMIN.
+- **Rules:** One absence notice per student per day, only for dates in the last 7 days; one threshold alert per student, kind and term, to guardians and the homeroom teacher; defaults are 5 absences and 5 late arrivals, no edit limit.
+- **Tables:** attendance_policy, attendance_alerts.
+- **Depends on:** attendance, guardian, notification.
+- **Status:** Working.
+
+### Attendance corrections (`attendancecorrection`)
+
+- **Purpose:** Request and approve changes.
+- **Functionality:** Students and parents ask for their own records, teachers for lessons they record. Nothing changes until approval. Every change to a record is kept in its history.
+- **Endpoints:** 6 under `/api/attendance-corrections`.
+- **Roles used:** Any signed-in; ADMIN, TEACHER.
+- **Rules:** `PENDING → APPROVED, REJECTED or CANCELLED`; one pending request per record; PRESENT, ABSENT or LATE only; teachers cannot decide teacher requests; approval fails if the record changed meanwhile; deleting a record cancels its request.
+- **Tables:** attendance_corrections, attendance_history.
+- **Depends on:** attendance, notification, academicyear.
+- **Status:** Working.
+
+### Attendance summaries and reports (`attendancesummary`)
+
+- **Purpose:** Read attendance.
+- **Functionality:** Totals by subject, a monthly calendar with holidays, a list of students at a threshold, and a CSV export for a classroom.
+- **Endpoints:** 4 under `/api/attendance-reports`, `/api/students`.
+- **Roles used:** Any signed-in; ADMIN, TEACHER.
+- **Rules:** Teachers see their own subjects, homeroom teachers the whole class; export is for administrators and the homeroom teacher, up to 366 days.
+- **Tables:** (reads attendances, holidays).
+- **Depends on:** attendance, holiday, attendancepolicy.
+- **Status:** Working.
 
 ### Leave requests (`leave`)
 
@@ -240,40 +355,62 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Rules:** Source IP must be in app.checkin.allowed-networks; uses socket address, forwarded headers not trusted.
 - **Tables:** check_ins.
 - **Depends on:** student, teacher.
-- **Status:** Working; race condition (H10).
+- **Status:** Working.
 
 ### Grades (`grade`)
 
-- **Purpose:** Scores.
-- **Functionality:** Teachers and administrators enter and update scores for quizzes, assignments, midterms, and finals. Bulk entry covers one subject, exam type, and date. Numeric scores map to A, B, C, D, or F using cutoffs of 90, 80, 70, and 60. New grades can trigger a student email and in-app notifications for the student and linked guardians.
-- **Endpoints:** 6 under `/api/grades`.
+- **Purpose:** Scores and their review.
+- **Functionality:** Single and bulk entry; draft, submit, publish, return, lock and unlock; correction history; notifications when a grade becomes visible or its score changes.
+- **Endpoints:** 12 under `/api/grades`.
 - **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN.
-- **Rules:** A ≥90, B ≥80, C ≥70, D ≥60, else F (hard-coded).
-- **Tables:** grades.
-- **Depends on:** enrollment, notification.
-- **Status:** Working; authorization flaw (C1).
+- **Rules:** New grades are published at once unless `draft` is sent or `app.grades.initial-status=DRAFT`. Teachers submit; administrators publish, return, lock and unlock (all-or-nothing batches). Families see published and locked grades only. Correcting a published grade needs a reason; with compulsory review, teachers cannot correct it. Only unpublished grades can be deleted. One per enrollment, exam type and date.
+- **Tables:** grades, grade_history.
+- **Depends on:** enrollment, grading, notification, academicyear.
+- **Status:** Working.
+
+### Grading setup (`grading`)
+
+- **Purpose:** Turn scores into results.
+- **Functionality:** A default letter scale, optional scales per academic year, and assessment weights per term or per subject in a term.
+- **Endpoints:** 7 under `/api/grading-scales`, `/api/terms`.
+- **Roles used:** Any signed-in; ADMIN.
+- **Rules:** Scales need a band starting at 0 and points that never fall as scores rise. Weights total 100. Published grades keep their letter; closed years keep their scale when the default changes. Default: A ≥90 (4.0), B ≥80 (3.0), C ≥70 (2.0), D ≥60 (1.0), F.
+- **Tables:** grading_scales, grade_bands, assessment_weights.
+- **Depends on:** academicyear, term, subject.
+- **Status:** Working.
+
+### Transcripts (`transcript`)
+
+- **Purpose:** Results across all terms.
+- **Functionality:** JSON and PDF transcript with subject results, term GPA and cumulative GPA.
+- **Endpoints:** 4 under `/api/students`.
+- **Roles used:** Any signed-in.
+- **Rules:** Published grades only. Subject score is the weighted mean (plain mean without weights); missing weighted types are left out and the result is marked incomplete. GPA is weighted by subject credits (blank counts as 1, 0 is excluded). Dropped subjects are listed but not counted. Students, linked parents, the homeroom teacher and administrators.
+- **Tables:** (reads enrollments, grades, assessment_weights).
+- **Depends on:** grade, grading.
+- **Status:** Working.
 
 ### Assignments and submissions (`assignment`)
 
 - **Purpose:** Homework.
-- **Functionality:** Administrators and eligible teachers create and update assignments with subject, teacher, title, description, and due date. Student lists are based on active enrollments, and teacher lists are based on assigned subjects. Administrators can delete assignments. Students can submit text once per assignment. The API records the submission time and marks it `ON_TIME` or `LATE`. Administrators and teachers of the subject can list submissions.
-- **Endpoints:** 7 under `/api/assignments`.
-- **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN; STUDENT.
-- **Rules:** One submission per student; LATE after due date.
-- **Tables:** assignments, submissions.
-- **Depends on:** subject, teacher, enrollment.
-- **Status:** Working; flaws C3, H2.
+- **Functionality:** Administrators and eligible teachers create and update assignments with subject, teacher, title, description, and due date. Student lists are based on active enrollments, and teacher lists are based on assigned subjects. An assignment can be saved as a draft and published later; publishing notifies enrolled students. Students submit text and may add files. Teachers give feedback and, when the assignment has a maximum score, a score, or return the work for another attempt with an optional new date. Earlier attempts are kept. Students and linked parents read results. Administrators can delete an assignment nobody has handed in.
+- **Endpoints:** 20 under `/api/assignments`, `/api/students`.
+- **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN; STUDENT; ADMIN, STUDENT, PARENT.
+- **Rules:** `DRAFT → PUBLISHED`; drafts visible to their author and administrators only; one submission per student, another attempt only after it is returned (`SUBMITTED → RETURNED or GRADED`); requires an active enrollment; LATE after the due or resubmission date, also when a file is added late; scores never above the maximum; up to 5 files per assignment and per attempt; allowed types pdf, png, jpg, txt, docx, xlsx, pptx, checked against content; students change files only while work awaits review.
+- **Tables:** assignments, submissions, submission_attempts, attachments.
+- **Depends on:** subject, teacher, enrollment, notification.
+- **Status:** Working; assignment scores are not copied into grades.
 
 ### Reports and report cards (`report`)
 
 - **Purpose:** Analytics and PDF.
-- **Functionality:** Grade counts and average scores per subject for a selected classroom, plus attendance rates by classroom over a selected date range. Students download their own report card for a selected term. Teachers and administrators can request a report card by student ID. The PDF includes subjects, exam types and dates, scores, subject averages, and an overall average.
+- **Functionality:** Grade counts and average scores per subject for a selected classroom, plus attendance rates by classroom over a selected date range. Students download their own report card for a selected term. Teachers and administrators can request a report card by student ID. The PDF includes published grades, subject results (weighted when weights are set) and an overall average.
 - **Endpoints:** 2 under `/api/reports`.
 - **Roles used:** ADMIN.
-- **Rules:** Simple mean, 2 decimals; rate counts PRESENT only.
+- **Rules:** Published grades only; 2 decimals; attendance rate counts PRESENT only; results stay with the classroom where they were earned.
 - **Tables:** (reads grades, attendances, enrollments).
 - **Depends on:** grade, attendance, term.
-- **Status:** Working; history caveat (M12).
+- **Status:** Working.
 
 ### Announcements (`announcement`)
 
@@ -289,7 +426,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 ### Parent–teacher messaging (`messaging`)
 
 - **Purpose:** Parent–teacher threads.
-- **Functionality:** Each conversation is about a specific student. Parents can look up and contact their child's homeroom teacher or teachers scheduled for the child's classroom. Eligible teachers can start a conversation with a linked guardian. Participants can send replies, view paginated messages, see unread counts, and mark conversations as read. Administrators have read access. New messages can notify the other participant in-app.
+- **Functionality:** A parent and a teacher of the child exchange messages about that child, with read markers. A conversation closes when the parent link or teaching relationship ends.
 - **Endpoints:** 6 under `/api/conversations`.
 - **Roles used:** PARENT, TEACHER; ADMIN, PARENT, TEACHER; PARENT.
 - **Rules:** Only homeroom or timetabled teachers of the child.
@@ -303,10 +440,10 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Preview: An administrator maps current classrooms to next-year classrooms, identifies graduating classrooms, and selects students who will stay. The preview shows promotion, graduation, and held-back counts, capacity issues, and warnings about populated classrooms omitted from the plan. Execute: The service recalculates the plan, checks capacity, and applies it in one database transaction. Promoted students move to the destination classroom. Graduates receive `GRADUATED` status and are detached from their classroom while retaining their records. Students and linked guardians can receive promotion or graduation notifications after the transaction commits.
 - **Endpoints:** 2 under `/api/rollover`.
 - **Roles used:** ADMIN.
-- **Rules:** Graduates become GRADUATED and leave classroom; notifications after commit.
-- **Tables:** students.
+- **Rules:** Each student is processed once per cycle (calendar year); graduates become GRADUATED and leave the classroom.
+- **Tables:** students, rollover_records.
 - **Depends on:** classroom, notification.
-- **Status:** Working; not idempotent (M15).
+- **Status:** Working.
 
 ### Fee structures (`feestructure`)
 
@@ -314,7 +451,7 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 - **Functionality:** Administrators maintain fee descriptions and amounts by grade level and term. A daily job creates missing invoices for students in matching grade levels for the current term. Generated invoices are due at the end of the term.
 - **Endpoints:** 5 under `/api/fee-structures`.
 - **Roles used:** ADMIN.
-- **Rules:** Daily job creates missing invoices for current term.
+- **Rules:** Daily job creates missing invoices for current term and applies scholarships to them.
 - **Tables:** fee_structures.
 - **Depends on:** term.
 - **Status:** Working.
@@ -322,21 +459,76 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 ### Invoices and payments (`invoice`)
 
 - **Purpose:** Billing.
-- **Functionality:** Administrators can also create and edit individual invoices. A daily job marks unpaid or partially paid invoices overdue after their due date and notifies students and linked guardians in-app. Invoices with recorded payments are protected from deletion. Administrators record payments received by cash, bank transfer, or card. Partial payments are supported, overpayments are rejected, and recorded payments update the invoice status. Students and parents can view payment history for their own or linked-child invoices.
-- **Endpoints:** 7 under `/api/invoices`.
-- **Roles used:** ADMIN; Any signed-in.
-- **Rules:** UNPAID, PARTIALLY_PAID, PAID, OVERDUE, CANCELLED.
-- **Tables:** invoices, payments.
+- **Functionality:** Administrators create invoices and record cash, bank transfer or card payments with receipt numbers. Mistakes are corrected with reversals and adjustments; an unpaid invoice can be cancelled. A daily job flags overdue invoices and notifies once. Students and parents view their own invoices and history.
+- **Endpoints:** 11 under `/api/invoices`.
+- **Roles used:** ADMIN; ADMIN, STUDENT, PARENT.
+- **Rules:** Balance = amount + adjustments - payments; paid history is never deleted; amount and student are frozen once money is recorded; payments are locked per invoice; Idempotency-Key supported.
+- **Tables:** invoices, payments, invoice_adjustments.
 - **Depends on:** student, feestructure, notification.
-- **Status:** Working; integrity flaws (C4, C5, M8–M10).
+- **Status:** Working.
 
-### Admin dashboard (`dashboard`)
+### Scholarships and discounts (`scholarship`)
 
-- **Purpose:** Admin overview.
-- **Functionality:** Active student count, teacher and classroom totals, active enrollments this term, overdue invoice count and total face value, and the current week's attendance rate.
-- **Endpoints:** 1 under `/api/admin`.
+- **Purpose:** Reduce fees.
+- **Functionality:** The administrator defines percentage or fixed awards and gives them to students. The fee job applies them to new invoices; an existing invoice can be updated on request.
+- **Endpoints:** 7 under `/api/invoices`, `/api/scholarships`, `/api/students`.
+- **Roles used:** ADMIN; ADMIN, STUDENT, PARENT.
+- **Rules:** Valid on the invoice issue date; each award reduces an invoice once; never below what is paid; revoking keeps earlier reductions.
+- **Tables:** scholarships, student_scholarships.
+- **Depends on:** invoice, student.
+- **Status:** Working.
+
+### Installment plans (`installment`)
+
+- **Purpose:** Pay in parts.
+- **Functionality:** An invoice can be split into 2 to 24 dated parts. Payments fill the oldest part first and the invoice due date follows the next unpaid part, so overdue flags and reminders work per part.
+- **Endpoints:** 3 under `/api/invoices`.
+- **Roles used:** ADMIN, STUDENT, PARENT; ADMIN.
+- **Rules:** Parts must add up to the total with increasing dates; later adjustments change the last parts; replaced plans are kept; the due date and amount are locked while a plan exists.
+- **Tables:** installments.
+- **Depends on:** invoice.
+- **Status:** Working.
+
+### Receipts, statements, reports and reminders (`finance`)
+
+- **Purpose:** Financial documents and reporting.
+- **Functionality:** PDF receipts and reversal notes, account statements (JSON and PDF), outstanding balances by age, collections, revenue, lookup by payment reference, CSV exports, and reminders before money is due.
+- **Endpoints:** 10 under `/api/finance`, `/api/invoices`, `/api/students`.
+- **Roles used:** ADMIN; ADMIN, STUDENT, PARENT.
+- **Rules:** Reports are for administrators; families read their own receipts and statements; each invoice due date is reminded once (default 3 days before).
+- **Tables:** payment_reminders (reads invoices, payments, invoice_adjustments).
+- **Depends on:** invoice, installment, notification.
+- **Status:** Working.
+
+### Audit log (`audit`)
+
+- **Purpose:** Who changed what.
+- **Functionality:** Every POST, PUT, PATCH and DELETE that reaches a controller is recorded with the user, role, route, path values, result status, address and request ID. Administrators search it.
+- **Endpoints:** 1 under `/api/audit-log`.
 - **Roles used:** ADMIN.
-- **Rules:** Overdue total is invoice face value, payments not subtracted.
+- **Rules:** No request or response bodies; token refresh is skipped; requests rejected before reaching a controller (not signed in, URL rules) are not recorded; entries cannot be edited or deleted through the API and are kept indefinitely.
+- **Tables:** audit_log.
+- **Depends on:** auth.
+- **Status:** Working.
+
+### School settings (`settings`)
+
+- **Purpose:** Name and contact details.
+- **Functionality:** The school name, address, phone, email, currency code and document footer appear on report cards, transcripts, receipts and statements.
+- **Endpoints:** 2 under `/api/school-settings`.
+- **Roles used:** Any signed-in; ADMIN.
+- **Rules:** Any signed-in user reads; the administrator replaces; the currency is a label only and converts nothing.
+- **Tables:** school_settings.
+- **Depends on:** —.
+- **Status:** Working.
+
+### Dashboards (`dashboard`)
+
+- **Purpose:** Overviews.
+- **Functionality:** `/api/dashboard` gives each role its unread count, work waiting (decisions for administrators, submissions and drafts for teachers, assignments due or returned for students and parents), outstanding balance where relevant, and the next seven days. The administrator summary has active student count, teacher and classroom totals, active enrollments this term, overdue invoice count and total face value, and the current week's attendance rate.
+- **Endpoints:** 2 under `/api/admin`, `/api/dashboard`.
+- **Roles used:** ADMIN; Any signed-in.
+- **Rules:** Overdue total is the outstanding balance of overdue invoices.
 - **Tables:** (reads many).
 - **Depends on:** invoice, attendance, enrollment.
 - **Status:** Working.
@@ -344,13 +536,35 @@ Authentication with JWT and refresh tokens; password recovery and change; accoun
 ### Notifications and email (`notification`)
 
 - **Purpose:** Inbox and email.
-- **Functionality:** Personal notifications with read status. Users can mark their own notifications as read. Events include grades, overdue invoices, leave decisions, announcements, absence excuses, promotions, graduations, and new messages.
-- **Endpoints:** 2 under `/api/notifications`.
-- **Roles used:** Any signed-in.
-- **Rules:** Created by events and services; async listeners.
-- **Tables:** in_app_notifications.
+- **Functionality:** Personal in-app notifications with unread list, unread count and mark-all-read. Each person switches in-app messages and notification email on or off per category. Email is queued in the database and retried with growing delays; administrators see delivery status and retry failed messages.
+- **Endpoints:** 9 under `/api/email-deliveries`, `/api/notification-preferences`, `/api/notifications`.
+- **Roles used:** ADMIN; Any signed-in.
+- **Rules:** Categories ACADEMIC, ATTENDANCE, FINANCE, ANNOUNCEMENT, MESSAGE, GENERAL, all on by default; muted notices are not stored; only failed email can be retried; message text is never returned; password reset email is sent directly, never stored and cannot be muted.
+- **Tables:** in_app_notifications, email_outbox, notification_preferences.
 - **Depends on:** all publishers.
-- **Status:** Working; no retry, preferences or unread count.
+- **Status:** Working; no push or SMS, and no automatic clean-up of old notifications.
+
+### Calendar (`calendar`)
+
+- **Purpose:** One view of dates.
+- **Functionality:** Holidays, exam periods, exam sessions, assignment deadlines, payment due dates and, on request, lessons, for up to 31 days.
+- **Endpoints:** 1 under `/api/calendar`.
+- **Roles used:** Any signed-in.
+- **Rules:** Limited to what the caller may see; teachers get deadlines of their own assignments; payment dates only for students and parents; LESSON only when listed in `types`.
+- **Tables:** (reads holidays, exam_periods, exam_sessions, assignments, invoices, timetables).
+- **Depends on:** holiday, examperiod, examsession, schedule, assignment, invoice.
+- **Status:** Working.
+
+### CSV import and export (`bulk`)
+
+- **Purpose:** Move many records at once.
+- **Functionality:** Imports students and teachers from CSV, with a check-only mode (the default), a report naming every bad row and column, and downloadable templates. Exports students (by status or classroom) and teachers using the same column names.
+- **Endpoints:** 6 under `/api/exports`, `/api/imports`.
+- **Roles used:** ADMIN.
+- **Rules:** Administrators only. All rows or none; UTF-8; at most 500 rows and 1 MB; unknown columns are refused; emails must be new among students (or teachers) and unique in the file; classroom seats are counted under a lock; export-only columns (id, status, classRoom) are ignored on import. Imported people get no login account.
+- **Tables:** (writes students and their history, teachers).
+- **Depends on:** student, teacher, classroom.
+- **Status:** Working.
 
 ## 7. Roles and permissions matrix
 
@@ -358,7 +572,7 @@ Number of operations in each module that the role may call at role level. Record
 
 | Module | ADMIN | TEACHER | STUDENT | PARENT |
 | --- | --- | --- | --- | --- |
-| Authentication | 5/5 | 5/5 | 5/5 | 5/5 |
+| Authentication | 13/13 | 8/13 | 8/13 | 8/13 |
 | User accounts | 4/4 | 1/4 | 1/4 | 1/4 |
 | Students | 6/9 | 3/9 | 4/9 | 1/9 |
 | Teachers | 6/8 | 4/8 | 2/8 | 2/8 |
@@ -367,23 +581,42 @@ Number of operations in each module that the role may call at role level. Record
 | Subjects | 5/6 | 2/6 | 3/6 | 2/6 |
 | Academic terms | 9/9 | 3/9 | 3/9 | 3/9 |
 | Enrollment | 5/6 | 2/6 | 3/6 | 2/6 |
+| Academic years | 9/9 | 2/9 | 2/9 | 2/9 |
+| Admissions | 8/8 | 0/8 | 0/8 | 0/8 |
+| Student lifecycle | 5/5 | 2/5 | 1/5 | 1/5 |
+| Emergency contacts | 4/4 | 1/4 | 1/4 | 1/4 |
+| Lesson changes and schedule | 4/4 | 2/4 | 1/4 | 1/4 |
+| Rooms | 4/4 | 1/4 | 1/4 | 1/4 |
+| Exam sessions | 4/4 | 1/4 | 1/4 | 1/4 |
 | Timetables | 7/7 | 4/7 | 4/7 | 4/7 |
 | Holidays | 5/5 | 2/5 | 2/5 | 2/5 |
 | Exam periods | 5/5 | 2/5 | 2/5 | 2/5 |
-| Subject attendance | 6/6 | 5/6 | 2/6 | 2/6 |
+| Subject attendance | 7/7 | 6/7 | 2/7 | 2/7 |
+| Attendance rules and alerts | 2/2 | 1/2 | 0/2 | 0/2 |
+| Attendance corrections | 6/6 | 6/6 | 4/6 | 4/6 |
+| Attendance summaries and reports | 4/4 | 4/4 | 2/4 | 2/4 |
 | Leave requests | 3/6 | 6/6 | 3/6 | 0/6 |
 | Absence excuses | 3/5 | 3/5 | 0/5 | 2/5 |
 | Check-in and check-out | 1/4 | 3/4 | 3/4 | 0/4 |
-| Grades | 6/6 | 5/6 | 2/6 | 2/6 |
-| Assignments and submissions | 6/7 | 5/7 | 3/7 | 2/7 |
+| Grades | 12/12 | 7/12 | 2/12 | 2/12 |
+| Grading setup | 7/7 | 2/7 | 2/7 | 2/7 |
+| Transcripts | 4/4 | 4/4 | 4/4 | 4/4 |
+| Assignments and submissions | 16/20 | 14/20 | 11/20 | 7/20 |
 | Reports and report cards | 2/2 | 0/2 | 0/2 | 0/2 |
 | Announcements | 6/6 | 5/6 | 2/6 | 2/6 |
 | Parent–teacher messaging | 2/6 | 5/6 | 0/6 | 6/6 |
 | Year-end rollover | 2/2 | 0/2 | 0/2 | 0/2 |
 | Fee structures | 5/5 | 0/5 | 0/5 | 0/5 |
-| Invoices and payments | 7/7 | 3/7 | 3/7 | 3/7 |
-| Admin dashboard | 1/1 | 0/1 | 0/1 | 0/1 |
-| Notifications and email | 2/2 | 2/2 | 2/2 | 2/2 |
+| Invoices and payments | 11/11 | 0/11 | 4/11 | 4/11 |
+| Scholarships and discounts | 7/7 | 0/7 | 1/7 | 1/7 |
+| Installment plans | 3/3 | 0/3 | 1/3 | 1/3 |
+| Receipts, statements, reports and reminders | 10/10 | 0/10 | 3/10 | 3/10 |
+| Audit log | 1/1 | 0/1 | 0/1 | 0/1 |
+| School settings | 2/2 | 1/2 | 1/2 | 1/2 |
+| Dashboards | 2/2 | 1/2 | 1/2 | 1/2 |
+| Notifications and email | 9/9 | 7/9 | 7/9 | 7/9 |
+| Calendar | 1/1 | 1/1 | 1/1 | 1/1 |
+| CSV import and export | 6/6 | 0/6 | 0/6 | 0/6 |
 
 Counts include public and any-signed-in operations.
 
@@ -393,40 +626,77 @@ Counts include public and any-signed-in operations.
 
 | Data | Student | Parent | Teacher | Admin |
 | --- | --- | --- | --- | --- |
-| Profile, enrollment, attendance, grades (read) | Own | Linked children | All (gap M13) | All |
-| Invoices and payments (read) | Own | Linked children | All (**defect H1**) | All |
-| Grades, attendance (write) | — | — | Subjects taught (**defects C1, C2**) | All |
-| Assignments (write) | — | — | Intended own only (**defect C3**) | All |
+| Profile, enrollment (read) | Own | Linked children | Own students | All |
+| Grades, attendance (read) | Own | Linked children | Own subjects in own classes; homeroom teachers see every subject of their class | All |
+| Grades, attendance (write) | — | — | Own subjects in own classes | All |
+| Invoices and payments, receipts, statements, installments | Read own | Read linked children | No access | All |
+| Scholarship awards | Read own | Read linked children | No access | All |
+| Financial reports | — | — | — | All |
+| Assignments and their files | Published, enrolled subjects | Published, children's subjects | Own (including drafts); published in own subjects | All |
+| Submissions and their files | Submit and read own | Read children's | Author: all; others: assigned classes. Review those | All |
+| Accounts, suspension, audit log | — | — | — | All |
+| Own sessions | View and end | View and end | View and end | View and end, and for any account |
+| School settings | Read | Read | Read | Read and replace |
+| Notifications and preferences | Own | Own | Own | Own, plus email delivery status |
+| Calendar and dashboard | Own dates and work | Children's dates and work | Own assignments and lessons | School-wide |
+| CSV import and export of students and teachers | — | — | — | Yes |
+| Attendance corrections | Request own | Request for children | Request and decide for own lessons (not teacher requests) | All |
+| Transcript | Own | Linked children | Homeroom class only | All |
+| Report card | Own | Linked children (through parent views) | Homeroom class only | All |
+| Assignments (write) | — | — | Own only | All |
 | Leave and excuse review | — | — | Homeroom students | All |
-| Conversations | — | Own | Own | Read all |
+| Conversations | — | Own, while still linked | Own, while still teaching the child | Read all |
 | Announcements | Visible feed | Visible feed | Write to homeroom class | All |
+
+**Policy decisions made during Phase 1**
+
+- Teacher reach is by class (`app.security.teacher-scope=CLASSROOM`): a timetable slot or homeroom is required. `SUBJECT` restores the older, wider rule.
+- Changing or resetting a password signs out every device.
+- Rejecting a reused refresh token does not sign out the account.
+- A cancelled generated fee invoice still counts as billed, so the nightly job does not recreate it.
+- Rows that already broke a new rule are kept, flagged and listed in `data_migration_notes`; older duplicate grades are listed but left out of averages and transcripts.
 
 **Workflows**
 
 - Leave: `PENDING → APPROVED | REJECTED | CANCELLED`.
 - Absence excuse: `PENDING → APPROVED | REJECTED`; approval changes `ABSENT` to `EXCUSED`.
 - Enrollment: `ACTIVE`, `COMPLETED`, `DROPPED`; transitions are not restricted.
-- Invoice: `UNPAID → PARTIALLY_PAID → PAID`; the daily job sets `OVERDUE`.
-- Rollover: preview, then execute; capacity checked; held-back students stay.
-- Letter grades: A ≥90, B ≥80, C ≥70, D ≥60, else F.
+- Student: `ACTIVE → WITHDRAWN → ACTIVE`; `ACTIVE → GRADUATED` by rollover.
+- Academic year: `PLANNED → ACTIVE → CLOSED` (final).
+- Admission: `SUBMITTED → UNDER_REVIEW → ACCEPTED → ENROLLED`, or `REJECTED` / `WITHDRAWN`.
+- Grade: `DRAFT → SUBMITTED → PUBLISHED → LOCKED`; return sends submitted or published back to draft; unlock reopens a locked grade.
+- Invoice: `UNPAID → PARTIALLY_PAID → PAID`; the daily job sets `OVERDUE`, which a part payment does not clear; `CANCELLED` only when nothing is paid.
+- Attendance correction: `PENDING → APPROVED | REJECTED | CANCELLED`.
+- Assignment: `DRAFT → PUBLISHED`. Submission: `SUBMITTED → GRADED | RETURNED`; `RETURNED → SUBMITTED` (new attempt).
+- Rollover: preview, then execute once per cycle; capacity checked; held-back students stay.
+- Letter grades come from the grading scale of the term's academic year, otherwise the default scale.
 
 ## 9. API endpoint inventory
 
 Generated from the live OpenAPI document and the role annotations in source. All paths except the four public authentication routes require `Authorization: Bearer <access token>`.
 
-- Successful operations return HTTP 200. Errors use `{status, error, message, errors?}`.
-- Paged lists take `page` (1-based, default 1) and `size` (default 10, **no maximum**) and return `{data, metadata}`.
-- Field validation uses Jakarta Bean Validation; many text fields have no length limit (defect M2).
+- Successful operations return HTTP 200. Errors use `{status, error, message, errors?, requestId}`; the same ID is in the `X-Request-Id` header.
+- Changed by Phase 1 (may break old clients): new 400, 403, 409 and 429 answers; teachers lost finance access and are limited to their own classes; page size is capped.
+- Paged lists take `page` (1-based, default 1) and `size` (default 10, 1 to 100) in a stable order and return `{data, metadata}`.
+- Field validation uses Jakarta Bean Validation. Text fields are limited to their column sizes, and a chosen password to 72 bytes (the most bcrypt hashes; a Khmer letter takes three).
 
 ### Authentication
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/auth/login` | Issue access and refresh tokens; disabled users rejected | Public | LoginRequest {email, password} | TokenResponse |
-| POST | `/api/auth/refresh` | Rotate token pair (not atomic, audit H3/H4) | Public | RefreshRequest {refreshToken} | TokenResponse |
+| GET | `/api/users` | Search accounts | ADMIN | role?; suspended?; email?; page?; size? | Page<AccountResponse> |
+| PATCH | `/api/users/{userId}/suspend` | Suspend an account and end its sessions | ADMIN | SuspendAccountRequest {reason} | AccountResponse |
+| PATCH | `/api/users/{userId}/reactivate` | Lift a suspension | ADMIN | — | AccountResponse |
+| GET | `/api/users/{userId}/sessions` | Where an account is signed in | ADMIN | — | SessionResponse[] |
+| DELETE | `/api/users/{userId}/sessions` | Sign an account out everywhere | ADMIN | — | Empty body |
+| POST | `/api/auth/login` | Issue access and refresh tokens; disabled users rejected; 429 after repeated failures | Public | LoginRequest {email, password} | TokenResponse |
+| POST | `/api/auth/refresh` | Rotate the token pair; each refresh token works once | Public | RefreshRequest {refreshToken} | TokenResponse |
 | POST | `/api/auth/logout` | Revoke the submitted refresh token | Any signed-in | RefreshRequest {refreshToken} | Empty body |
-| POST | `/api/auth/forgot-password` | Email a reset token; same body for unknown email (see audit M17) | Public | ForgotPasswordRequest {email} | Empty body |
-| POST | `/api/auth/reset-password` | Set new password (min 8) with token | Public | ResetPasswordRequest {token, newPassword} | Empty body |
+| POST | `/api/auth/forgot-password` | Email a reset token; always the same answer; throttled | Public | ForgotPasswordRequest {email} | Empty body |
+| POST | `/api/auth/reset-password` | Set a new password (min 8) with a token; signs out everywhere; throttled | Public | ResetPasswordRequest {token, newPassword} | Empty body |
+| GET | `/api/users/me/sessions` | Where you are signed in | Any signed-in | — | SessionResponse[] |
+| DELETE | `/api/users/me/sessions/{sessionId}` | End one of your sessions | Any signed-in | — | Empty body |
+| DELETE | `/api/users/me/sessions` | Sign out your other sessions | Any signed-in | — | Empty body |
 
 ### User accounts
 
@@ -435,20 +705,20 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | POST | `/api/users/teacher-accounts` | Create login for a teacher profile; one per profile | ADMIN | CreateTeacherAccountRequest {teacherId, password} | UserAccountResponse |
 | POST | `/api/users/student-accounts` | Create login for a student profile; one per profile | ADMIN | CreateStudentAccountRequest {studentId, password} | UserAccountResponse |
 | POST | `/api/users/guardian-accounts` | Create PARENT login for a guardian; one per profile | ADMIN | CreateGuardianAccountRequest {guardianId, password} | UserAccountResponse |
-| PATCH | `/api/users/me/password` | Change own password; current password required | Any signed-in | ChangePasswordRequest {currentPassword, newPassword} | Empty body |
+| PATCH | `/api/users/me/password` | Change own password; current password required; signs out everywhere | Any signed-in | ChangePasswordRequest {currentPassword, newPassword} | Empty body |
 
 ### Students
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/students` | Create student | ADMIN | StudentRequest {firstName, lastName, email, dateOfBirth?, phoneNumber?, classRoomId?} | StudentResponse |
+| POST | `/api/students` | Create student | ADMIN | StudentRequest {firstName, lastName, email, dateOfBirth?, phoneNumber?, classRoomId?, admissionDate?} | StudentResponse |
 | GET | `/api/students/me` | Student dashboard | STUDENT | — | StudentMeResponse |
 | GET | `/api/students/me/report-card` | Own report card for a term | STUDENT | termId | PDF file |
 | PATCH | `/api/students/me` | Update own phone number | STUDENT | UpdateOwnPhoneNumberRequest {phoneNumber?} | StudentResponse |
-| GET | `/api/students/{id}` | View student; students self only, parents linked children only | Any signed-in | — | StudentResponse |
-| GET | `/api/students/{id}/report-card` | Report card of any student (not classroom-scoped) | ADMIN, TEACHER | termId | PDF file |
-| GET | `/api/students` | Student directory; status defaults to ACTIVE | ADMIN, TEACHER | status?; page?; size? | Page<StudentResponse> |
-| PUT | `/api/students/{id}` | Replace student | ADMIN | StudentRequest {firstName, lastName, email, dateOfBirth?, phoneNumber?, classRoomId?} | StudentResponse |
+| GET | `/api/students/{id}` | View student; self, linked children, or the teacher's own students | Any signed-in | — | StudentResponse |
+| GET | `/api/students/{id}/report-card` | Report card; teachers only as homeroom teacher | ADMIN, TEACHER | termId | PDF file |
+| GET | `/api/students` | Student directory (status defaults to ACTIVE); teachers see their own students | ADMIN, TEACHER | status?; page?; size? | Page<StudentResponse> |
+| PUT | `/api/students/{id}` | Replace student | ADMIN | StudentRequest {firstName, lastName, email, dateOfBirth?, phoneNumber?, classRoomId?, admissionDate?} | StudentResponse |
 | DELETE | `/api/students/{id}` | Delete student (hard delete) | ADMIN | — | Empty body |
 
 ### Teachers
@@ -507,7 +777,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/terms` | List terms (unpaged) | Any signed-in | — | TermResponse[] |
 | PUT | `/api/terms/{id}` | Replace term | ADMIN | TermRequest {name, startDate, endDate} | TermResponse |
 | DELETE | `/api/terms/{id}` | Delete term (hard delete) | ADMIN | — | Empty body |
-| PATCH | `/api/terms/{id}/activate` | Make current; clears previous current flag | ADMIN | — | TermResponse |
+| PATCH | `/api/terms/{id}/activate` | Make this the only current term | ADMIN | — | TermResponse |
 | PATCH | `/api/terms/{id}/open-registration` | Open self-enrollment | ADMIN | — | TermResponse |
 | PATCH | `/api/terms/{id}/close-registration` | Close self-enrollment | ADMIN | — | TermResponse |
 
@@ -522,11 +792,84 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | PUT | `/api/enrollments/{id}` | Replace enrollment | ADMIN | EnrollmentRequest {studentId, subjectId, termId, enrolledDate, status} | EnrollmentResponse |
 | DELETE | `/api/enrollments/{id}` | Delete enrollment (hard delete) | ADMIN | — | Empty body |
 
+### Academic years
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/academic-years` | Create an academic year | ADMIN | AcademicYearRequest {name, startDate, endDate} | AcademicYearResponse |
+| GET | `/api/academic-years` | List academic years with their terms | Any signed-in | — | AcademicYearResponse[] |
+| GET | `/api/academic-years/{id}` | View one academic year | Any signed-in | — | AcademicYearResponse |
+| PUT | `/api/academic-years/{id}` | Rename or re-date a year that is not closed | ADMIN | AcademicYearRequest {name, startDate, endDate} | AcademicYearResponse |
+| DELETE | `/api/academic-years/{id}` | Delete a planned year that has no terms | ADMIN | — | Empty body |
+| PUT | `/api/academic-years/{id}/terms/{termId}` | Put a term into the year; its dates must fit inside it | ADMIN | — | AcademicYearResponse |
+| PATCH | `/api/academic-years/{id}/activate` | Make this the active year; only one year is active | ADMIN | — | AcademicYearResponse |
+| GET | `/api/academic-years/{id}/closure-check` | Preview closing: blockers and affected enrollments | ADMIN | — | ClosureCheckResponse |
+| PATCH | `/api/academic-years/{id}/close` | Close the year; its records become read-only. Cannot be undone | ADMIN | — | AcademicYearResponse |
+
+### Admissions
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admissions` | Record an application for admission | ADMIN | AdmissionRequest {academicYearId?, firstName, lastName, email, dateOfBirth?, phoneNumber?, desiredGradeLevel, guardianName, guardianRelationship, guardianPhoneNumber, notes?} | AdmissionResponse |
+| GET | `/api/admissions` | List applications, optionally by status | ADMIN | status?; page?; size? | Page<AdmissionResponse> |
+| GET | `/api/admissions/{id}` | View one application | ADMIN | — | AdmissionResponse |
+| PATCH | `/api/admissions/{id}/review` | SUBMITTED to UNDER_REVIEW | ADMIN | — | AdmissionResponse |
+| PATCH | `/api/admissions/{id}/accept` | Accept an undecided application | ADMIN | DecisionRequest {note?} | AdmissionResponse |
+| PATCH | `/api/admissions/{id}/reject` | Reject an undecided application | ADMIN | DecisionRequest {note?} | AdmissionResponse |
+| PATCH | `/api/admissions/{id}/withdraw` | The applicant gave up their place | ADMIN | DecisionRequest {note?} | AdmissionResponse |
+| POST | `/api/admissions/{id}/enroll` | Create the student record from an accepted application | ADMIN | EnrollApplicantRequest {classRoomId?, admissionDate?} | AdmissionResponse |
+
+### Student lifecycle
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/students/{id}/withdraw` | Withdraw a student: leaves the class, drops active enrollments, disables sign-in | ADMIN | WithdrawRequest {effectiveDate?, reason} | StudentHistoryResponse |
+| POST | `/api/students/{id}/reactivate` | Bring a withdrawn student back and restore sign-in | ADMIN | ReactivateRequest {effectiveDate?, reason, classRoomId?} | StudentHistoryResponse |
+| POST | `/api/students/{id}/transfer` | Move a student to another classroom and record why | ADMIN | TransferRequest {classRoomId, effectiveDate?, reason} | StudentHistoryResponse |
+| GET | `/api/students/{id}/history` | Status, classroom and enrollment history of a student | Any signed-in | — | StudentHistoryResponse |
+| GET | `/api/classrooms/{id}/homeroom-history` | Who has been homeroom teacher of a classroom | ADMIN, TEACHER | — | HomeroomHistoryEntry[] |
+
+### Emergency contacts
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/students/{studentId}/emergency-contacts` | Emergency contacts of a student, most urgent first | Any signed-in | — | EmergencyContactResponse[] |
+| POST | `/api/students/{studentId}/emergency-contacts` | Add an emergency contact | ADMIN | EmergencyContactRequest {name, relationship, phoneNumber, alternatePhoneNumber?, priority?, notes?} | EmergencyContactResponse |
+| PUT | `/api/students/{studentId}/emergency-contacts/{contactId}` | Change an emergency contact | ADMIN | EmergencyContactRequest {name, relationship, phoneNumber, alternatePhoneNumber?, priority?, notes?} | EmergencyContactResponse |
+| DELETE | `/api/students/{studentId}/emergency-contacts/{contactId}` | Remove an emergency contact | ADMIN | — | Empty body |
+
+### Lesson changes and schedule
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/schedule` | Dated lessons for up to 31 days, limited to what the caller may see | Any signed-in | from; to; classRoomId?; teacherId? | LessonResponse[] |
+| POST | `/api/schedule/changes` | Cancel, move or find a substitute for one lesson on one date | ADMIN | LessonChangeRequest {timetableId, lessonDate, type, reason, newDate?, startTime?, endTime?, room?, substituteTeacherId?} | LessonResponse |
+| DELETE | `/api/schedule/changes/{id}` | Undo a change to a lesson that has not happened yet | ADMIN | — | Empty body |
+| GET | `/api/schedule/changes/{id}/roster` | Students of a changed lesson, for the teacher who holds it | ADMIN, TEACHER | — | RosterEntry[] |
+
+### Rooms
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/rooms` | Rooms and how many people each holds | Any signed-in | — | RoomResponse[] |
+| POST | `/api/rooms` | Add a room | ADMIN | RoomRequest {name, capacity} | RoomResponse |
+| PUT | `/api/rooms/{id}` | Rename a room or change its capacity | ADMIN | RoomRequest {name, capacity} | RoomResponse |
+| DELETE | `/api/rooms/{id}` | Delete a room that no exam uses | ADMIN | — | Empty body |
+
+### Exam sessions
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/exam-sessions` | Exam timetable, optionally for one exam period | Any signed-in | examPeriodId? | ExamSessionResponse[] |
+| POST | `/api/exam-sessions` | Book a class's exam into a room at a time | ADMIN | ExamSessionRequest {examPeriodId, subjectId, classRoomId, roomId, invigilatorId?, examDate, startTime, endTime} | ExamSessionResponse |
+| PUT | `/api/exam-sessions/{id}` | Change an exam session | ADMIN | ExamSessionRequest {examPeriodId, subjectId, classRoomId, roomId, invigilatorId?, examDate, startTime, endTime} | ExamSessionResponse |
+| DELETE | `/api/exam-sessions/{id}` | Remove an exam session | ADMIN | — | Empty body |
+
 ### Timetables
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/timetables` | Create slot; end after start, teacher qualified, no teacher or classroom overlap | ADMIN | TimetableRequest {title, dayOfWeek, startTime, endTime, room?, classRoomId?, subjectId?, teacherId?} | TimetableResponse |
+| POST | `/api/timetables` | Create slot; teacher qualified; no teacher, classroom or room overlap | ADMIN | TimetableRequest {title, dayOfWeek, startTime, endTime, room?, classRoomId?, subjectId?, teacherId?} | TimetableResponse |
 | GET | `/api/timetables/{id}` | View one timetable slot | Any signed-in | — | TimetableResponse |
 | GET | `/api/timetables` | List timetable slots | Any signed-in | page?; size? | Page<TimetableResponse> |
 | GET | `/api/timetables/teacher/{teacherId}` | Weekly slots for a teacher | Any signed-in | — | TimetableResponse[] |
@@ -558,12 +901,40 @@ Generated from the live OpenAPI document and the role annotations in source. All
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/attendances` | Record one; teacher must teach the subject; unique per enrollment and date | ADMIN, TEACHER | AttendanceRequest {enrollmentId, attendanceDate, status} | AttendanceResponse |
+| POST | `/api/attendances` | Record one; assigned class only; not future, holiday or out of term | ADMIN, TEACHER | AttendanceRequest {enrollmentId, attendanceDate, status} | AttendanceResponse |
 | POST | `/api/attendances/bulk` | Record many for one subject and date | ADMIN, TEACHER | BulkAttendanceRequest {attendanceDate, entries} | AttendanceResponse[] |
 | GET | `/api/attendances/{id}` | View one attendance record | Any signed-in | — | AttendanceResponse |
 | GET | `/api/attendances` | List; students and parents scoped | Any signed-in | page?; size? | Page<AttendanceResponse> |
 | PUT | `/api/attendances/{id}` | Replace attendance record | ADMIN, TEACHER | AttendanceRequest {enrollmentId, attendanceDate, status} | AttendanceResponse |
 | DELETE | `/api/attendances/{id}` | Delete attendance record (hard delete) | ADMIN | — | Empty body |
+| GET | `/api/attendances/{id}/history` | Every change made to a record | ADMIN, TEACHER | — | AttendanceHistoryResponse[] |
+
+### Attendance rules and alerts
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/attendance-policy` | Alert thresholds and correction rules | ADMIN, TEACHER | — | AttendancePolicyResponse |
+| PUT | `/api/attendance-policy` | Replace the attendance rules | ADMIN | AttendancePolicyRequest {notifyOnAbsence, absenceThreshold?, lateThreshold?, teacherEditWindowDays?} | AttendancePolicyResponse |
+
+### Attendance corrections
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/attendance-corrections` | Ask for an attendance record to be corrected | Any signed-in | CorrectionRequest {attendanceId, requestedStatus, reason} | CorrectionResponse |
+| GET | `/api/attendance-corrections` | Correction requests the caller may see | Any signed-in | status?; page?; size? | Page<CorrectionResponse> |
+| GET | `/api/attendance-corrections/{id}` | One correction request | Any signed-in | — | CorrectionResponse |
+| PATCH | `/api/attendance-corrections/{id}/approve` | Approve and apply a correction | ADMIN, TEACHER | CorrectionDecisionRequest {note?} | CorrectionResponse |
+| PATCH | `/api/attendance-corrections/{id}/reject` | Reject a correction | ADMIN, TEACHER | CorrectionDecisionRequest {note?} | CorrectionResponse |
+| PATCH | `/api/attendance-corrections/{id}/cancel` | Withdraw your own request | Any signed-in | — | CorrectionResponse |
+
+### Attendance summaries and reports
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/students/{studentId}/attendance/summary` | A student's attendance totals, overall and by subject | Any signed-in | from?; to? | StudentAttendanceSummary |
+| GET | `/api/students/{studentId}/attendance/calendar` | A month of a student's attendance and holidays | Any signed-in | month | AttendanceCalendar |
+| GET | `/api/attendance-reports/at-risk` | Students at or over an absence or lateness threshold in a term | ADMIN, TEACHER | termId | AtRiskStudent[] |
+| GET | `/api/attendance-reports/export` | A classroom's attendance as a CSV file | ADMIN, TEACHER | classRoomId; from; to | CSV file |
 
 ### Leave requests
 
@@ -599,31 +970,71 @@ Generated from the live OpenAPI document and the role annotations in source. All
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/grades` | Enter score 0–100; teacher must teach subject; notifies | ADMIN, TEACHER | GradeRequest {enrollmentId, examType, score, examDate} | GradeResponse |
-| POST | `/api/grades/bulk` | Enter many for one subject, exam type and date | ADMIN, TEACHER | BulkGradeRequest {examType, examDate, entries} | GradeResponse[] |
-| GET | `/api/grades/{id}` | View one grade | Any signed-in | — | GradeResponse |
-| GET | `/api/grades` | List; students and parents scoped | Any signed-in | page?; size? | Page<GradeResponse> |
-| PUT | `/api/grades/{id}` | Replace grade | ADMIN, TEACHER | GradeRequest {enrollmentId, examType, score, examDate} | GradeResponse |
-| DELETE | `/api/grades/{id}` | Delete grade (hard delete) | ADMIN | — | Empty body |
+| POST | `/api/grades` | Enter score 0-100; assigned class only; one per exam type and date; `draft` hides it until published | ADMIN, TEACHER | GradeRequest {enrollmentId, examType, score, examDate, draft?, reason?} | GradeResponse |
+| POST | `/api/grades/bulk` | Bulk entry for one subject, exam type and date; all or nothing | ADMIN, TEACHER | BulkGradeRequest {examType, examDate, draft?, entries} | GradeResponse[] |
+| GET | `/api/grades/{id}` | View; unpublished grades do not exist for students and parents | Any signed-in | — | GradeResponse |
+| GET | `/api/grades` | List, optional status filter; families receive published grades only | Any signed-in | status?; page?; size? | Page<GradeResponse> |
+| PUT | `/api/grades/{id}` | Update; a published grade needs `reason`; locked grades are refused | ADMIN, TEACHER | GradeRequest {enrollmentId, examType, score, examDate, draft?, reason?} | GradeResponse |
+| DELETE | `/api/grades/{id}` | Delete an unpublished grade; history is kept | ADMIN | — | Empty body |
+| POST | `/api/grades/submit` | Send draft grades for review | ADMIN, TEACHER | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
+| POST | `/api/grades/publish` | Make draft or submitted grades visible to students and parents | ADMIN | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
+| POST | `/api/grades/return` | Return submitted or published grades to draft, with a reason | ADMIN | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
+| POST | `/api/grades/lock` | Make published grades final | ADMIN | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
+| POST | `/api/grades/unlock` | Reopen locked grades, with a reason | ADMIN | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
+| GET | `/api/grades/{id}/history` | Every change made to a grade | ADMIN, TEACHER | — | GradeHistoryResponse[] |
+
+### Grading setup
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/grading-scales` | The default grading scale and any per-year scales | Any signed-in | — | GradingScaleResponse[] |
+| PUT | `/api/grading-scales/default` | Replace the default scale; published grades keep their letters | ADMIN | GradingScaleRequest {name, bands} | GradingScaleResponse |
+| PUT | `/api/grading-scales/academic-years/{academicYearId}` | Give an academic year its own scale | ADMIN | GradingScaleRequest {name, bands} | GradingScaleResponse |
+| DELETE | `/api/grading-scales/academic-years/{academicYearId}` | Return an academic year to the default scale | ADMIN | — | Empty body |
+| GET | `/api/terms/{termId}/assessment-weights` | How exam types are weighted in a term | Any signed-in | — | AssessmentWeightsResponse[] |
+| PUT | `/api/terms/{termId}/assessment-weights` | Set the weights of a term, or of one subject in it; they must total 100 | ADMIN | AssessmentWeightsRequest {subjectId?, weights} | AssessmentWeightsResponse |
+| DELETE | `/api/terms/{termId}/assessment-weights` | Remove weights, so a plain average is used | ADMIN | subjectId? | Empty body |
+
+### Transcripts
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/students/me/transcript` | My results across every term, with GPA | Any signed-in | — | TranscriptResponse |
+| GET | `/api/students/me/transcript/pdf` | My transcript as a PDF | Any signed-in | — | PDF file |
+| GET | `/api/students/{id}/transcript` | A student's results across every term, with GPA | Any signed-in | — | TranscriptResponse |
+| GET | `/api/students/{id}/transcript/pdf` | A student's transcript as a PDF | Any signed-in | — | PDF file |
 
 ### Assignments and submissions
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/assignments` | Create assignment | ADMIN, TEACHER | AssignmentRequest {subjectId, teacherId, title, description?, dueDate} | AssignmentResponse |
-| GET | `/api/assignments/{id}` | View any assignment (no ownership scoping) | Any signed-in | — | AssignmentResponse |
+| POST | `/api/assignments` | Create assignment | ADMIN, TEACHER | AssignmentRequest {subjectId, teacherId, title, description?, dueDate, draft?, maxScore?} | AssignmentResponse |
+| GET | `/api/assignments/{id}` | View an assignment the caller is allowed to see | Any signed-in | — | AssignmentResponse |
 | GET | `/api/assignments` | List; students by active enrollment, teachers by subject | Any signed-in | page?; size? | Page<AssignmentResponse> |
-| PUT | `/api/assignments/{id}` | Replace assignment | ADMIN, TEACHER | AssignmentRequest {subjectId, teacherId, title, description?, dueDate} | AssignmentResponse |
+| PUT | `/api/assignments/{id}` | Replace assignment | ADMIN, TEACHER | AssignmentRequest {subjectId, teacherId, title, description?, dueDate, draft?, maxScore?} | AssignmentResponse |
+| PATCH | `/api/assignments/{id}/publish` | Publish a draft | ADMIN, TEACHER | — | AssignmentResponse |
 | DELETE | `/api/assignments/{id}` | Delete assignment (hard delete) | ADMIN | — | Empty body |
+| GET | `/api/assignments/{assignmentId}/attachments` | Files attached to the assignment | Any signed-in | — | AttachmentResponse[] |
+| POST | `/api/assignments/{assignmentId}/attachments` | Attach a file to the assignment | ADMIN, TEACHER | object {file} | AttachmentResponse |
+| GET | `/api/assignments/{assignmentId}/attachments/{attachmentId}` | Download an assignment file | Any signed-in | — | byte |
+| DELETE | `/api/assignments/{assignmentId}/attachments/{attachmentId}` | Remove an assignment file | ADMIN, TEACHER | — | Empty body |
+| POST | `/api/assignments/{assignmentId}/submissions/{submissionId}/attachments` | Attach a file to your submission | STUDENT | object {file} | AttachmentResponse |
+| GET | `/api/assignments/{assignmentId}/submissions/{submissionId}/attachments/{attachmentId}` | Download a submission file | Any signed-in | — | byte |
+| DELETE | `/api/assignments/{assignmentId}/submissions/{submissionId}/attachments/{attachmentId}` | Remove a file from your submission | STUDENT | — | Empty body |
 | POST | `/api/assignments/{assignmentId}/submissions` | Submit text once; marked ON_TIME or LATE | STUDENT | SubmissionRequest {content} | SubmissionResponse |
 | GET | `/api/assignments/{assignmentId}/submissions` | List submissions; teacher must teach subject (unpaged) | ADMIN, TEACHER | — | SubmissionResponse[] |
+| GET | `/api/assignments/{assignmentId}/submissions/mine` | Your own submission for an assignment | STUDENT | — | SubmissionDetailResponse |
+| GET | `/api/assignments/{assignmentId}/submissions/{submissionId}` | One submission with earlier attempts and files | Any signed-in | — | SubmissionDetailResponse |
+| GET | `/api/students/{studentId}/submissions` | A student's submissions, newest first | ADMIN, STUDENT, PARENT | page?; size? | Page<SubmissionResponse> |
+| PUT | `/api/assignments/{assignmentId}/submissions/{submissionId}/review` | Give feedback and a score | ADMIN, TEACHER | ReviewRequest {score?, feedback?} | SubmissionResponse |
+| PATCH | `/api/assignments/{assignmentId}/submissions/{submissionId}/return` | Ask for another attempt | ADMIN, TEACHER | ReturnRequest {feedback, resubmitBy?} | SubmissionResponse |
 
 ### Reports and report cards
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/reports/class-performance` | Average score and count per subject | ADMIN | classroomId | ClassPerformanceResponse |
-| GET | `/api/reports/attendance-summary` | Attendance rate per classroom for a date range | ADMIN | from; to | AttendanceSummaryResponse |
+| GET | `/api/reports/attendance-summary` | Attendance counts and rate per classroom (only PRESENT counts) | ADMIN | from; to | AttendanceSummaryResponse |
 
 ### Announcements
 
@@ -652,7 +1063,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/rollover/preview` | Show promotion, graduation and capacity effects | ADMIN | RolloverRequest {mappings, graduatingClassRoomIds, heldBackStudentIds} | RolloverResponse |
-| POST | `/api/rollover/execute` | Apply plan in one transaction; rejects capacity issues | ADMIN | RolloverRequest {mappings, graduatingClassRoomIds, heldBackStudentIds} | RolloverResponse |
+| POST | `/api/rollover/execute` | Apply the plan once per cycle in one transaction; rejects capacity problems | ADMIN | RolloverRequest {mappings, graduatingClassRoomIds, heldBackStudentIds} | RolloverResponse |
 
 ### Fee structures
 
@@ -669,63 +1080,170 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/invoices` | Create invoice | ADMIN | InvoiceRequest {studentId, description, amount, dueDate} | InvoiceResponse |
-| GET | `/api/invoices/{id}` | View; same scoping gap for teachers | Any signed-in | — | InvoiceResponse |
-| GET | `/api/invoices` | List; students and parents scoped, teachers unscoped (audit H1) | Any signed-in | page?; size? | Page<InvoiceResponse> |
-| PUT | `/api/invoices/{id}` | Replace invoice | ADMIN | InvoiceRequest {studentId, description, amount, dueDate} | InvoiceResponse |
-| DELETE | `/api/invoices/{id}` | Delete only if no payments | ADMIN | — | Empty body |
-| POST | `/api/invoices/{invoiceId}/payments` | Record cash, transfer or card; rejects CANCELLED and overpayment (not concurrency-safe) | ADMIN | PaymentRequest {amount, paidDate, method} | PaymentResponse |
-| GET | `/api/invoices/{invoiceId}/payments` | Payment history (unpaged); teachers unscoped | Any signed-in | — | PaymentResponse[] |
+| GET | `/api/invoices/{id}` | View with balance; owner, linked parent or admin | ADMIN, STUDENT, PARENT | — | InvoiceResponse |
+| GET | `/api/invoices` | List; students and parents see their own; teachers have no access | ADMIN, STUDENT, PARENT | page?; size? | Page<InvoiceResponse> |
+| PUT | `/api/invoices/{id}` | Update; student and amount are frozen once money is recorded | ADMIN | InvoiceRequest {studentId, description, amount, dueDate} | InvoiceResponse |
+| PATCH | `/api/invoices/{id}/cancel` | Cancel an invoice | ADMIN | CancelInvoiceRequest {reason} | InvoiceResponse |
+| POST | `/api/invoices/{id}/adjustments` | Add a charge, discount, scholarship or credit | ADMIN | header Idempotency-Key?; AdjustmentRequest {type, amount, reason, idempotencyKey?} | AdjustmentResponse |
+| GET | `/api/invoices/{id}/adjustments` | Adjustment history; owner, linked parent or admin | ADMIN, STUDENT, PARENT | — | AdjustmentResponse[] |
+| DELETE | `/api/invoices/{id}` | Delete only if there is no payment or adjustment history | ADMIN | — | Empty body |
+| POST | `/api/invoices/{invoiceId}/payments` | Record a payment; locked against overpayment; Idempotency-Key supported | ADMIN | header Idempotency-Key?; PaymentRequest {amount, paidDate, method, reference?, idempotencyKey?} | PaymentResponse |
+| POST | `/api/invoices/{invoiceId}/payments/{paymentId}/reverse` | Reverse a payment recorded by mistake | ADMIN | header Idempotency-Key?; ReversalRequest {amount?, reason, idempotencyKey?} | PaymentResponse |
+| GET | `/api/invoices/{invoiceId}/payments` | Payment and reversal history; owner, linked parent or admin | ADMIN, STUDENT, PARENT | — | PaymentResponse[] |
 
-### Admin dashboard
+### Scholarships and discounts
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/scholarships` | Create a scholarship or discount | ADMIN | ScholarshipRequest {name, type, mode, value, active?} | ScholarshipResponse |
+| PUT | `/api/scholarships/{id}` | Change or retire a scholarship | ADMIN | ScholarshipRequest {name, type, mode, value, active?} | ScholarshipResponse |
+| GET | `/api/scholarships` | All scholarships and discounts | ADMIN | — | ScholarshipResponse[] |
+| POST | `/api/students/{studentId}/scholarships` | Award a scholarship to a student | ADMIN | AwardRequest {scholarshipId, validFrom, validTo?} | AwardResponse |
+| GET | `/api/students/{studentId}/scholarships` | A student's awards | ADMIN, STUDENT, PARENT | — | AwardResponse[] |
+| PATCH | `/api/students/{studentId}/scholarships/{awardId}/revoke` | Revoke an award | ADMIN | RevokeRequest {reason} | AwardResponse |
+| POST | `/api/invoices/{invoiceId}/apply-scholarships` | Apply the student's awards to an existing invoice | ADMIN | — | AdjustmentResponse[] |
+
+### Installment plans
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/invoices/{invoiceId}/installments` | An invoice's installment plan and what is paid on each part | ADMIN, STUDENT, PARENT | — | InstallmentPlanResponse |
+| PUT | `/api/invoices/{invoiceId}/installments` | Set or replace the installment plan | ADMIN | InstallmentPlanRequest {installments} | InstallmentPlanResponse |
+| DELETE | `/api/invoices/{invoiceId}/installments` | Remove the installment plan | ADMIN | — | Empty body |
+
+### Receipts, statements, reports and reminders
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/finance/outstanding` | Unpaid balances by student and by how late they are | ADMIN | page?; size? | OutstandingReport |
+| GET | `/api/finance/outstanding/export` | Unpaid balances as a CSV file | ADMIN | — | CSV file |
+| GET | `/api/finance/collections` | Money collected between two dates, by method and month | ADMIN | from; to | CollectionReport |
+| GET | `/api/finance/collections/export` | Payments between two dates as a CSV file | ADMIN | from; to | CSV file |
+| GET | `/api/finance/revenue` | Billed, reduced and collected amounts between two dates | ADMIN | from; to | RevenueReport |
+| GET | `/api/finance/payments` | Look up payments by their external reference | ADMIN | reference | PaymentRecord[] |
+| POST | `/api/finance/reminders/run` | Send due-date reminders now | ADMIN | — | ReminderResult |
+| GET | `/api/invoices/{invoiceId}/payments/{paymentId}/receipt` | A receipt as a PDF file | ADMIN, STUDENT, PARENT | — | PDF file |
+| GET | `/api/students/{studentId}/statement` | A student's account: charges, payments and running balance | ADMIN, STUDENT, PARENT | from?; to? | Statement |
+| GET | `/api/students/{studentId}/statement/pdf` | The account statement as a PDF file | ADMIN, STUDENT, PARENT | from?; to? | PDF file |
+
+### Audit log
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/audit-log` | Who changed what, newest first | ADMIN | actorUserId?; method?; route?; from?; to?; page?; size? | Page<AuditEntryResponse> |
+
+### School settings
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/school-settings` | The school's name, contact details and currency | Any signed-in | — | SchoolSettingsResponse |
+| PUT | `/api/school-settings` | Replace the school settings | ADMIN | SchoolSettingsRequest {schoolName, address?, phoneNumber?, email?, currency, documentFooter?} | SchoolSettingsResponse |
+
+### Dashboards
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/dashboard` | School-wide counts | ADMIN | — | AdminDashboardResponse |
+| GET | `/api/dashboard` | What is waiting for you, and the next seven days | Any signed-in | — | OverviewResponse |
 
 ### Notifications and email
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
+| GET | `/api/email-deliveries` | Queued, sent and failed email | ADMIN | status?; page?; size? | Page<EmailDeliveryResponse> |
+| POST | `/api/email-deliveries/{id}/retry` | Try a failed email again | ADMIN | — | EmailDeliveryResponse |
 | GET | `/api/notifications` | Own notifications, newest first | Any signed-in | page?; size? | Page<NotificationResponse> |
+| GET | `/api/notifications/unread` | Your unread notifications, newest first | Any signed-in | page?; size? | Page<NotificationResponse> |
+| GET | `/api/notifications/unread-count` | How many notifications you have not read | Any signed-in | — | UnreadCountResponse |
+| PATCH | `/api/notifications/read-all` | Mark all your notifications as read | Any signed-in | — | MarkedReadResponse |
 | PATCH | `/api/notifications/{id}/read` | Mark own notification read | Any signed-in | — | NotificationResponse |
+| GET | `/api/notification-preferences` | Which notifications you receive | Any signed-in | — | PreferenceItem[] |
+| PUT | `/api/notification-preferences` | Change which notifications you receive | Any signed-in | PreferencesRequest {preferences} | PreferenceItem[] |
+
+### Calendar
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/calendar` | Holidays, exams, deadlines and optionally lessons, for up to 31 days | Any signed-in | from; to; types? | CalendarEvent[] |
+
+### CSV import and export
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/exports/students` | Students as a CSV file | ADMIN | status?; classRoomId? | CSV file |
+| GET | `/api/exports/teachers` | Teachers as a CSV file | ADMIN | — | CSV file |
+| POST | `/api/imports/students` | Check or import students from a CSV file | ADMIN | dryRun?; object {file} | ImportResult |
+| POST | `/api/imports/teachers` | Check or import teachers from a CSV file | ADMIN | dryRun?; object {file} | ImportResult |
+| GET | `/api/imports/students/template` | Empty student CSV file with the expected column names | ADMIN | — | CSV file |
+| GET | `/api/imports/teachers/template` | Empty teacher CSV file with the expected column names | ADMIN | — | CSV file |
 
 ## 10. Database schema overview
 
 | Table | Columns |
 | --- | --- |
 | `absence_excuses` | id, student_id, guardian_id, start_date, end_date, reason, status, reviewer_user_id, review_note, excused_attendance_count, created_at, decided_at |
+| `academic_years` | id, name, start_date, end_date, status, closed_at, closed_by |
+| `admission_applications` | id, academic_year_id, first_name, last_name, email, date_of_birth, phone_number, desired_grade_level, guardian_name, guardian_relationship, guardian_phone_number, notes, status, review_note, reviewed_by, decided_at, student_id, created_at |
 | `announcements` | id, title, body, audience, class_room_id, author_user_id, author_role, pinned, created_at, updated_at |
-| `assignments` | id, subject_id, teacher_id, title, description, due_date |
-| `attendances` | id, enrollment_id, attendance_date, status |
-| `check_ins` | id, requester_role, student_id, teacher_id, check_in_time, check_in_ip_address, check_out_time, check_out_ip_address |
+| `assessment_weights` | id, term_id, subject_id, exam_type, weight |
+| `assignments` | id, subject_id, teacher_id, title, description, due_date, status, published_at, max_score |
+| `attachments` | id, assignment_id, submission_id, attempt, original_name, content_type, size_bytes, storage_key, uploaded_by, uploaded_at |
+| `attendance_alerts` | id, student_id, type, reference_key, created_at |
+| `attendance_corrections` | id, attendance_id, enrollment_id, attendance_date, status_at_request, requested_status, reason, status, requested_by, requested_by_role, created_at, reviewed_by, review_note, decided_at |
+| `attendance_history` | id, attendance_id, enrollment_id, action, old_date, new_date, old_status, new_status, reason, changed_by, changed_at |
+| `attendance_policy` | id, notify_on_absence, absence_threshold, late_threshold, teacher_edit_window_days |
+| `attendances` | id, enrollment_id, attendance_date, status, class_room_id |
+| `audit_log` | id, occurred_at, actor_user_id, actor_role, method, route, path_parameters, status, client_address, request_id |
+| `check_ins` | id, requester_role, student_id, teacher_id, check_in_time, check_in_ip_address, check_out_time, check_out_ip_address, legacy_duplicate |
+| `class_room_memberships` | id, student_id, class_room_id, start_date, end_date, start_reason, end_reason, backfilled, recorded_by, recorded_at |
 | `class_rooms` | id, name, grade_level, capacity, teacher_id |
 | `conversations` | id, student_id, guardian_id, teacher_id, subject, created_at, last_message_at, guardian_last_read_at, teacher_last_read_at |
+| `data_migration_notes` | id, migration, table_name, row_id, note, created_at |
+| `email_outbox` | id, recipient, subject, body, status, attempts, next_attempt_at, last_error, created_at, sent_at |
+| `emergency_contacts` | id, student_id, name, relationship, phone_number, alternate_phone_number, priority, notes |
 | `enrollments` | id, student_id, subject_id, enrolled_date, status, term_id |
 | `exam_periods` | id, term_id, exam_type, name, start_date, end_date |
+| `exam_sessions` | id, exam_period_id, subject_id, class_room_id, room_id, invigilator_id, exam_date, start_time, end_time |
 | `fee_structures` | id, grade_level, term_id, description, amount |
-| `grades` | id, enrollment_id, exam_type, score, exam_date |
+| `grade_bands` | id, grading_scale_id, letter, min_score, grade_point |
+| `grade_history` | id, grade_id, enrollment_id, action, old_score, new_score, old_status, new_status, reason, changed_by, changed_at |
+| `grades` | id, enrollment_id, exam_type, score, exam_date, legacy_duplicate, class_room_id, status, published_at, published_by, letter_grade, grade_point |
+| `grading_scales` | id, academic_year_id, name |
 | `guardian_students` | guardian_id, student_id |
 | `guardians` | id, first_name, last_name, email, phone_number, user_id |
 | `holidays` | id, name, start_date, end_date, description |
+| `homeroom_assignments` | id, class_room_id, teacher_id, start_date, end_date, backfilled, recorded_by, recorded_at |
 | `in_app_notifications` | id, recipient_id, type, message, read, created_at |
-| `invoices` | id, student_id, description, amount, due_date, status, fee_structure_id |
+| `installments` | id, invoice_id, sequence, due_date, amount, created_by, created_at, superseded_at |
+| `invoice_adjustments` | id, invoice_id, type, amount, reason, idempotency_key, created_by, created_at |
+| `invoices` | id, student_id, description, amount, due_date, status, fee_structure_id, paid_amount, adjustment_amount, legacy_overpaid, legacy_duplicate, cancelled_at, cancelled_by, cancellation_reason, overdue_notified_at, created_at |
 | `leave_requests` | id, requester_role, student_id, teacher_id, start_date, end_date, reason, status, reviewer_user_id, review_note, created_at, decided_at |
 | `messages` | id, conversation_id, sender_role, sender_user_id, body, sent_at |
-| `payments` | id, invoice_id, amount, paid_date, method |
-| `students` | id, first_name, last_name, email, date_of_birth, phone_number, class_room_id, user_id, status |
+| `notification_preferences` | id, user_id, category, in_app, email |
+| `payment_reminders` | id, invoice_id, due_date, kind, created_at |
+| `payments` | id, invoice_id, amount, paid_date, method, kind, reversed_payment_id, reason, reference, idempotency_key, recorded_by, created_at |
+| `rollover_records` | id, student_id, cycle, from_class_room_id, to_class_room_id, outcome, executed_by, executed_at |
+| `rooms` | id, name, capacity |
+| `scholarships` | id, name, type, mode, value, active |
+| `school_settings` | id, school_name, address, phone_number, email, currency, document_footer |
+| `student_scholarships` | id, student_id, scholarship_id, valid_from, valid_to, assigned_by, assigned_at, revoked_at, revoked_by, revoke_reason |
+| `student_status_history` | id, student_id, from_status, to_status, effective_date, reason, changed_by, changed_at |
+| `students` | id, first_name, last_name, email, date_of_birth, phone_number, class_room_id, user_id, status, student_number, admission_date |
 | `subjects` | id, name, code, credits |
-| `submissions` | id, assignment_id, student_id, content, submitted_at, status |
+| `submission_attempts` | id, submission_id, attempt, content, submitted_at, status, score, feedback, reviewed_by, reviewed_at |
+| `submissions` | id, assignment_id, student_id, content, submitted_at, status, review_state, attempt, score, feedback, reviewed_by, reviewed_at, resubmit_by |
 | `teacher_subjects` | teacher_id, subject_id |
 | `teachers` | id, first_name, last_name, email, phone_number, user_id |
-| `terms` | id, name, start_date, end_date, is_current, registration_open |
-| `timetables` | id, title, day_of_week, start_time, end_time, room, class_room_id, subject_id, teacher_id |
-| `users` | id, email, password_hash, role, enabled, created_at |
+| `terms` | id, name, start_date, end_date, is_current, registration_open, academic_year_id |
+| `timetable_exceptions` | id, timetable_id, lesson_date, type, title, class_room_id, subject_id, original_teacher_id, original_start_time, original_end_time, new_date, start_time, end_time, room, teacher_id, reason, created_by, created_at |
+| `timetables` | id, title, day_of_week, start_time, end_time, room, class_room_id, subject_id, teacher_id, conflict_exempt |
+| `users` | id, email, password_hash, role, enabled, created_at, token_version, password_changed_at, suspended_at, suspended_by, suspension_reason |
 
-Unique rules: user, teacher, student and guardian email; subject code; profile `user_id`; (student, subject, term) on enrollments; (enrollment, date) on attendance; (assignment, student) on submissions. Check constraints exist only on leave requests, check-ins and announcements. Messages cascade with their conversation; classroom announcements cascade with their classroom. Diagram source: [schema.dbml](schema.dbml).
+Unique rules: user, teacher, student and guardian email; subject code; profile `user_id`; (student, subject, term) on enrollments; (enrollment, date) on attendance; (assignment, student) on submissions; one grade per (enrollment, exam type, date); one open check-in per person; one current term; one generated invoice per (student, fee structure); idempotency keys; (student, cycle) on rollover records; one pending correction per attendance record; one live award per student and scholarship; one reminder per invoice and due date. Exclusion constraints stop teacher, classroom and room double booking. `CHECK` constraints cover amounts, scores, date ranges and status values. Rows older than a rule are exempted through `legacy_*` or `conflict_exempt` flags. Diagram source: [schema.dbml](schema.dbml).
 
 ## 11. Flyway migration inventory
 
-46 migrations; all applied to an empty PostgreSQL 16 database on 30 November 2026.
+59 migrations. On 30 November 2026 all applied to an empty PostgreSQL 16 database, and V47 onward applied on top of a V46 database holding deliberately bad rows (`MigrationUpgradeTest`, through V59).
 
 | Version | Change |
 | --- | --- |
@@ -775,41 +1293,72 @@ Unique rules: user, teacher, student and guardian email; subject code; profile `
 | V44 | add students.status |
 | V45 | create conversations and messages |
 | V46 | create announcements |
+| V47 | finance integrity: paid and adjustment totals, reversals, idempotency, cancellation, `invoice_adjustments`, `data_migration_notes` |
+| V48 | grade, check-in, term and timetable rules; `CHECK` constraints; indexes; `btree_gist` extension |
+| V49 | `users.token_version`, `password_changed_at` |
+| V50 | classroom on grades and attendance, `rollover_records`, `email_outbox` |
+| V51 | `academic_years`, `terms.academic_year_id`, student numbers (existing students numbered in id order) and `admission_date`, status check, emergency contacts, status, classroom and homeroom history (current assignments backfilled), `admission_applications` |
+| V52 | `timetable_exceptions`, `rooms`, `exam_sessions` with overlap constraints |
+| V53 | grade `status`, publication fields, stored letter and points (existing grades become `PUBLISHED` with the letter they already showed), `grading_scales`, `grade_bands`, `assessment_weights`, `grade_history` |
+| V54 | `attendance_policy` (one seeded row), `attendance_history`, `attendance_corrections`, `attendance_alerts` |
+| V55 | `scholarships`, `student_scholarships`, `installments`, `payment_reminders`, payment date and reference indexes |
+| V56 | `users` suspension columns, `audit_log`, `school_settings` (one seeded row) |
+| V57 | assignment `status`, `published_at`, `max_score` (existing rows PUBLISHED); submission review columns; `submission_attempts`; `attachments` |
+| V58 | `notification_preferences`, unread notification index |
+| V59 | indexes for foreign keys that are searched or checked on delete |
 
-V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V47 onward.
+V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V60 onward.
+
+**Before applying V47–V59 to a database with data:** take a backup. The database user needs permission to create the `btree_gist` extension. Afterwards review `SELECT * FROM data_migration_notes;`. Older grades and attendance receive the student's classroom as it is at migration time.
 
 ## 12. Redis usage
 
 | Key | Value | TTL | Purpose |
 | --- | --- | --- | --- |
-| `refresh_token:<hash>` | user ID | 7 days | Active refresh tokens |
-| `password_reset_token:<hash>` | user ID | 15 minutes | Pending password resets |
+| `refresh_token:<hash>` | user ID | 7 days | Active refresh tokens, consumed atomically |
+| `user_sessions:<user ID>` | set of token hashes | 7 days | Sign out everywhere |
+| `session:<session ID>` | user, token hash, times, address, browser | 7 days | Session list |
+| `user_session_ids:<user ID>` | set of session IDs | 7 days | A user's sessions |
+| `revoked_session:<session ID>` | flag | 7 days | Refuses tokens of an ended session |
+| `password_reset_token:<hash>` | user ID | 15 minutes | Pending password resets, consumed atomically |
+| `rate:login:account:<email hash>:<address>` | failed attempts | 15 minutes | 5 per account and address |
+| `rate:login:address:<address>` | failed attempts | 15 minutes | 30 per address |
+| `rate:forgot:address:<address>`, `rate:forgot:account:<email hash>` | requests | 1 hour | 10 per address, 3 per account |
+| `rate:reset:address:<address>` | requests | 1 hour | 10 per address |
 
-No caching or rate limiting. No explicit handling for a Redis outage. Local Redis has no password.
+No caching. A Redis outage makes sign-in and refresh fail; signed-in requests keep working, and an ended session's access token is then accepted until it expires. Local Redis has no password; Compose publishes it on `127.0.0.1` only.
 
 ## 13. Scheduled jobs
 
-| Job | Schedule (server time zone) | Behaviour | Failure and duplication |
+| Job | Schedule (`app.time-zone`) | Behaviour | Duplication protection |
 | --- | --- | --- | --- |
-| `OverdueInvoiceScheduler` | 01:00 daily | Marks past-due `UNPAID`/`PARTIALLY_PAID` invoices `OVERDUE`, notifies student and guardians | No lock or transaction; partial payment can re-trigger |
-| `FeeInvoiceGenerationScheduler` | 02:00 daily | Creates missing invoices for the current term | Check-then-insert; no database uniqueness |
+| `OverdueInvoiceScheduler` | 01:00 daily | Marks past-due invoices `OVERDUE`, notifies once | Advisory lock, transaction, `overdue_notified_at` |
+| `FeeInvoiceGenerationScheduler` | 02:00 daily | Creates missing invoices for the current term and applies scholarships | Advisory lock and unique index |
+| `PaymentReminders` | 07:30 daily | Reminds before an invoice or installment is due | Advisory lock and unique row per invoice and due date |
+| `EmailOutboxScheduler` | every 30 s | Sends queued email; retries after 1, 4, 16, 64 minutes (max 6 h) | Row locks (`SKIP LOCKED`) with a 5-minute lease; delivery is at-least-once |
+
+`app.scheduling.enabled=false` switches all jobs off.
 
 ## 14. Authentication and security
 
-- Stateless bearer JWT (HMAC). CSRF is disabled, appropriate because no cookies authenticate requests.
+- Stateless bearer JWT (HMAC) with a unique ID and token version. CSRF is disabled, appropriate because no cookies authenticate requests.
+- Every request re-checks that the account exists, is enabled, has the same token version and that its session was not ended.
+- Changes are recorded in the audit log without request bodies.
 - BCrypt password hashing. Refresh and reset tokens stored only as hashes.
-- Public: four auth routes plus Swagger and OpenAPI. `/api/users/**` is ADMIN except `/api/users/me/**`.
-- Admin account created at startup from `admin.seed.*` if absent.
-- No CORS configuration, rate limiting, account suspension or session management.
-- Open defects: C1–C3, H1–H7, L1, L2 in [docs/AUDIT.md](docs/AUDIT.md).
+- Rate limits on login, forgot and reset password (section 12). They use the socket address; behind a reverse proxy, configure forwarded headers or all users share one limit.
+- Public: four auth routes, plus Swagger and OpenAPI outside the `prod` profile (there they are off unless `PUBLIC_API_DOCS=true`). `/api/users/**` is ADMIN except `/api/users/me/**`.
+- The first admin is created from `admin.seed.*` only when both are set; the password needs at least 8 characters.
+- Not built: CORS configuration, two-factor sign-in.
 
 ## 15. File storage and PDF generation
 
-No file uploads or storage. Report cards are generated in memory with OpenPDF using Helvetica; Khmer text is not supported.
+Assignment and submission files are stored in `app.files.directory` (default `./data/uploads`; `/data/uploads` volume in Docker) under random names; the database keeps the original name, type and size. Types are limited, the first bytes must match the extension, text must contain no null bytes, and files are only served through authenticated endpoints as downloads. A file is removed if its transaction fails or after its deletion commits. There is no virus scanning, and the directory must be backed up with the database. A single application instance is assumed unless the directory is shared.
+
+Report cards, transcripts, receipts and statements are generated in memory with OpenPDF using Helvetica; Khmer text is not supported. CSV exports are UTF-8 with a byte order mark, and text starting like a spreadsheet formula is prefixed with an apostrophe. Imports accept UTF-8 CSV only (`multipart/form-data`, field `file`), remove that apostrophe again, and reject malformed quoting. A rejected import returns 422 with row numbers as a spreadsheet shows them. Excel files are not read because Apache POI was not available to the build; spreadsheet programs can save as "CSV UTF-8".
 
 ## 16. Error handling and validation
 
-`GlobalExceptionHandler` maps domain exceptions, authentication, access denial and bean validation. A catch-all returns 500 **without logging**. Malformed requests and database constraint violations currently fall into that catch-all (M1, M2). Filter-level 401 and 403 responses come from `RestAuthenticationEntryPoint` and `RestAccessDeniedHandler`.
+`GlobalExceptionHandler` maps domain exceptions, authentication, access denial, validation, malformed requests, unknown routes (404), wrong method (405), media type (415), database rule violations (409 or 400) and throttling (429). Unexpected errors are logged with the request ID and answered with a generic 500. Every log line carries the request ID. Filter-level 401 and 403 responses come from `RestAuthenticationEntryPoint` and `RestAccessDeniedHandler`.
 
 ## 17. Environment variables
 
@@ -825,27 +1374,49 @@ No file uploads or storage. Report cards are generated in memory with OpenPDF us
 | `MAIL_SMTP_PORT` | Mailpit SMTP port | No (1025) | `1025` | Local |
 | `MAIL_UI_PORT` | Mailpit web port | No (8025) | `8025` | Local |
 
-Application properties (secrets go in the ignored `application-local.properties`):
+Docker `app` profile only (also in `.env`):
+
+| Name | Purpose | Required |
+| --- | --- | --- |
+| `JWT_SECRET` | Token signing key (`openssl rand -base64 48`) | Yes |
+| `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | First administrator | First start only |
+| `PUBLIC_API_DOCS` | Publish Swagger | No (false) |
+| `GRADES_INITIAL_STATUS`, `FINANCE_REMINDER_DAYS_BEFORE` | Grade review, reminder timing | No (PUBLISHED, 3) |
+| `FILES_DIR`, `FILES_MAX_SIZE`, `FILES_MAX_REQUEST_SIZE` | Uploads | No |
+| `APP_PORT`, `APP_TIME_ZONE` | Host port, school time zone | No (8080, Asia/Phnom_Penh) |
+
+`prod` profile outside Compose: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `JWT_SECRET`, `MAIL_HOST` are required; `REDIS_PORT`, `REDIS_PASSWORD`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS`, `MAIL_FROM`, `CHECKIN_ALLOWED_NETWORKS` are optional.
+
+Application properties (local secrets go in the ignored `application-local.properties`):
 
 | Property | Purpose | Default |
 | --- | --- | --- |
 | `spring.datasource.url`, `.username`, `.password` | Database | none, required |
 | `jwt.secret` | Signing key, at least 256 bits | none, required |
-| `admin.seed.email`, `admin.seed.password` | First administrator | none, required |
+| `admin.seed.email`, `admin.seed.password` | First administrator | blank (no admin created) |
 | `jwt.access-token-expiration-ms` | Access lifetime | 900000 |
 | `jwt.refresh-token-expiration-ms` | Refresh lifetime | 604800000 |
 | `password-reset.token-expiration-ms` | Reset lifetime | 900000 |
 | `spring.data.redis.host`, `.port` | Redis | localhost, 6379 |
 | `spring.mail.host`, `.port` | SMTP | localhost, 1025 |
 | `app.mail.from-address` | Sender | no-reply@school.local |
+| `app.mail.outbox.poll-interval-ms`, `.max-attempts`, `.batch-size` | Email queue | 30000, 5, 20 |
+| `app.rate-limit.*` | Throttling (`enabled`, limits, windows) | see section 12 |
+| `app.security.teacher-scope` | `CLASSROOM` or `SUBJECT` | CLASSROOM |
+| `app.grades.initial-status` (`GRADES_INITIAL_STATUS`) | `PUBLISHED`, or `DRAFT` to make review compulsory | PUBLISHED |
+| `app.finance.reminder-days-before` (`FINANCE_REMINDER_DAYS_BEFORE`) | Days before a due date that reminders go out | 3 |
+| `app.files.directory` (`FILES_DIR`) | Where uploads are stored | `./data/uploads` |
+| `app.files.max-size` (`FILES_MAX_SIZE`), `FILES_MAX_REQUEST_SIZE` | Largest file and request | 5MB, 6MB |
+| `app.time-zone` | School time zone | server zone |
+| `app.scheduling.enabled` | Scheduled jobs | true |
 | `app.checkin.allowed-networks` | Allowed CIDR blocks | loopback only |
 
 ## 18. Local development instructions
 
 ```bash
-# first time only: these overwrite existing files
-cp .env.example .env
-cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+# first time only; -n keeps files you already have
+cp -n .env.example .env
+cp -n src/main/resources/application-local.properties.example src/main/resources/application-local.properties
 # edit both; match the database port to DB_PORT
 docker compose up -d
 ./mvnw spring-boot:run
@@ -853,59 +1424,123 @@ docker compose up -d
 
 Swagger UI: `http://localhost:8080/swagger-ui/index.html` · OpenAPI: `/v3/api-docs` · Mailpit: `http://localhost:8025`
 
+The `local` profile is the default when no profile is chosen.
+
+**Demo data:** with a local application running, `python3 scripts/demo_data.py` creates a small fictional school through the API. It takes `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `DEMO_PASSWORD` from the environment, has no built-in password, writes only to `localhost` and stops if the demo data already exists. See [README.md](README.md).
+
 ## 19. Docker configuration
 
-Compose runs PostgreSQL 16, Redis 7 (both with health checks and volumes) and Mailpit (`latest` tag). Ports are published on all host interfaces. There is no application Dockerfile or production Compose file.
+- `docker compose up -d` runs PostgreSQL 16, Redis 7 (health checks and volumes) and Mailpit (`latest` tag), published on `127.0.0.1` only.
+- `docker compose --profile app up --build` also builds and runs the application with the `prod` profile.
+- `Dockerfile`: Maven build stage, Java 17 runtime, non-root user.
+- CI (`.github/workflows/ci.yml`): `mvn clean verify`, image build without push, dependency review on pull requests; Dependabot configured.
+
+`docker compose config` validates. **The image build, the Compose application service and the CI workflow have not been run** (no Docker daemon was available).
 
 ## 20. Testing and verified results
 
-| Item | Status on 30 November 2026 |
+| Item | Result on 30 November 2026 |
 | --- | --- |
-| Maven compile | Not run (dependencies unavailable) |
-| Unit and integration tests | Not run |
-| Tests present | 331 test methods in 41 files; 13 methods in 5 classes need Docker |
-| Older reports in `target/` (23 October) | 283 tests, 0 failures; stale |
-| Application start on clean database | Passed (IDE-compiled classes, Java 21) |
-| Defect probes against running app | 34 run, 33 reproduced |
+| Baseline before changes (developer machine) | 41 classes, 340 tests, 0 failures |
+| After Phase 1: `mvn -o clean test` | 52 classes, 430 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 2: `mvn -o clean test` | 59 classes, 461 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 3: `mvn -o clean test` | 63 classes, 480 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 4, first part: `mvn -o clean test` | 64 classes, 489 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 4, second part: `mvn -o clean test` | 65 classes, 497 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 4, third part: `mvn -o clean test` | 66 classes, 504 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 4, last part: `mvn -o clean test` | 68 classes, 519 tests, 0 failures, 0 errors, 0 skipped |
+| After Phase 5 (partial): `mvn -o clean test` | 69 classes, 522 tests, 0 failures, 0 errors, 0 skipped |
+| Structured logging | `InputLimitsApiTest` run with the production log format printed ECS JSON lines carrying `requestId` |
+| After Phase 6 changes: `mvn -o clean test` | 69 classes, **522 tests, 0 failures, 0 errors, 0 skipped** |
+| Demo data script | Run twice against a test application: first run created the data, second changed nothing |
+| Diagrams | Relationships checked against database keys; rendering not checked |
+| Environment | Build environment: Java 21 compiling for Java 17, PostgreSQL 16, Redis 7, supplied through `TEST_DB_URL` and `TEST_REDIS_*` |
+| Migrations | Clean install and upgrade from V46 (through V59) verified |
+| `mvn verify` (packaging) | **Not run**: `maven-jar-plugin` was not in the offline cache |
+| Docker image, Compose app, CI | **Not run** |
 | Coverage | Not measured; JaCoCo not configured |
 
-Baseline command (Docker running):
+Integration tests use their own throwaway databases and Redis database 15, never the development data. By default they start Testcontainers (Docker needed):
 
 ```bash
-./mvnw -Dmaven.repo.local="$PWD/.m2-local" -Dmaven.test.failure.ignore=true clean test
+./mvnw clean verify
 ```
 
 ## 21. Performance improvements
 
-None made yet. Candidates (not measured): missing foreign-key indexes, unbounded page size, per-row queries in several jobs and dashboards.
+Indexes on foreign keys and common filters (V48, V50); grouped queries replace per-row queries in reports, the teacher dashboard and rollover checks; batch fetch size 50; page size capped at 100. Financial reports load the matching rows and total them in the application; the outstanding report pages the result afterwards. Nothing was benchmarked.
 
 ## 22. Implementation changelog
 
 | Date | Change |
 | --- | --- |
+| 30 Nov 2026 | Phase 6: Swagger groups and operation summaries, `scripts/demo_data.py`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/SWAGGER_SCREENSHOTS.md`. |
+| 30 Nov 2026 | Phase 5, first part: text and password length limits (an over-long password returned 500 and now returns 400), foreign-key indexes (V59). No new dependencies or settings. |
+| 30 Nov 2026 | Phase 4, last part: student and teacher CSV import (check-only mode, row-level errors) and export. No migration, new dependency or setting. |
+| 30 Nov 2026 | Phase 4, third part: unread notifications and mark-all-read, per-category preferences, email delivery status and retry, unified calendar, role dashboards. Migration V58; no new dependencies or settings. |
+| 30 Nov 2026 | Phase 4, second part: assignment drafts and publishing, maximum score, feedback, return and resubmission with kept attempts, private file attachments. Migration V57; no new dependencies. New settings: `FILES_DIR`, `FILES_MAX_SIZE`, `FILES_MAX_REQUEST_SIZE`. **Behaviour changes:** publishing an assignment (including creating one that is not a draft) notifies enrolled students; teachers also see their own assignments outside their current subjects. |
+| 30 Nov 2026 | Phase 4, first part: account search, suspension and reactivation, session list and revocation, audit log, school settings and letterheads. Migration V56; no new dependencies or settings. **Behaviour change:** signing out now also stops that session's access token. |
+| 30 Nov 2026 | Phase 3: attendance history, corrections, alert rules, summaries, calendar and CSV export; scholarships and discounts, installment plans, PDF receipts and statements, outstanding, collection and revenue reports, payment reference lookup, reminders. Migrations V54–V55; no new dependencies. New settings: `FINANCE_REMINDER_DAYS_BEFORE`. **Behaviour changes:** absences now notify parents (switchable); an invoice with an installment plan cannot have its due date or amount edited; generated invoices receive active scholarships. |
+| 30 Nov 2026 | Phase 2: academic years and closure, admissions, student numbers, emergency contacts, lifecycle and homeroom history, lesson changes and substitutes, exam rooms and sessions, grading scales, weights, review workflow, history and transcripts. Migrations V51–V53. **Breaking:** correcting a published grade needs `reason`; published grades cannot be deleted (return them first); report cards, class performance and student dashboards use published grades and skip legacy duplicates; students with history, and teachers or classrooms recorded in history, cannot be deleted. |
+| 30 Nov 2026 | Phase 1: fixed C1–C5, H1–H12, M1–M18 and most Low findings plus N1 (conversations could not be started). Migrations V47–V50. 4 new endpoints (cancel, adjustments ×2, reversal). New: `prod` profile, Dockerfile, CI, request IDs, email queue, rate limiting. Breaking: stricter authorization and validation, page size limit, attendance-summary response has more fields, everyone must sign in again. |
 | 30 Nov 2026 | Audit only. Added `docs/AUDIT.md`, rebuilt this summary, ignored `.m2-local/`. No source, test, migration or API change. No breaking changes. |
 | Earlier | Previous summary reviewed `main` at `26a647b` (same source as current `development`; only the summary differed). |
 
 ## 23. Known limitations
 
-Single school; server time zone; hard-coded grading scale; text-only submissions; no history of classroom membership; reports reflect current classrooms; email not retried; Helvetica-only PDF. Open defects are listed with severity in [docs/AUDIT.md](docs/AUDIT.md).
+- Single school. One time zone.
+- Attendance alerts are not withdrawn when a record is corrected, and each threshold alerts once a term. Excused absences do not count towards it.
+- Scholarships apply when fee invoices are generated or when requested; awarding or revoking one does not change existing invoices by itself.
+- The outstanding report shows balances as they are today, not as of a past date.
+- Receipts, statements and report documents show the school name; JSON and CSV reports carry no currency.
+- The audit log grows without limit, records the socket address (see forwarded headers above) and does not record failed sign-in attempts refused by the rate limit before a controller.
+- Sessions started before this change are not listed until their next refresh.
+- CSV import covers students and teachers only, creates new records only (no updates), and reads CSV, not .xlsx. Exports include personal data: share the files carefully.
+- Calendar and dashboard filter some lists in memory; this suits one school. Exam sessions are visible to every teacher, as before.
+- Uploaded files are not scanned for viruses; Office files are only checked for the ZIP signature. Assignment scores do not feed the gradebook.
+- Changing a subject's credits also changes past GPAs. Changing a scale or weights of an open year recalculates transcript results; letters already published on individual grades do not change. Terms without an academic year follow the default scale.
+- Editing the weekly timetable does not check it against one-off lesson changes, and lesson changes do not check exam sessions or invigilation.
+- Admissions have no public application form.
+- Classroom history before V50 is approximated. Legacy duplicate grades are left out of averages.
+- Rollover cycle is the calendar year and is separate from academic-year closure.
+- Email delivery is at-least-once.
+- PDF uses Helvetica, so Khmer text does not render.
+- A jar built on a developer machine includes that machine's `application-local.properties`; the Docker build excludes it.
+- New databases still receive the old sample rows (L11).
+- No health or metrics endpoints (Actuator could not be downloaded).
+- Open items are listed in [docs/AUDIT.md](docs/AUDIT.md), section 6.
 
 ## 24. Manual setup requirements
 
-- Create `.env` and `application-local.properties` with your own values.
-- Generate a long random `jwt.secret`; change the seeded admin password.
-- Set `app.checkin.allowed-networks` to the school's real network.
-- Configure real SMTP outside local development.
-- No credential rotation is indicated by the Git history check performed.
+1. Back up the database, then start the application to apply V47–V59; review `data_migration_notes`.
+2. Create `.env` and `application-local.properties` if you do not have them (do not overwrite existing ones).
+3. Give teachers a timetable slot or homeroom, otherwise they see no students.
+4. Use a long random `jwt.secret`; change any weak or shared admin password.
+5. Set `app.checkin.allowed-networks` to the school's real network; configure real SMTP outside local development.
+6. `git rm --cached .DS_Store`
+7. Run `./mvnw clean verify` with Docker running, and `docker compose --profile app up --build`.
+8. For health checks, download Actuator once (`org.springframework.boot:spring-boot-starter-actuator`) so it can be added.
+9. On GitHub, enable the dependency graph for the dependency-review job.
+
+No credential rotation is indicated by the Git history check performed during the audit.
 
 ## 25. Remaining improvements
 
-- [ ] Phase 1: baseline, then defects C1–C5, H1–H12, M1–M18
-- [ ] Phase 2: academic years, admission and lifecycle, timetable, exams, grading workflow, history
-- [ ] Phase 3: attendance corrections and reports; adjustments, reversals, receipts, financial reports
-- [ ] Phase 4: audit log, settings, bulk operations, assignments, notifications, dashboards
-- [ ] Phase 5: architecture, security, database, Redis, jobs, tests, Docker, CI, observability
-- [ ] Phase 6: Swagger, Postman, demo data, README, diagrams, ERD
+- [x] Phase 1: baseline and audit findings (open: L8, L11, L12 parts)
+- [x] Phase 2: academic years, admission and lifecycle, timetable exceptions, exams, grading workflow, history
+- [x] Phase 3: attendance corrections and reports; installments, receipts, statements, financial reports
+- [x] Phase 4: account control and administration, assignment workflow, notifications and calendar, CSV import and export
+  - [x] Suspension, sessions, audit log, school settings
+  - [x] Assignments: drafts, feedback, resubmission, private attachments
+  - [x] Notification preferences and unread counts, calendar, dashboards
+  - [x] CSV import and export for students and teachers
+- [ ] Phase 5  ← **partly done**
+  - [x] Input length and password limits, foreign-key indexes, structured log check; review of job locking, Redis expiry, pagination bounds and layering
+  - [ ] Actuator health and metrics (blocked: library not downloadable in the build environment)
+  - [ ] Packaging (`mvn verify`), Docker image and CI run (blocked: no Docker daemon, missing packaging plugin)
+- [ ] Phase 6  ← **partly done**
+  - [x] Readable Swagger groups and a summary on every operation, demo data script, README, diagrams, screenshot checklist
+  - [ ] Check the Mermaid diagrams render (view them on GitHub) and take the screenshots
 
 ## 26. Intentionally excluded features
 
@@ -913,6 +1548,6 @@ Frontend, microservices, message brokers, Elasticsearch, Kubernetes, event sourc
 
 ## 27. Portfolio demonstration instructions
 
-Not portfolio-ready until the Critical and High findings are fixed. Then: sign in as the seeded admin → create and activate a term → assign subjects and create accounts → enroll students → build a timetable → record attendance and grades → download a report card → issue an invoice and record payments → show dashboards and reports.
+Sign in as the seeded admin → create an academic year and term → review and enroll an applicant → assign subjects and create accounts → build a timetable → enroll students → record attendance → save draft grades, submit and publish them → download a report card and transcript → schedule an exam and a substitute → correct an attendance record → award a scholarship, issue an invoice, split it into installments, record a payment, print the receipt and reverse it → show the dashboards and reports.
 
-Related: [Audit](docs/AUDIT.md) · [Postman collection](postman/school-management-system.postman_collection.json) (154 requests, covering all 141 operations) · [Check-in details](docs/CHECKIN_CHECKOUT.md) · [Fees and payments](docs/FEE_AND_PAYMENT.md) · [Email](docs/EMAIL.md) · [Role planning note](docs/ROLE_AUTH.md)
+Related: [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database diagram](docs/DATABASE.md) · [Screenshot checklist](docs/SWAGGER_SCREENSHOTS.md) · [Audit](docs/AUDIT.md) · [Postman collection](postman/school-management-system.postman_collection.json) (292 requests) · [Check-in details](docs/CHECKIN_CHECKOUT.md) · [Fees and payments](docs/FEE_AND_PAYMENT.md) · [Email](docs/EMAIL.md) · [Role planning note](docs/ROLE_AUTH.md)

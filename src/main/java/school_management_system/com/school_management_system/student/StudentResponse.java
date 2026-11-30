@@ -14,4 +14,6 @@ public class StudentResponse {
     private String phoneNumber;
     private ClassRoomSummary classRoom;
     private StudentStatus status;
+    private String studentNumber;
+    private LocalDate admissionDate;
 }

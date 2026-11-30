@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.subject;
 
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,21 +26,25 @@ public class SubjectController {
         this.subjectService = subjectService;
     }
 
+    @Operation(summary = "Create subject")
     @PostMapping
     public SubjectResponse create(@Valid @RequestBody SubjectRequest request) {
         return subjectService.create(request);
     }
 
+    @Operation(summary = "Subjects not yet enrolled this term")
     @GetMapping("/available")
     public List<SubjectResponse> getAvailable() {
         return subjectService.getAvailableForCurrentStudent();
     }
 
+    @Operation(summary = "View one subject")
     @GetMapping("/{id}")
     public SubjectResponse getById(@PathVariable Long id) {
         return subjectService.getById(id);
     }
 
+    @Operation(summary = "List subjects")
     @GetMapping
     public PageResponse<SubjectResponse> getAll(
             @RequestParam(defaultValue = "1") int page,
@@ -47,11 +52,13 @@ public class SubjectController {
         return subjectService.getAll(page, size);
     }
 
+    @Operation(summary = "Replace subject")
     @PutMapping("/{id}")
     public SubjectResponse update(@PathVariable Long id, @Valid @RequestBody SubjectRequest request) {
         return subjectService.update(id, request);
     }
 
+    @Operation(summary = "Delete subject (hard delete)")
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         subjectService.delete(id);

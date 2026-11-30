@@ -4,11 +4,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import school_management_system.com.school_management_system.common.response.ListOrder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
 import school_management_system.com.school_management_system.term.NoCurrentTermException;
@@ -35,6 +38,7 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     @Override
+    @Transactional
     public SubjectResponse create(SubjectRequest request) {
         Subject subject = new Subject();
         subject.setName(request.getName());
@@ -46,6 +50,7 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public SubjectResponse getById(Long id) {
         Subject subject = subjectRepository.findById(id)
                 .orElseThrow(() -> new SubjectNotFoundException(id));
@@ -53,13 +58,15 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<SubjectResponse> getAll(int page, int size) {
-        Page<Subject> subjectPage = subjectRepository.findAll(PageRequest.of(page - 1, size));
+        Page<Subject> subjectPage = subjectRepository.findAll(Paging.of(page, size, Sort.by("id")));
         Page<SubjectResponse> responsePage = subjectPage.map(this::toResponse);
         return PageResponse.from(responsePage);
     }
 
     @Override
+    @Transactional
     public SubjectResponse update(Long id, SubjectRequest request) {
         Subject subject = subjectRepository.findById(id)
                 .orElseThrow(() -> new SubjectNotFoundException(id));
@@ -73,11 +80,13 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         subjectRepository.deleteById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SubjectResponse> getAvailableForCurrentStudent() {
         Term currentTerm = termRepository.findByCurrentTrue()
                 .orElseThrow(NoCurrentTermException::new);
@@ -91,6 +100,7 @@ public class SubjectServiceImpl implements SubjectService {
         return subjectRepository.findAll().stream()
                 .filter(subject -> !enrolledSubjectIds.contains(subject.getId()))
                 .map(this::toResponse)
+                .sorted(ListOrder.by(SubjectResponse::getName, SubjectResponse::getId))
                 .toList();
     }
 

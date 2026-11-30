@@ -23,6 +23,13 @@ Evidence labels below: **R** = reproduced against the running application. **C**
 
 Severity: **Critical** = money or records can be corrupted or crossed between users. **High** = security or integrity failure with realistic impact. **Medium** = wrong behaviour in narrower cases. **Low** = quality or hardening.
 
+### Found after the audit
+
+| Item | Status | What changed | Regression tests |
+| --- | --- | --- | --- |
+| A chosen password over 72 bytes returned a server error | VERIFIED | Limit checked by `@FitsPasswordHash` wherever a password is chosen | InputLimitsApiTest |
+| Over-long text reached the database before being refused | VERIFIED | Length limits on request fields | InputLimitsApiTest |
+
 ### Critical
 
 | ID | Finding | Evidence | Proposed fix |
@@ -127,3 +134,90 @@ Run once from the project folder, with Docker Desktop running so the integration
 ```
 
 This records a real baseline in `target/surefire-reports` and puts the libraries in `.m2-local/` (ignored by Git), so later changes can be compiled and tested.
+
+---
+
+## 6. Resolution status
+
+The findings above are kept as originally written. This section records what happened to each.
+
+**Verification run (30 November 2026, build environment):** `mvn clean test`, Java 21 compiling for Java 17, PostgreSQL 16, Redis 7: **52 test classes, 430 tests, 0 failures, 0 errors, 0 skipped.** Packaging (`mvn verify`), the Docker image, Compose start-up and the CI workflow were **not** run. Re-run after Phase 2, which touched grading, reports and student lifecycle: **59 classes, 461 tests, 0 failures, 0 errors, 0 skipped.** Re-run after Phase 3, which touched attendance, invoices and payments: **63 classes, 480 tests, 0 failures, 0 errors, 0 skipped.**
+
+Status meanings: **VERIFIED** = fixed and covered by a passing test. **FIXED** = changed, compiled, full suite passes, but no test proves this particular point. **BLOCKED** = needs something that was not available. **DEFERRED** = deliberately left, with the reason.
+
+Package names are relative to the base package. Test names are methods in the listed class.
+
+### Critical
+
+| ID | Status | What changed | Main files | Migration | Regression tests | Remaining limitation |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | VERIFIED | The stored grade is authorised first; a grade cannot move to another enrollment | `grade/GradeServiceImpl`, `common/security/TeacherRecordPolicy` | — | AccessScopeApiTest `c1_*` | — |
+| C2 | VERIFIED | Same rule for attendance | `attendance/AttendanceServiceImpl` | — | AccessScopeApiTest `c2_*` | — |
+| C3 | VERIFIED | Ownership of the stored assignment is checked | `assignment/AssignmentServiceImpl` | — | AccessScopeApiTest `c3_*` | — |
+| C4 | VERIFIED | Invoice row is locked while paying; optional idempotency key; database check on paid amount | `invoice/PaymentServiceImpl`, `InvoiceRepository` | V47 | FinanceIntegrityApiTest `c4_*` | Old overpaid invoices are flagged `legacy_overpaid` for manual reversal |
+| C5 | VERIFIED | Student and amount are frozen once money is recorded; adjustments and reversals correct mistakes | `invoice/InvoiceServiceImpl`, `InvoiceAdjustment`, `ReversalRequest` | V47 | FinanceIntegrityApiTest `c5_*` | — |
+
+### High
+
+| ID | Status | What changed | Main files | Migration | Regression tests | Remaining limitation |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 | VERIFIED | Finance reads limited to admin, the student and linked parents | `invoice/InvoiceAccessPolicy`, services | — | FinanceIntegrityApiTest `h1_*` | — |
+| H2 | VERIFIED | Submission requires an active enrollment | `assignment/SubmissionServiceImpl` | — | AccessScopeApiTest `h2_*` | — |
+| H3 | VERIFIED | Refresh token consumed atomically | `auth/RedisRefreshTokenStore`, `AuthServiceImpl` | — | AuthSecurityApiTest `h3_*` | Reuse of an old token is rejected but does not sign out the whole account |
+| H4 | VERIFIED | Every token has a unique ID | `auth/JwtService` | — | AuthSecurityApiTest `h4_*` | — |
+| H5 | VERIFIED | Password change or reset raises the token version and removes all sessions | `auth/*`, `user/UserAccountServiceImpl` | V49 | AuthSecurityApiTest `h5_*` | Everyone signed in before this release must sign in again |
+| H6 | VERIFIED | `enabled` and token version checked on every request and on refresh | `auth/JwtAuthenticationFilter` | V49 | AuthSecurityApiTest `h6_*` | No endpoint disables an account yet (planned, Phase 4) |
+| H7 | VERIFIED | Redis counters on login, forgot and reset password; 429 with Retry-After | `auth/AuthThrottle` | — | AuthSecurityApiTest `h7_*` | Uses the socket address; behind a proxy all users share one address until forwarded headers are configured |
+| H8 | VERIFIED | Room conflicts rejected in code and by database constraint | `timetable/TimetableServiceImpl` | V48 | ConcurrentBookingApiTest `h8_*` | Rooms are free text; old overlaps are flagged `conflict_exempt` |
+| H9 | VERIFIED | Exclusion constraints per teacher and classroom | same | V48 | ConcurrentBookingApiTest `h8_h9_*`, `h9_*` | same |
+| H10 | VERIFIED | Unique open check-in per person | `checkin/*` | V48 | ConcurrentBookingApiTest `h10_*` | — |
+| H11 | VERIFIED | Single current term enforced; activation locked | `term/*` | V48 | ConcurrentBookingApiTest `h11_*` | — |
+| H12 | VERIFIED | Unexpected errors logged with a request ID that is also returned | `common/exception/GlobalExceptionHandler`, `common/logging` | — | ApiErrorHandlingTest `h12_*` | — |
+
+### Medium
+
+| ID | Status | What changed | Main files | Migration | Regression tests | Remaining limitation |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 | VERIFIED | Bad requests answer 400, 404, 405 or 415 | `GlobalExceptionHandler` | — | ApiErrorHandlingTest `m1_*` | — |
+| M2 | VERIFIED | Constraint violations answer 409 or 400; length limits on requests | `common/exception/DatabaseViolation`, DTOs | — | ApiErrorHandlingTest `m2_*` | — |
+| M3 | VERIFIED | One grade per enrollment, exam type and date | `grade/*` | V48 | ConcurrentBookingApiTest `m3_*` | Old duplicates stay, flagged, and still count in averages |
+| M4 | VERIFIED | Future, holiday and out-of-term attendance rejected | `attendance/AttendanceServiceImpl` | — | AttendanceDateApiTest `m4_*` | Existing invalid rows are untouched |
+| M5 | VERIFIED | Capacity enforced under a classroom lock; cannot shrink below headcount | `student`, `classroom` services | — | YearEndApiTest `m5_*` | Classes already over capacity stay that way |
+| M6 | VERIFIED | No future payment date; at most 2 decimals | `invoice/PaymentRequest`, service | V47 | FinanceIntegrityApiTest `m6_*` | — |
+| M7 | VERIFIED | Page size 1–100 | `common/response/Paging` | — | ApiErrorHandlingTest `m7_*` | Breaking: larger sizes now answer 400 |
+| M8 | VERIFIED | Partly paid overdue invoice stays overdue; notified once | `invoice/Invoice`, scheduler | V47 | FinanceIntegrityApiTest `m8_*` | — |
+| M9 | VERIFIED | Job lock and unique index on generated invoices | `invoice/FeeInvoiceGenerationScheduler`, `common/scheduling/JobLocks` | V47 | FinanceIntegrityApiTest `m9_*` | A cancelled generated invoice still counts as billed |
+| M10 | VERIFIED | Cancel endpoint; record kept | `invoice/InvoiceController` | V47 | FinanceIntegrityApiTest `m10_*` | — |
+| M11 | VERIFIED | In-app notice first; email queued and retried | `notification/EmailOutbox*`, listeners | V50 | EmailDeliveryApiTest `m11_*` | Delivery is at-least-once: a crash after sending can repeat an email |
+| M12 | VERIFIED | Grades and attendance remember the classroom | `grade`, `attendance`, `report` | V50 | YearEndApiTest `m12_*` | Older rows were filled with the classroom at migration time |
+| M13 | VERIFIED | Teachers limited to assigned classes; report cards to homeroom teacher | `common/security`, `report` | — | AccessScopeApiTest `m13_*` | `app.security.teacher-scope=SUBJECT` restores the wider rule |
+| M14 | VERIFIED | Conversation access requires the link to still exist | `messaging/ConversationServiceImpl` | — | AccessScopeApiTest `m14_*` | The remaining side sees a closed conversation (409 on send) |
+| M15 | VERIFIED | One rollover result per student per cycle | `rollover/*` | V50 | YearEndApiTest `m15_*` | Cycle is the calendar year, so December and January runs count as different cycles |
+| M16 | VERIFIED | Unknown account answers 401 | `auth/JwtAuthenticationFilter` | — | AuthSecurityApiTest `m16_*` | The test checks the response, not the log output |
+| M17 | VERIFIED | Same answer either way; email sent off the request thread; token consumed atomically | `auth/*` | — | AuthSecurityApiTest `m17_*` | Response timing was not measured |
+| M18 | VERIFIED | Teachers read only their own students, enrollments and guardians | `student`, `enrollment`, `guardian` services | — | AccessScopeApiTest `m18_*` | A teacher with no timetable slot or homeroom sees no students |
+
+### Low
+
+| ID | Status | What changed or why not | Evidence | Remaining limitation |
+| --- | --- | --- | --- | --- |
+| L1 | VERIFIED | Teacher email and phone hidden from students and parents | AccessScopeApiTest `l1_*` | — |
+| L2 | VERIFIED | `prod` profile with Swagger off; `local` is only the default profile | ProductionProfileTest | Swagger stays public outside `prod` |
+| L3 | VERIFIED | SQL logging and open-in-view off; service methods are transactional | ApiReadSmokeTest (all reads, all roles) | — |
+| L4 | FIXED | Foreign-key and filter indexes (V48, V50) | Migrations apply | Query plans not measured |
+| L5 | VERIFIED | `CHECK` constraints (V48) | MigrationUpgradeTest | `enrollments.term_id` is still nullable because old rows may lack it |
+| L6 | FIXED | Grouped queries replace the per-row ones | Unit tests | Not benchmarked |
+| L7 | FIXED | Stable order with ID tie-breaker; whole lists sorted | Unit tests for paged lists | No dedicated test for whole lists |
+| L8 | DEFERRED | Assessment weighting was added in Phase 2 (V53). Khmer still needs a bundled Unicode font and text shaping that OpenPDF does not provide | `grading/ResultCalculator`, `report/ReportServiceImpl`; tests `ResultCalculatorTest`, `GradingApiTest` | Report cards cannot print Khmer |
+| L9 | FIXED | One `Clock`; `app.time-zone` sets the application zone and job schedules | — | Blank setting still means the server's zone |
+| L10 | VERIFIED | Definition documented: only `PRESENT` counts; each status is returned separately | ReportServiceImplTest | The school may prefer to count `LATE` |
+| L11 | DEFERRED | Applied migrations must not change, and deleting seeded rows could delete data now in use | — | A new database still receives sample rows |
+| L12 | BLOCKED | Added Dockerfile, CI workflow, dependency review; updated project notes. **Actuator** could not be downloaded here. `.DS_Store` is ignored but still tracked | Compose file validates | Image build and CI unverified; run `git rm --cached .DS_Store` |
+| L13 | FIXED | OpenAPI description rewritten | — | — |
+| L14 | FIXED | Grade updates notify; optional timetable fields documented in OpenAPI | GradeNotificationListenerTest | Fields stay optional for non-teaching slots |
+
+### Found during implementation
+
+| ID | Severity | Finding | Status | Fix and test |
+| --- | --- | --- | --- | --- |
+| N1 | High | Starting a parent–teacher conversation always failed: the row was inserted before the required `last_message_at` was set. Present before these changes | VERIFIED | `messaging/ConversationServiceImpl`; AccessScopeApiTest `m14_*` and ApiReadSmokeTest start conversations |

@@ -2,13 +2,15 @@ package school_management_system.com.school_management_system.leave;
 
 import java.time.LocalDateTime;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.notification.NotificationType;
@@ -46,6 +48,7 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse create(LeaveRequestRequest request) {
         if (request.getEndDate().isBefore(request.getStartDate())) {
             throw new InvalidLeaveDateRangeException("endDate cannot be before startDate");
@@ -71,8 +74,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<LeaveRequestResponse> getMine(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by("id"));
         Page<LeaveRequest> leaveRequestPage = currentUserProvider.isStudent()
                 ? leaveRequestRepository.findByStudent_Id(currentUserProvider.getOwnStudentId(), pageable)
                 : leaveRequestRepository.findByTeacher_Id(currentUserProvider.getOwnTeacherId(), pageable);
@@ -80,8 +84,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<LeaveRequestResponse> getAll(LeaveRequestStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by("id"));
         Page<LeaveRequest> leaveRequestPage;
         if (currentUserProvider.isTeacher()) {
             Long teacherId = currentUserProvider.getOwnTeacherId();
@@ -97,6 +102,7 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional
     public void cancel(Long id) {
         LeaveRequest leaveRequest = findLeaveRequest(id);
         assertIsOwnRequest(leaveRequest);
@@ -107,11 +113,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse approve(Long id, LeaveRequestDecisionRequest request) {
         return decide(id, LeaveRequestStatus.APPROVED, request, NotificationType.LEAVE_REQUEST_APPROVED);
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse reject(Long id, LeaveRequestDecisionRequest request) {
         return decide(id, LeaveRequestStatus.REJECTED, request, NotificationType.LEAVE_REQUEST_REJECTED);
     }

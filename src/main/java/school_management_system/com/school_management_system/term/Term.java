@@ -1,5 +1,9 @@
 package school_management_system.com.school_management_system.term;
 
+import school_management_system.com.school_management_system.academicyear.AcademicYear;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.FetchType;
 import java.time.LocalDate;
 
 import jakarta.persistence.Column;
@@ -32,4 +36,8 @@ public class Term {
     private boolean current;
 
     private boolean registrationOpen;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academic_year_id")
+    private AcademicYear academicYear;
 }

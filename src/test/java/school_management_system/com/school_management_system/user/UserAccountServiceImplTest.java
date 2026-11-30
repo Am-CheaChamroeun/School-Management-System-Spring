@@ -43,6 +43,9 @@ class UserAccountServiceImplTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private school_management_system.com.school_management_system.auth.RefreshTokenStore refreshTokenStore;
+
     @InjectMocks
     private UserAccountServiceImpl userAccountService;
 

@@ -1,6 +1,8 @@
 package school_management_system.com.school_management_system.auth;
 
+import io.jsonwebtoken.JwtBuilder;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -25,6 +27,8 @@ public class JwtService {
     private static final String TYPE_CLAIM = "type";
     private static final String ACCESS_TYPE = "access";
     private static final String REFRESH_TYPE = "refresh";
+    private static final String VERSION_CLAIM = "ver";
+    private static final String SESSION_CLAIM = "sid";
 
     private final SecretKey signingKey;
     private final long accessTokenExpirationMs;
@@ -57,18 +61,35 @@ public class JwtService {
 
     private String buildToken(UserPrincipal principal, String type, long expirationMs) {
         Date now = new Date();
-        return Jwts.builder()
+        JwtBuilder builder = Jwts.builder()
+                // Unique per token: two issued in the same second are never identical.
+                .id(UUID.randomUUID().toString())
+                .claim(VERSION_CLAIM, principal.getTokenVersion())
                 .subject(principal.getUsername())
                 .claim("userId", principal.getId())
                 .claim(TYPE_CLAIM, type)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
-                .signWith(signingKey)
-                .compact();
+                .signWith(signingKey);
+        if (principal.getSessionId() != null) {
+            builder.claim(SESSION_CLAIM, principal.getSessionId());
+        }
+        return builder.compact();
+    }
+
+    /** Null for tokens issued before sessions existed. */
+    public String extractSessionId(String token) {
+        return parseClaims(token).get(SESSION_CLAIM, String.class);
     }
 
     public String extractEmail(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    /** Tokens issued before versions existed count as version 0. */
+    public int extractTokenVersion(String token) {
+        Integer version = parseClaims(token).get(VERSION_CLAIM, Integer.class);
+        return version == null ? 0 : version;
     }
 
     public boolean isAccessToken(String token) {
