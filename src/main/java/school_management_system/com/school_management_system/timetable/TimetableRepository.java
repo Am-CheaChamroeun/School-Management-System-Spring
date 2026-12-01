@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.util.List;
 
@@ -25,7 +26,21 @@ public interface TimetableRepository extends JpaRepository<Timetable, Long> {
     @Query("select t from Timetable t where t.dayOfWeek = :day and lower(trim(t.room)) = lower(trim(:room))")
     List<Timetable> findByDayAndRoom(@Param("day") DayOfWeek day, @Param("room") String room);
 
-    boolean existsByClassRoom_IdAndTeacher_Id(Long classRoomId, Long teacherId);
+    /** Is the teacher timetabled for the class on that date? */
+    @Query("""
+            select count(t) > 0 from Timetable t
+            where t.classRoom.id = :classRoomId and t.teacher.id = :teacherId
+              and (t.validFrom is null or t.validFrom <= :date) and (t.validTo is null or t.validTo >= :date)
+            """)
+    boolean teachesClassOn(@Param("classRoomId") Long classRoomId, @Param("teacherId") Long teacherId,
+            @Param("date") LocalDate date);
 
-    boolean existsByClassRoom_IdAndTeacher_IdAndSubject_Id(Long classRoomId, Long teacherId, Long subjectId);
+    /** The same, for one subject. */
+    @Query("""
+            select count(t) > 0 from Timetable t
+            where t.classRoom.id = :classRoomId and t.teacher.id = :teacherId and t.subject.id = :subjectId
+              and (t.validFrom is null or t.validFrom <= :date) and (t.validTo is null or t.validTo >= :date)
+            """)
+    boolean teachesSubjectToClassOn(@Param("classRoomId") Long classRoomId, @Param("teacherId") Long teacherId,
+            @Param("subjectId") Long subjectId, @Param("date") LocalDate date);
 }

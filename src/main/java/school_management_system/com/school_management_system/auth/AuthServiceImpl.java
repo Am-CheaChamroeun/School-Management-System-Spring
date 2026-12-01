@@ -3,17 +3,12 @@ package school_management_system.com.school_management_system.auth;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import school_management_system.com.school_management_system.notification.EmailService;
 import school_management_system.com.school_management_system.user.User;
 import school_management_system.com.school_management_system.user.UserPrincipal;
 import school_management_system.com.school_management_system.user.UserRepository;
@@ -21,16 +16,13 @@ import school_management_system.com.school_management_system.user.UserRepository
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
-
     private final UserRepository userRepository;
     private final RefreshTokenStore refreshTokenStore;
     private final PasswordResetTokenStore passwordResetTokenStore;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final EmailService emailService;
+    private final PasswordResetSender passwordResetSender;
     private final SessionRegistry sessions;
-    private final long passwordResetTokenExpirationMs;
 
     public AuthServiceImpl(
             UserRepository userRepository,
@@ -38,17 +30,15 @@ public class AuthServiceImpl implements AuthService {
             PasswordResetTokenStore passwordResetTokenStore,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            EmailService emailService,
-            SessionRegistry sessions,
-            @Value("${password-reset.token-expiration-ms}") long passwordResetTokenExpirationMs) {
+            PasswordResetSender passwordResetSender,
+            SessionRegistry sessions) {
         this.userRepository = userRepository;
         this.refreshTokenStore = refreshTokenStore;
         this.passwordResetTokenStore = passwordResetTokenStore;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.emailService = emailService;
+        this.passwordResetSender = passwordResetSender;
         this.sessions = sessions;
-        this.passwordResetTokenExpirationMs = passwordResetTokenExpirationMs;
     }
 
     @Override
@@ -104,20 +94,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Async
     public void forgotPassword(ForgotPasswordRequest request) {
-        userRepository.findByEmail(request.email()).filter(User::isEnabled).ifPresent(user -> {
-            String rawToken = UUID.randomUUID().toString();
-            passwordResetTokenStore.store(RefreshTokenHasher.hash(rawToken), user.getId(), passwordResetTokenExpirationMs);
-
-            String subject = "Reset your password";
-            String body = "Use this token to reset your password (valid for "
-                    + (passwordResetTokenExpirationMs / 60000) + " minutes): " + rawToken;
-            try {
-                emailService.send(user.getEmail(), subject, body);
-            } catch (MailException e) {
-                // The exception text can include the message body, so only its type is logged.
-                log.error("Password reset email to user {} failed: {}", user.getId(), e.getClass().getSimpleName());
-            }
-        });
+        userRepository.findByEmail(request.email()).filter(User::isEnabled).ifPresent(passwordResetSender::send);
     }
 
     @Override

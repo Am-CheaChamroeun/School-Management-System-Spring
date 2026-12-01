@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.common.security;
 
+import java.time.LocalDate;
+import java.time.Clock;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,18 +36,21 @@ public class CurrentUserProvider {
     private final GuardianRepository guardianRepository;
     private final TimetableRepository timetableRepository;
     private final TeacherScopeMode teacherScope;
+    private final Clock clock;
 
     public CurrentUserProvider(
             StudentRepository studentRepository,
             TeacherRepository teacherRepository,
             GuardianRepository guardianRepository,
             TimetableRepository timetableRepository,
-            @Value("${app.security.teacher-scope:CLASSROOM}") TeacherScopeMode teacherScope) {
+            @Value("${app.security.teacher-scope:CLASSROOM}") TeacherScopeMode teacherScope,
+            Clock clock) {
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
         this.guardianRepository = guardianRepository;
         this.timetableRepository = timetableRepository;
         this.teacherScope = teacherScope;
+        this.clock = clock;
     }
 
     public UserPrincipal getPrincipal() {
@@ -100,7 +105,7 @@ public class CurrentUserProvider {
             return false;
         }
         return isHomeroomTeacherOf(classRoom) || timetableRepository
-                .existsByClassRoom_IdAndTeacher_IdAndSubject_Id(classRoom.getId(), getOwnTeacherId(), subjectId);
+                .teachesSubjectToClassOn(classRoom.getId(), getOwnTeacherId(), subjectId, LocalDate.now(clock));
     }
 
     public boolean isHomeroomTeacherOf(ClassRoom classRoom) {
@@ -110,7 +115,8 @@ public class CurrentUserProvider {
 
     /** Every student the calling teacher currently has a reason to see. */
     public Set<Long> getTeacherStudentIds() {
-        return studentRepository.findIdsVisibleToTeacher(getOwnTeacherId(), isSubjectWideTeacherScope());
+        return studentRepository.findIdsVisibleToTeacher(getOwnTeacherId(), isSubjectWideTeacherScope(),
+                LocalDate.now(clock));
     }
 
     public boolean isSubjectWideTeacherScope() {

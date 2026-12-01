@@ -7,10 +7,10 @@ It is a learning and portfolio project; there is no frontend. Swagger UI is the 
 
 | Area | Highlights |
 | --- | --- |
-| Accounts and security | JWT with refresh-token rotation, password reset, sessions, suspension, rate limits, audit log; roles ADMIN, TEACHER, STUDENT, PARENT with record-level checks |
-| Academic life | Admissions, student lifecycle, academic years and terms, enrollment, rollover |
-| Scheduling | Timetables, lesson changes, holidays, exam periods and sessions, calendar |
-| Teaching | Attendance with corrections and alerts, grading with review workflow, transcripts, assignments with attachments and feedback |
+| Accounts and security | JWT with refresh-token rotation, password reset (self-service and administrator-started), sessions, suspension, rate limits, audit log; roles ADMIN, TEACHER, STUDENT, PARENT with record-level checks |
+| Academic life | Admissions, student lifecycle, academic years and terms, enrollment, rollover per academic year |
+| Scheduling | Dated timetables that keep history, lesson changes and class rosters, holidays, exam periods and sessions, calendar |
+| Teaching | Attendance with corrections and alerts, grading with review workflow and student grade appeals, transcripts, assignments with attachments, feedback, missing-work lists and a gradebook link |
 | Finance | Fee invoices, payments and reversals, scholarships, installments, receipts, statements, reports (no payment gateway) |
 | Communication | Announcements, messaging, notifications with preferences, retried email |
 | Administration | Dashboards, school settings, CSV import and export |
@@ -84,7 +84,16 @@ live in services, entities never leave the service layer, and Flyway owns the da
 
 ## Honest status
 
-Not yet verified: the Docker image build, the CI workflow run, and the Actuator endpoints and
-Maven coverage plugin in a real build. Not included: Excel files, Khmer
-text in PDF documents, malware scanning of uploads. A new database also receives a few sample
-teachers, students and classes from early migrations.
+Verification is recorded in [SUMMARY.md](SUMMARY.md), section 20.
+
+- **Checked by the developer before the role and workflow refinement (schema V60):**
+  `./mvnw clean verify` with 536 passing tests and a JaCoCo report, the upgrade of an existing
+  database, healthy containers, the Actuator endpoints, Swagger UI and `scripts/check-jar.sh`.
+- **The refinement itself (schema V63)** was tested in a separate environment: 550 tests pass,
+  with the 3 Actuator tests not run there. Run `./mvnw clean verify` and
+  `bash scripts/check-jar.sh` again before relying on it.
+- **Not yet confirmed:** the GitHub Actions run and a full signed-in walkthrough for every role.
+
+Not included: Excel files, Khmer text in PDF documents, QR attendance, bulk account
+creation, malware scanning of uploads. A new database also receives a few sample teachers,
+students and classes from early migrations.

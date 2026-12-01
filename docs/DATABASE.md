@@ -34,7 +34,14 @@ erDiagram
     assignments ||--o{ submissions : collects
     students ||--o{ submissions : sends
     submissions ||--o{ submission_attempts : keeps
+    submissions ||--o| assignment_grades : "was graded as"
+    grades ||--o| assignment_grades : "came from"
+    students ||--o{ grade_appeals : raises
 ```
+
+A timetable slot may carry `valid_from` and `valid_to` dates; two slots clash only when
+their dates overlap. A grade appeal stores the grade's ID without a foreign key, so it
+survives if a returned draft grade is deleted.
 
 ## Exams
 

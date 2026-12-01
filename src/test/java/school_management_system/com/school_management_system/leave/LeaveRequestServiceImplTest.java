@@ -254,7 +254,9 @@ class LeaveRequestServiceImplTest {
         when(currentUserProvider.getPrincipal()).thenReturn(new UserPrincipal(admin));
         when(leaveRequestRepository.save(any(LeaveRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        LeaveRequestResponse result = leaveRequestService.reject(1L, new LeaveRequestDecisionRequest());
+        LeaveRequestDecisionRequest decision = new LeaveRequestDecisionRequest();
+        decision.setNote("Exam week");
+        LeaveRequestResponse result = leaveRequestService.reject(1L, decision);
 
         assertThat(result.getStatus()).isEqualTo(LeaveRequestStatus.REJECTED);
         verify(notificationService).notify(eq(50L), eq(NotificationType.LEAVE_REQUEST_REJECTED), any());

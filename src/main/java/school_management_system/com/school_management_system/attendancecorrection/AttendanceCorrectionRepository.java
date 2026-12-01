@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.attendancecorrection;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -38,9 +39,11 @@ public interface AttendanceCorrectionRepository extends JpaRepository<Attendance
                or (e.subject.id in (select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)
                    and (:subjectWide = true or exists (
                        select tt.id from Timetable tt
-                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c))))
+                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c
+                             and (tt.validFrom is null or tt.validFrom <= :today)
+                             and (tt.validTo is null or tt.validTo >= :today)))))
             """)
     Page<AttendanceCorrection> findVisibleToTeacher(@Param("teacherId") Long teacherId,
-            @Param("userId") Long userId, @Param("subjectWide") boolean subjectWide,
+            @Param("userId") Long userId, @Param("subjectWide") boolean subjectWide, @Param("today") LocalDate today,
             @Param("statuses") Collection<CorrectionStatus> statuses, Pageable pageable);
 }

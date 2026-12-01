@@ -32,7 +32,7 @@ class LessonBookings implements TimetableChangeRule, ExamClashRule, HolidayRule,
     public void assertCanSave(SlotBooking slot) {
         for (LessonChange change : changeRepository.findHeldFrom(LocalDate.now(clock))) {
             boolean sameSlot = change.getTimetable() != null && change.getTimetable().getId().equals(slot.slotId());
-            if (sameSlot || change.getNewDate().getDayOfWeek() != slot.day()
+            if (sameSlot || change.getNewDate().getDayOfWeek() != slot.day() || !slot.covers(change.getNewDate())
                     || !Lesson.changed(change).overlaps(slot.startTime(), slot.endTime())) {
                 continue;
             }
@@ -53,6 +53,13 @@ class LessonBookings implements TimetableChangeRule, ExamClashRule, HolidayRule,
         if (changeRepository.existsUpcomingForSlot(slotId, LocalDate.now(clock))) {
             throw ApiException.conflict("This lesson has upcoming changes; delete them before moving or "
                     + "deleting it");
+        }
+    }
+
+    @Override
+    public void assertCanEnd(Long slotId, LocalDate lastDate) {
+        if (changeRepository.existsUpcomingForSlot(slotId, lastDate.plusDays(1))) {
+            throw ApiException.conflict("This lesson has changes after " + lastDate + "; delete them first");
         }
     }
 

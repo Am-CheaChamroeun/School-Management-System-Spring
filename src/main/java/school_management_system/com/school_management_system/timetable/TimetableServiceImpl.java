@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
+import java.time.Clock;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
@@ -34,18 +36,21 @@ public class TimetableServiceImpl implements TimetableService {
     private final SubjectRepository subjectRepository;
     private final TeacherRepository teacherRepository;
     private final List<TimetableChangeRule> changeRules;
+    private final Clock clock;
 
     public TimetableServiceImpl(
             TimetableRepository timetableRepository,
             ClassRoomRepository classRoomRepository,
             SubjectRepository subjectRepository,
             TeacherRepository teacherRepository,
-            List<TimetableChangeRule> changeRules) {
+            List<TimetableChangeRule> changeRules,
+            Clock clock) {
         this.timetableRepository = timetableRepository;
         this.classRoomRepository = classRoomRepository;
         this.subjectRepository = subjectRepository;
         this.teacherRepository = teacherRepository;
         this.changeRules = changeRules;
+        this.clock = clock;
     }
 
     @Override
@@ -78,11 +83,12 @@ public class TimetableServiceImpl implements TimetableService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TimetableResponse> getByTeacherId(Long teacherId) {
+    public List<TimetableResponse> getByTeacherId(Long teacherId, boolean includeEnded) {
         if (!teacherRepository.existsById(teacherId)) {
             throw new TeacherNotFoundException(teacherId);
         }
         return timetableRepository.findByTeacherId(teacherId).stream()
+                .filter(slot -> includeEnded || !slot.hasEndedBy(LocalDate.now(clock)))
                 .map(this::toResponse)
                 .sorted(ListOrder.by(TimetableResponse::getDayOfWeek, TimetableResponse::getStartTime))
                 .toList();
@@ -90,11 +96,12 @@ public class TimetableServiceImpl implements TimetableService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TimetableResponse> getByClassRoomId(Long classRoomId) {
+    public List<TimetableResponse> getByClassRoomId(Long classRoomId, boolean includeEnded) {
         if (!classRoomRepository.existsById(classRoomId)) {
             throw new ClassRoomNotFoundException(classRoomId);
         }
         return timetableRepository.findByClassRoomId(classRoomId).stream()
+                .filter(slot -> includeEnded || !slot.hasEndedBy(LocalDate.now(clock)))
                 .map(this::toResponse)
                 .sorted(ListOrder.by(TimetableResponse::getDayOfWeek, TimetableResponse::getStartTime))
                 .toList();
@@ -106,6 +113,16 @@ public class TimetableServiceImpl implements TimetableService {
         timetableRepository.acquireLock(JobLocks.SCHEDULE);
         Timetable timetable = timetableRepository.findById(id)
                 .orElseThrow(() -> new TimetableNotFoundException(id));
+        assertNotHistory(timetable);
+        // The same limits as ending a slot: no rewriting the past, nothing booked left behind.
+        LocalDate lastDate = request.getValidTo();
+        if (lastDate != null && !lastDate.equals(timetable.getValidTo())) {
+            if (lastDate.isBefore(LocalDate.now(clock).minusDays(1))) {
+                throw ApiException.badRequest("validTo cannot be changed to earlier than yesterday");
+            }
+            changeRules.forEach(rule -> rule.assertCanEnd(id, lastDate));
+        }
+
         if (moves(timetable, request)) {
             changeRules.forEach(rule -> rule.assertCanMove(id));
         }
@@ -120,25 +137,64 @@ public class TimetableServiceImpl implements TimetableService {
     @Transactional
     public void delete(Long id) {
         timetableRepository.acquireLock(JobLocks.SCHEDULE);
+        timetableRepository.findById(id).ifPresent(this::assertNotHistory);
         changeRules.forEach(rule -> rule.assertCanMove(id));
         timetableRepository.deleteById(id);
     }
 
+    @Override
+    @Transactional
+    public TimetableResponse end(Long id, EndTimetableRequest request) {
+        timetableRepository.acquireLock(JobLocks.SCHEDULE);
+
+        Timetable timetable = timetableRepository.findById(id)
+                .orElseThrow(() -> new TimetableNotFoundException(id));
+        assertNotHistory(timetable);
+        LocalDate lastDate = request.lastDate();
+        // Yesterday at the earliest: earlier dates would rewrite lessons already held.
+        if (lastDate.isBefore(LocalDate.now(clock).minusDays(1))) {
+            throw ApiException.badRequest("lastDate cannot be earlier than yesterday");
+        }
+        if (timetable.getValidFrom() != null && lastDate.isBefore(timetable.getValidFrom())) {
+            throw ApiException.badRequest("lastDate cannot be before the slot starts");
+        }
+        if (timetable.getValidTo() != null && lastDate.isAfter(timetable.getValidTo())) {
+            throw ApiException.conflict("The slot already ends on " + timetable.getValidTo()
+                    + "; update it to extend it");
+        }
+        changeRules.forEach(rule -> rule.assertCanEnd(id, lastDate));
+        timetable.setValidTo(lastDate);
+
+        return toResponse(timetable);
+    }
+
     //   ========================= Private Helper Methods ========================
+
+    private void assertNotHistory(Timetable timetable) {
+        if (timetable.hasEndedBy(LocalDate.now(clock))) {
+            throw ApiException.conflict("This slot has ended and is part of the record; create a new one instead");
+        }
+    }
 
     private void applyRequest(Timetable timetable, TimetableRequest request) {
         validateTimeRange(request);
-
+        // Dates left out of an update keep their stored values.
+        LocalDate validFrom = request.getValidFrom() != null ? request.getValidFrom() : timetable.getValidFrom();
+        LocalDate validTo = request.getValidTo() != null ? request.getValidTo() : timetable.getValidTo();
+        if (validFrom != null && validTo != null && validTo.isBefore(validFrom)) {
+            throw ApiException.badRequest("validTo cannot be before validFrom");
+        }
         Subject subject = resolveSubject(request.getSubjectId());
         Teacher teacher = resolveTeacher(request.getTeacherId());
         ClassRoom classRoom = resolveClassRoom(request.getClassRoomId());
         validateTeacherTeachesSubject(teacher, subject);
-        validateNoTeacherConflict(timetable, teacher, request);
-        validateNoClassRoomConflict(timetable, classRoom, request);
+        validateNoTeacherConflict(timetable, teacher, request, validFrom, validTo);
+        validateNoClassRoomConflict(timetable, classRoom, request, validFrom, validTo);
         String room = request.getRoom() == null || request.getRoom().isBlank() ? null : request.getRoom().trim();
-        validateNoRoomConflict(timetable, room, request);
+        validateNoRoomConflict(timetable, room, request, validFrom, validTo);
         SlotBooking booking = new SlotBooking(timetable.getId(), request.getDayOfWeek(), request.getStartTime(),
-                request.getEndTime(), request.getClassRoomId(), request.getTeacherId(), room);
+                request.getEndTime(), request.getClassRoomId(), request.getTeacherId(), room,
+                validFrom, validTo);
         changeRules.forEach(rule -> rule.assertCanSave(booking));
         // An edited slot passes every check above, so the database enforces it too.
         timetable.setConflictExempt(false);
@@ -151,6 +207,8 @@ public class TimetableServiceImpl implements TimetableService {
         timetable.setClassRoom(classRoom);
         timetable.setSubject(subject);
         timetable.setTeacher(teacher);
+        timetable.setValidFrom(validFrom);
+        timetable.setValidTo(validTo);
     }
 
     // Title and room may change freely; anything that changes when or who does not.
@@ -183,13 +241,14 @@ public class TimetableServiceImpl implements TimetableService {
         }
     }
 
-    private void validateNoTeacherConflict(Timetable timetable, Teacher teacher, TimetableRequest request) {
+    private void validateNoTeacherConflict(Timetable timetable, Teacher teacher, TimetableRequest request,
+            LocalDate validFrom, LocalDate validTo) {
         if (teacher == null) {
             return;
         }
         List<Timetable> sameDay = timetableRepository.findByTeacherIdAndDayOfWeek(teacher.getId(), request.getDayOfWeek());
         for (Timetable other : sameDay) {
-            if (other.getId().equals(timetable.getId())) {
+            if (other.getId().equals(timetable.getId()) || !other.sharesDatesWith(validFrom, validTo)) {
                 continue;
             }
             if (overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
@@ -199,13 +258,14 @@ public class TimetableServiceImpl implements TimetableService {
         }
     }
 
-    private void validateNoClassRoomConflict(Timetable timetable, ClassRoom classRoom, TimetableRequest request) {
+    private void validateNoClassRoomConflict(Timetable timetable, ClassRoom classRoom, TimetableRequest request,
+            LocalDate validFrom, LocalDate validTo) {
         if (classRoom == null) {
             return;
         }
         List<Timetable> sameDay = timetableRepository.findByClassRoomIdAndDayOfWeek(classRoom.getId(), request.getDayOfWeek());
         for (Timetable other : sameDay) {
-            if (other.getId().equals(timetable.getId())) {
+            if (other.getId().equals(timetable.getId()) || !other.sharesDatesWith(validFrom, validTo)) {
                 continue;
             }
             if (overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
@@ -215,12 +275,13 @@ public class TimetableServiceImpl implements TimetableService {
         }
     }
 
-    private void validateNoRoomConflict(Timetable timetable, String room, TimetableRequest request) {
+    private void validateNoRoomConflict(Timetable timetable, String room, TimetableRequest request,
+            LocalDate validFrom, LocalDate validTo) {
         if (room == null) {
             return;
         }
         for (Timetable other : timetableRepository.findByDayAndRoom(request.getDayOfWeek(), room)) {
-            if (!other.getId().equals(timetable.getId())
+            if (!other.getId().equals(timetable.getId()) && other.sharesDatesWith(validFrom, validTo)
                     && overlaps(request.getStartTime(), request.getEndTime(), other.getStartTime(), other.getEndTime())) {
                 throw ApiException.conflict("Room " + room + " is already booked on " + request.getDayOfWeek()
                         + " from " + other.getStartTime() + " to " + other.getEndTime());
@@ -264,6 +325,8 @@ public class TimetableServiceImpl implements TimetableService {
         response.setStartTime(timetable.getStartTime());
         response.setEndTime(timetable.getEndTime());
         response.setRoom(timetable.getRoom());
+        response.setValidFrom(timetable.getValidFrom());
+        response.setValidTo(timetable.getValidTo());
 
         ClassRoom classRoom = timetable.getClassRoom();
         if (classRoom != null) {

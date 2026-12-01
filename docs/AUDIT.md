@@ -243,3 +243,28 @@ Status: **VERIFIED** = covered by a passing test or a recorded check. **UNVERIFI
 | F11 | Low | Virus scanning of uploads | DEFERRED | Needs an external scanning service | Office files are checked only for the ZIP signature |
 
 Reviewed without change: service-level role checks and record ownership; upload extension, signature, size, count, random storage names and authenticated download; request records holding passwords are not logged. This was a code review with the existing access tests, not a penetration test.
+
+## 8. Phase 7: role and workflow refinement, 1 December 2026
+
+The earlier sections are unchanged records.
+
+**Developer verification of the Phase 6 code (schema V60), reported by the developer:** 536 tests with no failures, errors or skips; `mvn clean verify` successful; JaCoCo report for 435 classes; all 60 migrations validated; an existing database upgraded from V46 to V60; the application, PostgreSQL, Redis and Mailpit containers healthy; Actuator health, liveness and readiness `UP`; Swagger UI working; `scripts/check-jar.sh` passed; local JWT and admin seed settings fixed. This supersedes the "unverified" status of F10 and of the build, health and Compose parts of F6 and L12. The GitHub Actions run is still unconfirmed.
+
+**Phase 7 verification (schema V63, build environment):** 550 tests, 0 failures, 0 errors, 0 skipped, `ActuatorApiTest` (3 tests) not run there. Details and coverage are in [SUMMARY.md](../SUMMARY.md), section 20. Not yet repeated on the developer's machine.
+
+Status words are those of section 7.
+
+| ID | Severity | Finding | Status | Change and evidence | Remaining limitation |
+| --- | --- | --- | --- | --- | --- |
+| W1 | Medium | The weekly timetable had no dates, so replacing a slot rewrote history, and a former teacher assignment could not be ended without deleting it | VERIFIED | V61, `PATCH /api/timetables/{id}/end`, date-aware clash checks; TimetableHistoryApiTest | An in-place edit or delete of a live slot still changes how past weeks read |
+| W2 | Medium | Teacher access to classes, students and conversations followed any slot, whenever it applied | VERIFIED | Only slots in force today (or homeroom) count; TimetableHistoryApiTest | Grades and attendance are reached through the current slot; a former teacher loses access to old records |
+| W3 | Low | An administrator could not reset a compromised or forgotten password | VERIFIED | Old password voided, sessions and tokens ended, owner emailed; the administrator never sees a password; AccountAndFamilyAccessApiTest | Needs working email; the token lasts 15 minutes |
+| W4 | Medium | A parent still listed absence excuses for a child no longer linked to them | VERIFIED | List filtered by current links; AccountAndFamilyAccessApiTest | — |
+| W5 | Low | Leave and excuses could be rejected without a reason the family or requester would see | VERIFIED | Note required (400) and included in the notification; AccountAndFamilyAccessApiTest | Behaviour change for API clients |
+| W6 | Low | Parents could not download a linked child's report card; homeroom teachers could not see class performance | VERIFIED | Ownership checked before the lookup; AccountAndFamilyAccessApiTest | — |
+| W7 | Medium | Rollover was tied to the calendar year, so a year ending in mid-year could be processed twice or under the wrong cycle | VERIFIED | `RolloverCycles` records the academic year; earlier calendar-year records still count; YearEndApiTest, RolloverServiceImplTest | Falls back to the calendar year when no recent year exists |
+| W8 | Low | Assignment marks had to be typed into the gradebook again; no list of missing work | VERIFIED | Draft grades only, one per submission (V62), row lock; progress and missing lists; GradebookAndAppealApiTest | Conflicting grades are skipped and reported |
+| W9 | Medium | Students had no recorded way to question a grade | VERIFIED | V63; own visible grades only, one pending per grade, no self-decision, never changes the grade; GradebookAndAppealApiTest | Teachers are not notified, only counted on the dashboard |
+| W10 | Low | A teacher was not told when a grade was returned for correction | VERIFIED | `GRADE_RETURNED` notification; GradebookAndAppealApiTest | — |
+
+Reviewed without change: failed sign-ins are audited without request bodies; leave cannot be approved by its requester; students cannot write grades or mark invoices paid; completed payments change only through reversals. This was a code review with access tests, not a penetration test.

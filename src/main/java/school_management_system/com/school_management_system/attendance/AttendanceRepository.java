@@ -48,6 +48,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     boolean existsByEnrollment_Id(Long enrollmentId);
 
+    List<Attendance> findByEnrollment_IdInAndAttendanceDate(Collection<Long> enrollmentIds, LocalDate attendanceDate);
+
     boolean existsByEnrollment_IdAndAttendanceDate(Long enrollmentId, LocalDate attendanceDate);
 
     /** Records the teacher teaches, plus everything about their homeroom students. */
@@ -61,10 +63,12 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
                or (e.subject.id in (select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)
                    and (:subjectWide = true or exists (
                        select tt.id from Timetable tt
-                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c)))
+                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c
+                             and (tt.validFrom is null or tt.validFrom <= :today)
+                             and (tt.validTo is null or tt.validTo >= :today))))
             """)
     Page<Attendance> findVisibleToTeacher(
-            @Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide, Pageable pageable);
+            @Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide, @Param("today") LocalDate today, Pageable pageable);
 
     long countByEnrollment_Student_IdAndEnrollment_Term_IdAndStatus(
             Long studentId, Long termId, AttendanceStatus status);

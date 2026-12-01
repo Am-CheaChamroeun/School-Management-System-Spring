@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.grade;
 
+import school_management_system.com.school_management_system.notification.NotificationText;
+import school_management_system.com.school_management_system.notification.NotificationType;
+import school_management_system.com.school_management_system.notification.NotificationService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,12 +23,14 @@ public class GradeWorkflow {
     private final GradeHistoryRepository historyRepository;
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
+    private final NotificationService notificationService;
 
     public GradeWorkflow(
             @Value("${app.grades.initial-status:PUBLISHED}") GradeStatus initialStatus,
             GradeHistoryRepository historyRepository,
             CurrentUserProvider currentUserProvider,
-            Clock clock) {
+            Clock clock,
+            NotificationService notificationService) {
         if (initialStatus != GradeStatus.DRAFT && initialStatus != GradeStatus.PUBLISHED) {
             throw new IllegalStateException("app.grades.initial-status must be DRAFT or PUBLISHED");
         }
@@ -33,6 +38,7 @@ public class GradeWorkflow {
         this.historyRepository = historyRepository;
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
+        this.notificationService = notificationService;
     }
 
     boolean reviewRequired() {
@@ -53,6 +59,20 @@ public class GradeWorkflow {
         entry.setChangedBy(currentUserProvider.getUserIdOrNull());
         entry.setChangedAt(LocalDateTime.now(clock));
         historyRepository.save(entry);
+    }
+
+    /** Tells whoever entered the grade why it came back. */
+    void notifyReturned(Grade grade, String reason) {
+        Long self = currentUserProvider.getUserIdOrNull();
+        historyRepository.findByGradeIdOrderByIdAsc(grade.getId()).stream()
+                .filter(entry -> entry.getAction() == GradeAction.CREATED)
+                .map(GradeHistoryEntry::getChangedBy)
+                .filter(author -> author != null && !author.equals(self))
+                .findFirst()
+                .ifPresent(author -> notificationService.notify(author, NotificationType.GRADE_RETURNED,
+                        "A " + grade.getExamType() + " grade for " + grade.getEnrollment().getStudent().getFirstName()
+                                + " " + grade.getEnrollment().getStudent().getLastName()
+                                + " was returned for correction." + NotificationText.reason(reason, 300)));
     }
 
     void markPublished(Grade grade) {

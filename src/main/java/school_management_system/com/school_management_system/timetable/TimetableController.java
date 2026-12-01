@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import org.springframework.web.bind.annotation.PatchMapping;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 
@@ -48,20 +49,28 @@ public class TimetableController {
 
     @Operation(summary = "Weekly slots for a teacher")
     @GetMapping("/teacher/{teacherId}")
-    public List<TimetableResponse> getByTeacherId(@PathVariable Long teacherId) {
-        return timetableService.getByTeacherId(teacherId);
+    public List<TimetableResponse> getByTeacherId(@PathVariable Long teacherId,
+            @RequestParam(defaultValue = "false") boolean includeEnded) {
+        return timetableService.getByTeacherId(teacherId, includeEnded);
     }
 
     @Operation(summary = "Weekly slots for a classroom")
     @GetMapping("/classroom/{classRoomId}")
-    public List<TimetableResponse> getByClassRoomId(@PathVariable Long classRoomId) {
-        return timetableService.getByClassRoomId(classRoomId);
+    public List<TimetableResponse> getByClassRoomId(@PathVariable Long classRoomId,
+            @RequestParam(defaultValue = "false") boolean includeEnded) {
+        return timetableService.getByClassRoomId(classRoomId, includeEnded);
     }
 
     @Operation(summary = "Replace timetable slot")
     @PutMapping("/{id}")
     public TimetableResponse update(@PathVariable Long id, @Valid @RequestBody TimetableRequest request) {
         return timetableService.update(id, request);
+    }
+
+    @Operation(summary = "End a weekly slot on a date, keeping it as history")
+    @PatchMapping("/{id}/end")
+    public TimetableResponse end(@PathVariable Long id, @Valid @RequestBody EndTimetableRequest request) {
+        return timetableService.end(id, request);
     }
 
     @Operation(summary = "Delete timetable slot (hard delete)")

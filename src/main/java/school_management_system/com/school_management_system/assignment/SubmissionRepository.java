@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.assignment;
 
+import school_management_system.com.school_management_system.student.Student;
+import java.util.Collection;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
@@ -30,6 +32,20 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
 
     @EntityGraph(attributePaths = {"assignment", "student"})
     Page<Submission> findByStudent_Id(Long studentId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"assignment"})
+    List<Submission> findByStudent_IdAndAssignment_IdIn(Long studentId, Collection<Long> assignmentIds);
+
+    /** Students actively enrolled in the subject who have handed nothing in. */
+    @Query("""
+            select s from Enrollment e join e.student s left join fetch s.classRoom
+            where e.subject.id = :subjectId
+              and e.status = school_management_system.com.school_management_system.enrollment.EnrollmentStatus.ACTIVE
+              and not exists (select x.id from Submission x
+                              where x.assignment.id = :assignmentId and x.student = s)
+            """)
+    List<Student> findStudentsWithoutSubmission(
+            @Param("assignmentId") Long assignmentId, @Param("subjectId") Long subjectId);
 
     boolean existsByAssignment_Id(Long assignmentId);
 

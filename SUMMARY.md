@@ -1,9 +1,9 @@
 # School Management System — Project Summary
 
 > Central source of truth for the backend's current state.
-> Last verified **30 November 2026** on branch `development`. Phases 1–4 are in commit `9c99284`; the Phase 5 and 6 changes described here sit on top of it and are **not committed**.
-> **272 API operations · 57 controllers · 57 application tables · 60 Flyway migrations.**
-> **533 automated tests passed** in the build environment. 3 further tests for the new health endpoints have never run. The executable jar, Docker image, health endpoints, Maven coverage plugin and CI workflow are **not verified**, so the project is **not complete**. See sections 20 and 23 and the [audit report](docs/AUDIT.md).
+> Updated **1 December 2026** on branch `development`. Phases 1–6 are committed (`0a9c23b`); the Phase 7 role and workflow refinement described here sits on top of it and is **not committed**.
+> **283 API operations · 59 controllers · 59 application tables · 63 Flyway migrations.**
+> Phase 6 code (schema V60) was verified by the developer: **536 tests passed**. Phase 7 code (schema V63): **550 tests passed** in the build environment, with the 3 Actuator tests not run there. The developer's `./mvnw clean verify` for Phase 7, the GitHub Actions run and a signed-in walkthrough of every role are **still pending**. See sections 20, 23 and 24 and the [audit report](docs/AUDIT.md), section 8.
 
 ## 1. Project overview
 
@@ -55,7 +55,7 @@ flowchart LR
 
 Base package `school_management_system.com.school_management_system` under `src/main/java`. Each feature package holds its controller, service, entity, repository, DTOs and exceptions.
 
-`absence, academicyear, admission, announcement, assignment, attendance, auth, checkin, classroom, common (config, exception, logging, response, scheduling, security, time), dashboard, emergencycontact, enrollment, examperiod, examsession, feestructure, grade, grading, guardian, holiday, invoice, leave, lifecycle, messaging, notification, report, rollover, room, schedule, student, subject, teacher, term, timetable, transcript, user`
+`absence, academicyear, admission, announcement, assignment, attendance, auth, checkin, classroom, common (config, exception, logging, response, scheduling, security, time), dashboard, emergencycontact, enrollment, examperiod, examsession, feestructure, grade, gradeappeal, grading, guardian, holiday, invoice, leave, lifecycle, messaging, notification, report, rollover, room, schedule, student, subject, teacher, term, timetable, transcript, user`
 
 Other: `src/main/resources/db/migration`, `src/test/java`, `src/test/resources`, `Dockerfile`, `.github/`, `postman/`, `docs/`, `schema.dbml`, `docker-compose.yml`.
 
@@ -67,6 +67,8 @@ Also: account suspension and session management, audit log, school settings, not
 
 Student and teacher CSV import and export.
 
+Phase 7 added: administrator-started password reset; dated timetable slots that keep history; slot rosters; assignment progress and missing-work lists; sending assignment marks to the gradebook as draft grades; student grade appeals; rollover recorded per academic year; a fuller role dashboard.
+
 **Not implemented** (see section 25): Excel (.xlsx) files; import of other record types.
 
 ## 6. Detailed business modules
@@ -74,10 +76,10 @@ Student and teacher CSV import and export.
 ### Authentication (`auth`)
 
 - **Purpose:** Sign users in.
-- **Functionality:** Email and password login returns an access token and a refresh token. Each refresh token works once. Logout ends the session. Password reset by an expiring emailed token. Repeated attempts are throttled. People see where they are signed in and can end those sessions. Administrators search accounts, suspend and reactivate them, and sign them out everywhere.
-- **Endpoints:** 13 under `/api/auth`, `/api/users`.
+- **Functionality:** Email and password login returns an access token and a refresh token. Each refresh token works once. Logout ends the session. Password reset by an expiring emailed token. Repeated attempts are throttled. People see where they are signed in and can end those sessions. Administrators search accounts, suspend and reactivate them, and sign them out everywhere. Administrators can also start a password reset for an account: the old password stops working, every session ends and the owner receives a reset token by email.
+- **Endpoints:** 14 under `/api/auth`, `/api/users`.
 - **Roles used:** ADMIN; Public; Any signed-in.
-- **Rules:** Access 15 min, refresh 7 days, reset 15 min; refresh and reset tokens stored hashed in Redis; a token version on the account invalidates old tokens; one session per sign-in, kept across refreshes, and ending it stops its access token; a suspended account can only be enabled by lifting the suspension; administrators cannot suspend themselves.
+- **Rules:** Access 15 min, refresh 7 days, reset 15 min; refresh and reset tokens stored hashed in Redis; a token version on the account invalidates old tokens; one session per sign-in, kept across refreshes, and ending it stops its access token; a suspended account can only be enabled by lifting the suspension; administrators cannot suspend themselves. An administrator reset is refused for your own, a disabled or a suspended account.
 - **Tables:** users.
 - **Depends on:** notification.
 - **Status:** Working.
@@ -91,7 +93,7 @@ Student and teacher CSV import and export.
 - **Rules:** Email copied from profile; password min 8.
 - **Tables:** users, students, teachers, guardians.
 - **Depends on:** student, teacher, guardian.
-- **Status:** Working; no administrator-initiated password reset.
+- **Status:** Working. Accounts are created one at a time (bulk creation deferred).
 
 ### Students (`student`)
 
@@ -102,7 +104,7 @@ Student and teacher CSV import and export.
 - **Rules:** Status ACTIVE or GRADUATED; classroom capacity enforced; teachers reach only their own students.
 - **Tables:** students.
 - **Depends on:** classroom.
-- **Status:** Working; no admission or lifecycle history.
+- **Status:** Working. History is kept by the `lifecycle` module.
 
 ### Teachers (`teacher`)
 
@@ -217,8 +219,8 @@ Student and teacher CSV import and export.
 ### Lesson changes and schedule (`schedule`)
 
 - **Purpose:** What actually happens on a date.
-- **Functionality:** Dated schedule combining the weekly timetable, holidays and one-off cancellations, moves and substitutions; roster for a substitute.
-- **Endpoints:** 4 under `/api/schedule`.
+- **Functionality:** Dated schedule combining the weekly timetable, holidays and one-off cancellations, moves and substitutions; roster for a substitute. The teacher of a weekly slot can fetch the class list for a date, with attendance already taken.
+- **Endpoints:** 5 under `/api/schedule`.
 - **Roles used:** Any signed-in; ADMIN; ADMIN, TEACHER.
 - **Rules:** Range up to 31 days; clashes are refused, including with exams and teacher leave; only future changes can be undone; a substitute may take attendance for that lesson date only; families are notified.
 - **Tables:** timetable_exceptions.
@@ -250,10 +252,10 @@ Student and teacher CSV import and export.
 ### Timetables (`timetable`)
 
 - **Purpose:** Weekly schedule.
-- **Functionality:** Administrators manage recurring slots with weekday, start time, end time, room label, classroom, subject, and teacher. Schedules can be retrieved by teacher or classroom. The service validates time order and teacher qualifications and checks for overlapping slots for the same teacher or classroom.
-- **Endpoints:** 7 under `/api/timetables`.
+- **Functionality:** Administrators manage recurring slots with weekday, start time, end time, room label, classroom, subject, and teacher. Schedules can be retrieved by teacher or classroom. The service validates time order and teacher qualifications and checks for overlapping slots for the same teacher or classroom. A slot may have a first and last date. Ending a slot keeps it on record; ended slots are hidden from the teacher and classroom lists unless `includeEnded=true`.
+- **Endpoints:** 8 under `/api/timetables`.
 - **Roles used:** ADMIN; Any signed-in.
-- **Rules:** No overlap per teacher, classroom or room (code and database). A saved slot may not run over an upcoming exam or changed lesson; a slot with upcoming changes cannot be moved or deleted until they are removed.
+- **Rules:** No overlap per teacher, classroom or room (code and database). A saved slot may not run over an upcoming exam or changed lesson; a slot with upcoming changes cannot be moved or deleted until they are removed. Slots clash only when their dates overlap. A slot can be ended from yesterday onwards and only shortened; ended slots cannot be changed or deleted. Teachers reach a class only through slots in force today (or as homeroom teacher).
 - **Tables:** timetables.
 - **Depends on:** classroom, subject, teacher.
 - **Status:** Working.
@@ -330,7 +332,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Students and teachers can submit a date range and reason, view their request history, and cancel their own pending requests. Administrators review requests, and homeroom teachers can approve or reject requests for students in their classroom. Decisions can include a review note and trigger an in-app notification.
 - **Endpoints:** 6 under `/api/leave-requests`.
 - **Roles used:** STUDENT, TEACHER; ADMIN, TEACHER.
-- **Rules:** Only PENDING can change. A teacher's leave cannot be approved while they still cover or invigilate in those dates.
+- **Rules:** Only PENDING can change. A teacher's leave cannot be approved while they still cover or invigilate in those dates. Rejection needs a note, which is sent to the requester.
 - **Tables:** leave_requests.
 - **Depends on:** student, teacher, notification.
 - **Status:** Working.
@@ -341,7 +343,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Parents can request an excuse for a linked child for dates up through today and track the decision. Administrators and the child's homeroom teacher can review pending requests. Approval changes existing `ABSENT` records in the selected range to `EXCUSED` and records how many entries changed. On submission, the homeroom teacher can receive an in-app notification. The parent receives the decision in-app.
 - **Endpoints:** 5 under `/api/absence-excuses`.
 - **Roles used:** PARENT; ADMIN, TEACHER.
-- **Rules:** Approval records how many rows changed.
+- **Rules:** Approval records how many rows changed. Rejection needs a note, which is sent to the parent. Parents see only requests for children still linked to them.
 - **Tables:** absence_excuses, attendances.
 - **Depends on:** guardian, attendance, notification.
 - **Status:** Working.
@@ -360,13 +362,24 @@ Student and teacher CSV import and export.
 ### Grades (`grade`)
 
 - **Purpose:** Scores and their review.
-- **Functionality:** Single and bulk entry; draft, submit, publish, return, lock and unlock; correction history; notifications when a grade becomes visible or its score changes.
+- **Functionality:** Single and bulk entry; draft, submit, publish, return, lock and unlock; correction history; notifications when a grade becomes visible or its score changes. Returning a grade notifies the person who entered it.
 - **Endpoints:** 12 under `/api/grades`.
 - **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN.
 - **Rules:** New grades are published at once unless `draft` is sent or `app.grades.initial-status=DRAFT`. Teachers submit; administrators publish, return, lock and unlock (all-or-nothing batches). Families see published and locked grades only. Correcting a published grade needs a reason; with compulsory review, teachers cannot correct it. Only unpublished grades can be deleted. One per enrollment, exam type and date.
 - **Tables:** grades, grade_history.
 - **Depends on:** enrollment, grading, notification, academicyear.
 - **Status:** Working.
+
+### Grade appeals (`gradeappeal`)
+
+- **Purpose:** Let a student question a published grade.
+- **Functionality:** A student appeals their own visible grade with a reason and may withdraw it. An administrator, or a teacher who may record that grade, accepts or rejects it with a note, and the student is notified.
+- **Endpoints:** 5 under `/api/grade-appeals`.
+- **Roles used:** STUDENT; ADMIN, TEACHER; Any signed-in.
+- **Rules:** One pending appeal per grade; the academic year must be open. A decision never changes a grade: corrections use the grade workflow.
+- **Tables:** grade_appeals.
+- **Depends on:** grade, notification.
+- **Status:** Working. Teachers see new appeals as a dashboard count; no notification is sent to them.
 
 ### Grading setup (`grading`)
 
@@ -393,21 +406,21 @@ Student and teacher CSV import and export.
 ### Assignments and submissions (`assignment`)
 
 - **Purpose:** Homework.
-- **Functionality:** Administrators and eligible teachers create and update assignments with subject, teacher, title, description, and due date. Student lists are based on active enrollments, and teacher lists are based on assigned subjects. An assignment can be saved as a draft and published later; publishing notifies enrolled students. Students submit text and may add files. Teachers give feedback and, when the assignment has a maximum score, a score, or return the work for another attempt with an optional new date. Earlier attempts are kept. Students and linked parents read results. Administrators can delete an assignment nobody has handed in.
-- **Endpoints:** 20 under `/api/assignments`, `/api/students`.
+- **Functionality:** Administrators and eligible teachers create and update assignments with subject, teacher, title, description, and due date. Student lists are based on active enrollments, and teacher lists are based on assigned subjects. An assignment can be saved as a draft and published later; publishing notifies enrolled students. Students submit text and may add files. Teachers give feedback and, when the assignment has a maximum score, a score, or return the work for another attempt with an optional new date. Earlier attempts are kept. Students and linked parents read results. Administrators can delete an assignment nobody has handed in. Progress lists show each assignment of a student as not submitted, overdue, submitted, late, returned or graded; teachers list who has not handed in. The author or an administrator can send marks to the gradebook.
+- **Endpoints:** 23 under `/api/assignments`, `/api/students`.
 - **Roles used:** ADMIN, TEACHER; Any signed-in; ADMIN; STUDENT; ADMIN, STUDENT, PARENT.
-- **Rules:** `DRAFT → PUBLISHED`; drafts visible to their author and administrators only; one submission per student, another attempt only after it is returned (`SUBMITTED → RETURNED or GRADED`); requires an active enrollment; LATE after the due or resubmission date, also when a file is added late; scores never above the maximum; up to 5 files per assignment and per attempt; allowed types pdf, png, jpg, txt, docx, xlsx, pptx, checked against content; students change files only while work awaits review.
-- **Tables:** assignments, submissions, submission_attempts, attachments.
-- **Depends on:** subject, teacher, enrollment, notification.
-- **Status:** Working; assignment scores are not copied into grades.
+- **Rules:** `DRAFT → PUBLISHED`; drafts visible to their author and administrators only; one submission per student, another attempt only after it is returned (`SUBMITTED → RETURNED or GRADED`); requires an active enrollment; LATE after the due or resubmission date, also when a file is added late; scores never above the maximum; up to 5 files per assignment and per attempt; allowed types pdf, png, jpg, txt, docx, xlsx, pptx, checked against content; students change files only while work awaits review. The gradebook step creates or updates only `DRAFT` grades, never publishes, is safe to repeat and reports what it skipped and why.
+- **Tables:** assignments, submissions, submission_attempts, attachments, assignment_grades.
+- **Depends on:** subject, teacher, enrollment, grade, notification.
+- **Status:** Working.
 
 ### Reports and report cards (`report`)
 
 - **Purpose:** Analytics and PDF.
 - **Functionality:** Grade counts and average scores per subject for a selected classroom, plus attendance rates by classroom over a selected date range. Students download their own report card for a selected term. Teachers and administrators can request a report card by student ID. The PDF includes published grades, subject results (weighted when weights are set) and an overall average.
 - **Endpoints:** 2 under `/api/reports`.
-- **Roles used:** ADMIN.
-- **Rules:** Published grades only; 2 decimals; attendance rate counts PRESENT only; results stay with the classroom where they were earned.
+- **Roles used:** ADMIN, TEACHER.
+- **Rules:** Published grades only; 2 decimals; attendance rate counts PRESENT only; results stay with the classroom where they were earned. Class performance is also open to the homeroom teacher of that class; a linked parent may download a child's report card.
 - **Tables:** (reads grades, attendances, enrollments).
 - **Depends on:** grade, attendance, term.
 - **Status:** Working.
@@ -440,7 +453,7 @@ Student and teacher CSV import and export.
 - **Functionality:** Preview: An administrator maps current classrooms to next-year classrooms, identifies graduating classrooms, and selects students who will stay. The preview shows promotion, graduation, and held-back counts, capacity issues, and warnings about populated classrooms omitted from the plan. Execute: The service recalculates the plan, checks capacity, and applies it in one database transaction. Promoted students move to the destination classroom. Graduates receive `GRADUATED` status and are detached from their classroom while retaining their records. Students and linked guardians can receive promotion or graduation notifications after the transaction commits.
 - **Endpoints:** 2 under `/api/rollover`.
 - **Roles used:** ADMIN.
-- **Rules:** Each student is processed once per cycle (calendar year); graduates become GRADUATED and leave the classroom.
+- **Rules:** Each student is processed once per cycle. The cycle is the academic year being finished (`academicYearId`, or the recent year when left out); planned years are refused. Without a suitable year the old calendar-year cycle applies. Graduates become GRADUATED and leave the classroom.
 - **Tables:** students, rollover_records.
 - **Depends on:** classroom, notification.
 - **Status:** Working.
@@ -525,7 +538,7 @@ Student and teacher CSV import and export.
 ### Dashboards (`dashboard`)
 
 - **Purpose:** Overviews.
-- **Functionality:** `/api/dashboard` gives each role its unread count, work waiting (decisions for administrators, submissions and drafts for teachers, assignments due or returned for students and parents), outstanding balance where relevant, and the next seven days. The administrator summary has active student count, teacher and classroom totals, active enrollments this term, overdue invoice count and total face value, and the current week's attendance rate.
+- **Functionality:** `/api/dashboard` gives each role its unread count, work waiting (decisions for administrators, submissions and drafts for teachers, assignments due or returned for students and parents), outstanding balance where relevant, and the next seven days. The administrator summary has active student count, teacher and classroom totals, active enrollments this term, overdue invoice count and total face value, and the current week's attendance rate. The overview also gives today's lessons, a student summary (attendance, work due and overdue, balance, next payment, recent grades, GPA) and, for staff, grades awaiting action, appeals, attendance alerts and lessons without attendance.
 - **Endpoints:** 2 under `/api/admin`, `/api/dashboard`.
 - **Roles used:** ADMIN; Any signed-in.
 - **Rules:** Overdue total is the outstanding balance of overdue invoices.
@@ -572,9 +585,9 @@ Number of operations in each module that the role may call at role level. Record
 
 | Module | ADMIN | TEACHER | STUDENT | PARENT |
 | --- | --- | --- | --- | --- |
-| Authentication | 13/13 | 8/13 | 8/13 | 8/13 |
+| Authentication | 14/14 | 8/14 | 8/14 | 8/14 |
 | User accounts | 4/4 | 1/4 | 1/4 | 1/4 |
-| Students | 6/9 | 3/9 | 4/9 | 1/9 |
+| Students | 6/9 | 3/9 | 4/9 | 2/9 |
 | Teachers | 6/8 | 4/8 | 2/8 | 2/8 |
 | Guardians and parents | 6/7 | 2/7 | 0/7 | 1/7 |
 | Classrooms | 5/5 | 2/5 | 2/5 | 2/5 |
@@ -585,10 +598,10 @@ Number of operations in each module that the role may call at role level. Record
 | Admissions | 8/8 | 0/8 | 0/8 | 0/8 |
 | Student lifecycle | 5/5 | 2/5 | 1/5 | 1/5 |
 | Emergency contacts | 4/4 | 1/4 | 1/4 | 1/4 |
-| Lesson changes and schedule | 4/4 | 2/4 | 1/4 | 1/4 |
+| Lesson changes and schedule | 5/5 | 3/5 | 1/5 | 1/5 |
 | Rooms | 4/4 | 1/4 | 1/4 | 1/4 |
 | Exam sessions | 4/4 | 1/4 | 1/4 | 1/4 |
-| Timetables | 7/7 | 4/7 | 4/7 | 4/7 |
+| Timetables | 8/8 | 4/8 | 4/8 | 4/8 |
 | Holidays | 5/5 | 2/5 | 2/5 | 2/5 |
 | Exam periods | 5/5 | 2/5 | 2/5 | 2/5 |
 | Subject attendance | 7/7 | 6/7 | 2/7 | 2/7 |
@@ -599,10 +612,11 @@ Number of operations in each module that the role may call at role level. Record
 | Absence excuses | 3/5 | 3/5 | 0/5 | 2/5 |
 | Check-in and check-out | 1/4 | 3/4 | 3/4 | 0/4 |
 | Grades | 12/12 | 7/12 | 2/12 | 2/12 |
+| Grade appeals | 3/5 | 3/5 | 3/5 | 1/5 |
 | Grading setup | 7/7 | 2/7 | 2/7 | 2/7 |
 | Transcripts | 4/4 | 4/4 | 4/4 | 4/4 |
-| Assignments and submissions | 16/20 | 14/20 | 11/20 | 7/20 |
-| Reports and report cards | 2/2 | 0/2 | 0/2 | 0/2 |
+| Assignments and submissions | 19/23 | 16/23 | 12/23 | 8/23 |
+| Reports and report cards | 2/2 | 1/2 | 0/2 | 0/2 |
 | Announcements | 6/6 | 5/6 | 2/6 | 2/6 |
 | Parent–teacher messaging | 2/6 | 5/6 | 0/6 | 6/6 |
 | Year-end rollover | 2/2 | 0/2 | 0/2 | 0/2 |
@@ -642,7 +656,10 @@ Counts include public and any-signed-in operations.
 | CSV import and export of students and teachers | — | — | — | Yes |
 | Attendance corrections | Request own | Request for children | Request and decide for own lessons (not teacher requests) | All |
 | Transcript | Own | Linked children | Homeroom class only | All |
-| Report card | Own | Linked children (through parent views) | Homeroom class only | All |
+| Report card | Own | Linked children | Homeroom class only | All |
+| Class performance report | — | — | Homeroom class only | All |
+| Grade appeals | Create, read and withdraw own | — | Read and decide for grades they may record | Read and decide all |
+| Gradebook step | — | — | Own assignments | All |
 | Assignments (write) | — | — | Own only | All |
 | Leave and excuse review | — | — | Homeroom students | All |
 | Conversations | — | Own, while still linked | Own, while still teaching the child | Read all |
@@ -651,6 +668,7 @@ Counts include public and any-signed-in operations.
 **Policy decisions made during Phase 1**
 
 - Teacher reach is by class (`app.security.teacher-scope=CLASSROOM`): a timetable slot or homeroom is required. `SUBJECT` restores the older, wider rule.
+- A timetable slot counts for access only while it is in force.
 - Changing or resetting a password signs out every device.
 - Rejecting a reused refresh token does not sign out the account.
 - A cancelled generated fee invoice still counts as billed, so the nightly job does not recreate it.
@@ -668,9 +686,12 @@ Counts include public and any-signed-in operations.
 - Invoice: `UNPAID → PARTIALLY_PAID → PAID`; the daily job sets `OVERDUE`, which a part payment does not clear; `CANCELLED` only when nothing is paid.
 - Attendance correction: `PENDING → APPROVED | REJECTED | CANCELLED`.
 - Assignment: `DRAFT → PUBLISHED`. Submission: `SUBMITTED → GRADED | RETURNED`; `RETURNED → SUBMITTED` (new attempt).
-- Rollover: preview, then execute once per cycle; capacity checked; held-back students stay.
+- Rollover: preview, then execute once per academic year; capacity checked; held-back students stay.
+- Grade appeal: `PENDING → ACCEPTED | REJECTED | WITHDRAWN`.
+- Timetable slot: in force between its optional dates; ending keeps the row.
 - History is protected: enrollments keep their own subject snapshot; graded or attended enrollments and rules behind locked grades cannot be changed (409).
 - Dated bookings are protected: timetable, exams, lesson changes, holidays and teacher leave refuse changes that would clash (409).
+- Assignment marks reach the gradebook only as draft grades, so the normal approval applies.
 - Letter grades come from the grading scale of the term's academic year, otherwise the default scale.
 
 ## 9. API endpoint inventory
@@ -689,6 +710,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/users` | Search accounts | ADMIN | role?; suspended?; email?; page?; size? | Page<AccountResponse> |
 | PATCH | `/api/users/{userId}/suspend` | Suspend an account and end its sessions | ADMIN | SuspendAccountRequest {reason} | AccountResponse |
 | PATCH | `/api/users/{userId}/reactivate` | Lift a suspension | ADMIN | — | AccountResponse |
+| POST | `/api/users/{userId}/password-reset` | 202. Void the password, end sessions, email a reset token | ADMIN | — | Empty body |
 | GET | `/api/users/{userId}/sessions` | Where an account is signed in | ADMIN | — | SessionResponse[] |
 | DELETE | `/api/users/{userId}/sessions` | Sign an account out everywhere | ADMIN | — | Empty body |
 | POST | `/api/auth/login` | Issue access and refresh tokens; disabled users rejected; 429 after repeated failures | Public | LoginRequest {email, password} | TokenResponse |
@@ -718,7 +740,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/students/me/report-card` | Own report card for a term | STUDENT | termId | PDF file |
 | PATCH | `/api/students/me` | Update own phone number | STUDENT | UpdateOwnPhoneNumberRequest {phoneNumber?} | StudentResponse |
 | GET | `/api/students/{id}` | View student; self, linked children, or the teacher's own students | Any signed-in | — | StudentResponse |
-| GET | `/api/students/{id}/report-card` | Report card; teachers only as homeroom teacher | ADMIN, TEACHER | termId | PDF file |
+| GET | `/api/students/{id}/report-card` | Report card; teachers only as homeroom teacher | ADMIN, TEACHER, PARENT | termId | PDF file |
 | GET | `/api/students` | Student directory (status defaults to ACTIVE); teachers see their own students | ADMIN, TEACHER | status?; page?; size? | Page<StudentResponse> |
 | PUT | `/api/students/{id}` | Replace student | ADMIN | StudentRequest {firstName, lastName, email, dateOfBirth?, phoneNumber?, classRoomId?, admissionDate?} | StudentResponse |
 | DELETE | `/api/students/{id}` | Delete student (hard delete) | ADMIN | — | Empty body |
@@ -848,6 +870,7 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | POST | `/api/schedule/changes` | Cancel, move or find a substitute for one lesson on one date | ADMIN | LessonChangeRequest {timetableId, lessonDate, type, reason, newDate?, startTime?, endTime?, room?, substituteTeacherId?} | LessonResponse |
 | DELETE | `/api/schedule/changes/{id}` | Undo a change to a lesson that has not happened yet | ADMIN | — | Empty body |
 | GET | `/api/schedule/changes/{id}/roster` | Students of a changed lesson, for the teacher who holds it | ADMIN, TEACHER | — | RosterEntry[] |
+| GET | `/api/schedule/slots/{timetableId}/roster` | Class list of a weekly slot on a date, with attendance | ADMIN, TEACHER | date | SlotRosterEntry[] |
 
 ### Rooms
 
@@ -871,13 +894,14 @@ Generated from the live OpenAPI document and the role annotations in source. All
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/timetables` | Create slot; teacher qualified; no teacher, classroom or room overlap | ADMIN | TimetableRequest {title, dayOfWeek, startTime, endTime, room?, classRoomId?, subjectId?, teacherId?} | TimetableResponse |
+| POST | `/api/timetables` | Create slot; teacher qualified; no teacher, classroom or room overlap within the same dates | ADMIN | TimetableRequest {title, dayOfWeek, startTime, endTime, room?, classRoomId?, subjectId?, teacherId?, validFrom?, validTo?} | TimetableResponse |
 | GET | `/api/timetables/{id}` | View one timetable slot | Any signed-in | — | TimetableResponse |
 | GET | `/api/timetables` | List timetable slots | Any signed-in | page?; size? | Page<TimetableResponse> |
-| GET | `/api/timetables/teacher/{teacherId}` | Weekly slots for a teacher | Any signed-in | — | TimetableResponse[] |
-| GET | `/api/timetables/classroom/{classRoomId}` | Weekly slots for a classroom | Any signed-in | — | TimetableResponse[] |
-| PUT | `/api/timetables/{id}` | Replace timetable slot | ADMIN | TimetableRequest {title, dayOfWeek, startTime, endTime, room?, classRoomId?, subjectId?, teacherId?} | TimetableResponse |
+| GET | `/api/timetables/teacher/{teacherId}` | Weekly slots for a teacher; ended ones only on request | Any signed-in | includeEnded? | TimetableResponse[] |
+| GET | `/api/timetables/classroom/{classRoomId}` | Weekly slots for a classroom; ended ones only on request | Any signed-in | includeEnded? | TimetableResponse[] |
+| PUT | `/api/timetables/{id}` | Replace slot; omitted dates are kept; ended slots refused | ADMIN | TimetableRequest {…, validFrom?, validTo?} | TimetableResponse |
 | DELETE | `/api/timetables/{id}` | Delete timetable slot (hard delete) | ADMIN | — | Empty body |
+| PATCH | `/api/timetables/{id}/end` | Set the last date and keep the slot as history | ADMIN | EndTimetableRequest {lastDate} | TimetableResponse |
 
 ### Holidays
 
@@ -985,6 +1009,16 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | POST | `/api/grades/unlock` | Reopen locked grades, with a reason | ADMIN | GradeIdsRequest {gradeIds, reason?} | GradeResponse[] |
 | GET | `/api/grades/{id}/history` | Every change made to a grade | ADMIN, TEACHER | — | GradeHistoryResponse[] |
 
+### Grade appeals
+
+| Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/grade-appeals` | 201. Appeal your own published grade | STUDENT | GradeAppealRequest {gradeId, reason} | GradeAppealResponse |
+| GET | `/api/grade-appeals` | List what the caller may see | Any signed-in | status?; page?; size? | Page<GradeAppealResponse> |
+| PATCH | `/api/grade-appeals/{id}/accept` | Agree a correction is needed; changes nothing | ADMIN, TEACHER | GradeAppealDecisionRequest {note} | GradeAppealResponse |
+| PATCH | `/api/grade-appeals/{id}/reject` | Refuse with a reason | ADMIN, TEACHER | GradeAppealDecisionRequest {note} | GradeAppealResponse |
+| PATCH | `/api/grade-appeals/{id}/withdraw` | Withdraw your pending appeal | STUDENT | — | GradeAppealResponse |
+
 ### Grading setup
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
@@ -1030,12 +1064,15 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/students/{studentId}/submissions` | A student's submissions, newest first | ADMIN, STUDENT, PARENT | page?; size? | Page<SubmissionResponse> |
 | PUT | `/api/assignments/{assignmentId}/submissions/{submissionId}/review` | Give feedback and a score | ADMIN, TEACHER | ReviewRequest {score?, feedback?} | SubmissionResponse |
 | PATCH | `/api/assignments/{assignmentId}/submissions/{submissionId}/return` | Ask for another attempt | ADMIN, TEACHER | ReturnRequest {feedback, resubmitBy?} | SubmissionResponse |
+| POST | `/api/assignments/{id}/gradebook` | Create or update draft grades from marked submissions (author or admin) | ADMIN, TEACHER | GradebookRequest? {examType?, examDate?} | GradebookResponse |
+| GET | `/api/assignments/{assignmentId}/missing` | Students who have not handed in (unpaged) | ADMIN, TEACHER | — | MissingSubmissionResponse[] |
+| GET | `/api/students/{studentId}/assignments` | A student's assignments with progress state | ADMIN, STUDENT, PARENT | page?; size? | Page<StudentAssignmentResponse> |
 
 ### Reports and report cards
 
 | Method | Path | Purpose and rules | Roles | Input (`?` = optional) | Returns |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/reports/class-performance` | Average score and count per subject | ADMIN | classroomId | ClassPerformanceResponse |
+| GET | `/api/reports/class-performance` | Average score and count per subject; teachers only for their homeroom class | ADMIN, TEACHER | classroomId | ClassPerformanceResponse |
 | GET | `/api/reports/attendance-summary` | Attendance counts and rate per classroom (only PRESENT counts) | ADMIN | from; to | AttendanceSummaryResponse |
 
 ### Announcements
@@ -1179,14 +1216,16 @@ Generated from the live OpenAPI document and the role annotations in source. All
 | GET | `/api/imports/students/template` | Empty student CSV file with the expected column names | ADMIN | — | CSV file |
 | GET | `/api/imports/teachers/template` | Empty teacher CSV file with the expected column names | ADMIN | — | CSV file |
 
-### Health and metrics (Actuator, unverified)
+### Health and metrics (Actuator)
 
 | Method | Path | Purpose | Roles |
 | --- | --- | --- | --- |
 | GET | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | Status; details for ADMIN only | Public |
 | GET | `/actuator/info`, `/actuator/metrics`, `/actuator/metrics/{name}` | Information and metrics | ADMIN |
 
-These are not counted in the 272 API operations.
+These are not counted in the 283 API operations.
+
+**API changes in Phase 7:** 11 new operations (password reset, slot end, slot roster, assignment progress, missing work, gradebook, five grade appeal routes). Changed: timetable requests and responses carry `validFrom`/`validTo`; slot lists hide ended slots; rollover accepts `academicYearId`; rejecting leave or an excuse without a note is now 400; class performance and report cards are open to more roles; `/api/dashboard` has more fields.
 
 **API changes in the final phases:** no routes added or removed in the application API. Schedule responses can have status `REPLACED_BY_EXAM`; the new 409 cases are listed in section 8; OpenAPI now states roles, public endpoints, paging, downloads and standard error responses.
 
@@ -1199,6 +1238,7 @@ These are not counted in the 272 API operations.
 | `admission_applications` | id, academic_year_id, first_name, last_name, email, date_of_birth, phone_number, desired_grade_level, guardian_name, guardian_relationship, guardian_phone_number, notes, status, review_note, reviewed_by, decided_at, student_id, created_at |
 | `announcements` | id, title, body, audience, class_room_id, author_user_id, author_role, pinned, created_at, updated_at |
 | `assessment_weights` | id, term_id, subject_id, exam_type, weight |
+| `assignment_grades` | id, submission_id, grade_id, source_score, synced_by, synced_at |
 | `assignments` | id, subject_id, teacher_id, title, description, due_date, status, published_at, max_score |
 | `attachments` | id, assignment_id, submission_id, attempt, original_name, content_type, size_bytes, storage_key, uploaded_by, uploaded_at |
 | `attendance_alerts` | id, student_id, type, reference_key, created_at |
@@ -1218,6 +1258,7 @@ These are not counted in the 272 API operations.
 | `exam_periods` | id, term_id, exam_type, name, start_date, end_date |
 | `exam_sessions` | id, exam_period_id, subject_id, class_room_id, room_id, invigilator_id, exam_date, start_time, end_time |
 | `fee_structures` | id, grade_level, term_id, description, amount |
+| `grade_appeals` | id, grade_id, student_id, requested_by, reason, status, decision_note, decided_by, decided_at, created_at |
 | `grade_bands` | id, grading_scale_id, letter, min_score, grade_point |
 | `grade_history` | id, grade_id, enrollment_id, action, old_score, new_score, old_status, new_status, reason, changed_by, changed_at |
 | `grades` | id, enrollment_id, exam_type, score, exam_date, legacy_duplicate, class_room_id, status, published_at, published_by, letter_grade, grade_point |
@@ -1249,14 +1290,14 @@ These are not counted in the 272 API operations.
 | `teachers` | id, first_name, last_name, email, phone_number, user_id |
 | `terms` | id, name, start_date, end_date, is_current, registration_open, academic_year_id |
 | `timetable_exceptions` | id, timetable_id, lesson_date, type, title, class_room_id, subject_id, original_teacher_id, original_start_time, original_end_time, new_date, start_time, end_time, room, teacher_id, reason, created_by, created_at |
-| `timetables` | id, title, day_of_week, start_time, end_time, room, class_room_id, subject_id, teacher_id, conflict_exempt |
+| `timetables` | id, title, day_of_week, start_time, end_time, room, class_room_id, subject_id, teacher_id, conflict_exempt, valid_from, valid_to |
 | `users` | id, email, password_hash, role, enabled, created_at, token_version, password_changed_at, suspended_at, suspended_by, suspension_reason |
 
 Unique rules: user, teacher, student and guardian email; subject code; profile `user_id`; (student, subject, term) on enrollments; (enrollment, date) on attendance; (assignment, student) on submissions; one grade per (enrollment, exam type, date); one open check-in per person; one current term; one generated invoice per (student, fee structure); idempotency keys; (student, cycle) on rollover records; one pending correction per attendance record; one live award per student and scholarship; one reminder per invoice and due date. Exclusion constraints stop teacher, classroom and room double booking. `CHECK` constraints cover amounts, scores, date ranges and status values. Rows older than a rule are exempted through `legacy_*` or `conflict_exempt` flags. Diagram source: [schema.dbml](schema.dbml).
 
 ## 11. Flyway migration inventory
 
-60 migrations. On 30 November 2026 all applied to an empty PostgreSQL 16 database, and V47 onward applied on top of a V46 database holding deliberately bad rows (`MigrationUpgradeTest`, through V60).
+63 migrations. In the Phase 7 test run all applied to an empty PostgreSQL 16 database, and V47 onward applied on top of a V46 database holding deliberately bad rows (`MigrationUpgradeTest`). The developer upgraded an existing database from V46 to V60; V61–V63 have not been applied to it yet.
 
 | Version | Change |
 | --- | --- |
@@ -1320,8 +1361,11 @@ Unique rules: user, teacher, student and guardian email; subject code; profile `
 | V58 | `notification_preferences`, unread notification index |
 | V59 | indexes for foreign keys that are searched or checked on delete |
 | V60 | `enrollments.subject_code`, `subject_name`, `credits`, `snapshot_backfilled`; existing rows are filled with the subject values current at migration time (blank credits as 1), flagged and noted in `data_migration_notes` |
+| V61 | `timetables.valid_from`, `valid_to`; the three overlap constraints now also compare date ranges. Existing slots have no dates |
+| V62 | `assignment_grades` (links a submission to the draft grade made from it) |
+| V63 | `grade_appeals` (one pending appeal per grade) |
 
-V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V61 onward.
+V2, V4, V6, V9, V10, V14 and V17 insert sample data. Do not edit applied migrations; add V64 onward.
 
 **Before applying V47–V60 to a database with data:** take a backup. The database user needs permission to create the `btree_gist` extension. Afterwards review `SELECT * FROM data_migration_notes;`. Older grades and attendance receive the student's classroom as it is at migration time.
 
@@ -1364,7 +1408,7 @@ No caching. A Redis outage makes sign-in and refresh fail; signed-in requests ke
 - Rate limits on login, forgot and reset password (section 12). They use the socket address; behind a reverse proxy, configure forwarded headers or all users share one limit.
 - Public: four auth routes, plus Swagger and OpenAPI outside the `prod` profile (there they are off unless `PUBLIC_API_DOCS=true`). `/api/users/**` is ADMIN except `/api/users/me/**`.
 - The first admin is created from `admin.seed.*` only when both are set; the password needs at least 8 characters.
-- Health: `/actuator/health`, `/liveness` and `/readiness` are public and show status only; component details, `/actuator/info` and `/actuator/metrics` need ADMIN. No other Actuator endpoint is exposed (**unverified**, section 20). Readiness covers the database and Redis, not mail.
+- Health: `/actuator/health`, `/liveness` and `/readiness` are public and show status only; component details, `/actuator/info` and `/actuator/metrics` need ADMIN. No other Actuator endpoint is exposed. Readiness covers the database and Redis, not mail.
 - PostgreSQL error detail, which can contain stored values, is switched off in driver messages.
 - Per-endpoint roles and ownership notes: [docs/API_PERMISSIONS.md](docs/API_PERMISSIONS.md), generated from the code by `scripts/api_permissions.py`.
 - Not built: CORS configuration, two-factor sign-in.
@@ -1455,13 +1499,44 @@ The `local` profile is the default when no profile is chosen.
 
 - `docker compose up -d` runs PostgreSQL 16, Redis 7 (health checks and volumes) and Mailpit (`latest` tag), published on `127.0.0.1` only.
 - `docker compose --profile app up --build` also builds and runs the application with the `prod` profile.
-- `Dockerfile`: Maven build stage, Java 17 runtime, non-root user, health check on `/actuator/health/readiness` (assumes `curl` exists in the runtime image; unverified).
+- `Dockerfile`: Maven build stage, Java 17 runtime, non-root user, health check on `/actuator/health/readiness` (the developer reported the container healthy).
 - `.dockerignore`, `.gitignore` and the jar plugin exclude local property files, `.env`, keys and keystores; `bash scripts/check-jar.sh` fails if a built jar contains any.
 - CI (`.github/workflows/ci.yml`): checks the permission table is current, `mvn clean verify`, jar content check, coverage report upload; builds the image, starts the Compose application with PostgreSQL and Redis and calls the readiness endpoint; dependency review on pull requests; Dependabot configured.
 
 The workflow and Compose files parse as YAML. **The image build, the Compose application service and the CI workflow have not been run** (no Docker daemon was available, and nothing has been pushed).
 
 ## 20. Testing and verified results
+
+### Developer verification before Phase 7 (code at `0a9c23b`, schema V60)
+
+Reported by the developer; the test and coverage figures were also read from the project's `target/` reports.
+
+| Item | Result |
+| --- | --- |
+| `./mvnw clean verify` | Successful: 536 tests, 0 failures, 0 errors, 0 skipped |
+| Coverage (JaCoCo through `pom.xml`) | instructions 91.6% (35951/39269), branches 77.7% (2046/2632), lines 92.4% (7291/7894), methods 88.2% (1799/2040); 435 classes analyzed |
+| Migrations | All 60 validated; existing database upgraded from V46 to V60 |
+| Containers | Application, PostgreSQL, Redis and Mailpit healthy |
+| Actuator, Swagger UI | Health, liveness and readiness `UP`; Swagger UI works |
+| `scripts/check-jar.sh` | Passed |
+| Local configuration | JWT secret and admin seed settings fixed locally |
+| GitHub Actions, signed-in workflows | Not confirmed |
+
+### Phase 7, 1 December 2026 (schema V63, build environment)
+
+| Item | Result |
+| --- | --- |
+| `mvn -o clean test` with a reduced build file, `ActuatorApiTest` excluded | **550 tests in 76 report files, 0 failures, 0 errors, 0 skipped** |
+| Not run | `ActuatorApiTest` (3 tests): the Actuator library was not available |
+| Coverage (JaCoCo 0.8.11 agent, Java 21, same run) | instructions 91.8% (38970/42452), branches 77.1% (2265/2938), lines 92.9% (7860/8464), methods 88.4% (1924/2176), classes 98.9% (460/465) |
+| Packaging | A plain jar (jar plugin 3.3.0, tests skipped) passed `scripts/check-jar.sh`. The build environment holds no local settings file, so this run could not catch a leaked one. **The executable jar was not built** |
+| Startup | `prod` profile from that jar on an empty database: 63 migrations applied; `/v3/api-docs` lists 283 operations |
+| Demo data script | First run created the data; second run changed nothing |
+| Signed-in checks on that run | Dashboard for all four roles, missing work, gradebook, slot roster, appeal create and decide, class performance, slot end and password reset answered as expected; the student's roster and self-decision calls were refused (403) |
+| Postman | 308 requests; every one of the 283 operations has a matching request (compared with the controllers). The new requests were **not run** in Newman or Postman |
+| `./mvnw clean verify`, Docker, CI, upgrade of the existing database to V63 | **Not run** for Phase 7 |
+
+### Earlier phases
 
 | Item | Result on 30 November 2026 |
 | --- | --- |
@@ -1476,7 +1551,7 @@ The workflow and Compose files parse as YAML. **The image build, the Compose app
 | After Phase 5 (partial): `mvn -o clean test` | 69 classes, 522 tests, 0 failures, 0 errors, 0 skipped |
 | Structured logging | `InputLimitsApiTest` run with the production log format printed ECS JSON lines carrying `requestId` |
 | After the first Phase 6 changes: `mvn -o clean test` | 69 classes, 522 tests, 0 failures, 0 errors, 0 skipped |
-| **Final run, current code**: `mvn -o test` with a reduced build file, `ActuatorApiTest` excluded | **533 tests, 0 failures, 0 errors, 0 skipped** |
+| Final run of Phases 5 and 6: `mvn -o test` with a reduced build file, `ActuatorApiTest` excluded | **533 tests, 0 failures, 0 errors, 0 skipped** |
 | Not run | `ActuatorApiTest` (3 tests): the Actuator library was not available |
 | Coverage (JaCoCo 0.8.11 agent, Java 21, same run) | instructions 91.5% (35917/39269), branches 77.2% (2032/2632), lines 92.4% (7291/7893), methods 88.0% (1796/2040), classes 99.1% (431/435) |
 | Coverage through `pom.xml` (`jacoco-maven-plugin` 0.8.15) | **Not run** |
@@ -1503,6 +1578,7 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 
 | Date | Change |
 | --- | --- |
+| 1 Dec 2026 | Phase 7: role and workflow refinement (details in sections 5–11 and [audit](docs/AUDIT.md) section 8). Migrations V61–V63; no new dependencies or settings. **Behaviour changes:** rejecting leave or an excuse needs a note; teachers reach classes only through slots in force today; slot lists hide ended slots; parents no longer see excuses for children no longer linked; rollover cycles are per academic year. |
 | 30 Nov 2026 | Final phases 5 and 6: enrollment subject snapshot (V60), locked-result and scheduling rules, database finance reports, jar and image secret exclusions, audit retention and export auditing, orphan file check, Actuator and JaCoCo configuration, container health check and CI start-up check, OpenAPI role and error documentation, Postman variables, demo data additions, diagrams. New dependency: `spring-boot-starter-actuator`. New settings: `AUDIT_RETENTION_DAYS`, `FILES_ORPHAN_CLEANUP`. **Behaviour changes:** some edits that succeeded before now answer 409 (graded or attended enrollments, locked scales and weights, term moves, timetable, holiday, leave and exam clashes); schedules can report `REPLACED_BY_EXAM`; changing a subject no longer changes past results. |
 | 30 Nov 2026 | Phase 6: Swagger groups and operation summaries, `scripts/demo_data.py`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/SWAGGER_SCREENSHOTS.md`. |
 | 30 Nov 2026 | Phase 5, first part: text and password length limits (an over-long password returned 500 and now returns 400), foreign-key indexes (V59). No new dependencies or settings. |
@@ -1516,7 +1592,14 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 | 30 Nov 2026 | Audit only. Added `docs/AUDIT.md`, rebuilt this summary, ignored `.m2-local/`. No source, test, migration or API change. No breaking changes. |
 | Earlier | Previous summary reviewed `main` at `26a647b` (same source as current `development`; only the summary differed). |
 
-**Files changed in the final phases** (Java paths relative to the base package; `git diff 9c99284` is the full record)
+**Files changed in Phase 7** (`git diff 0a9c23b` is the full record)
+
+- New: package `gradeappeal`; `assignment/{AssignmentGrade,AssignmentProgress*,Gradebook*}` with their records; `auth/{PasswordResetMailer,PasswordResetRequestedEvent,PasswordResetSender}`; `dashboard/{StudentOverview,StudentOverviews}`; `notification/NotificationText`; `rollover/RolloverCycles`; `schedule/SlotRoster*`; `timetable/EndTimetableRequest`; migrations V61–V63.
+- Changed: `absence, assignment, attendance, attendancecorrection, auth, common/security, dashboard, enrollment, examsession, grade, leave, messaging, notification, report, rollover, schedule, student, teacher, timetable`; `api-permissions.properties`.
+- Tests: `TimetableHistoryApiTest`, `AccountAndFamilyAccessApiTest`, `GradebookAndAppealApiTest` (new); `YearEndApiTest` and unit tests updated.
+- Docs: this file, `README.md`, `docs/`, `schema.dbml`, Postman collection.
+
+**Files changed in the final phases (5 and 6)** (Java paths relative to the base package; `git diff 9c99284` is the full record)
 
 - New: `academicyear/TermMoveRule`, `assignment/OrphanFileCleanup`, `attendance/AttendedEnrollments`, `audit/AuditRetention`, `common/config/ApiDocumentation`, `enrollment/EnrollmentRecords`, `examsession/{ExamBookings,ExamClashRule}`, `finance/FinanceQueries`, `grade/{GradedEnrollments,LockedGrades}`, `grading/{LockedResults,ScaleKeepingTermMoves}`, `holiday/HolidayRule`, `invoice/InvoiceTotals`, `leave/{TeacherAvailability,TeacherDutyRule}`, `schedule/LessonBookings`, `timetable/{SlotBooking,TimetableChangeRule}`.
 - Changed: services, repositories or entities in `academicyear, assignment, attendance, audit, calendar, dashboard, enrollment, examsession, finance, grade, grading, holiday, invoice, leave, report, room, schedule, timetable, transcript`; `common/config/SecurityConfig`; examples on `LoginRequest`, `StudentRequest`, `EnrollmentRequest`, `InvoiceRequest`, `PaymentRequest`, `AdjustmentRequest`.
@@ -1535,16 +1618,17 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 - Sessions started before this change are not listed until their next refresh.
 - CSV import covers students and teachers only, creates new records only (no updates), and reads CSV, not .xlsx. Exports include personal data: share the files carefully.
 - Calendar and dashboard filter some lists in memory; this suits one school. Exam sessions are visible to every teacher, as before.
-- An exam replaces the class's own weekly lesson at that time. The weekly timetable has no effective dates, so editing it also changes how past weeks read. Upcoming lesson changes pin their slot.
+- An exam replaces the class's own weekly lesson at that time. Upcoming lesson changes pin their slot.
+- Editing a timetable slot that is in force changes it in place, including how its past weeks read. To keep history, end the slot and create a new one. Deleting a slot that has not ended removes it.
+- Accounts are created one at a time. Grade appeals do not notify teachers. The gradebook step skips a submission whose enrollment already has a grade of that type on that date.
 - Enrollment snapshots made by V60 hold the subject values current at that time, not historical ones (`snapshot_backfilled`). A wrong snapshot is corrected only through a new enrollment.
 - Locked grades also block changes to the default grading scale.
-- Health endpoints, the container health check and the Boot 4 health group settings have never run.
-- Uploaded files are not scanned for viruses; Office files are only checked for the ZIP signature. Assignment scores do not feed the gradebook.
+- Uploaded files are not scanned for viruses; Office files are only checked for the ZIP signature. Assignment scores reach the gradebook only when the author sends them.
 - Changing a scale or weights of an open year recalculates transcript results; letters already published on individual grades do not change. Terms without an academic year follow the default scale.
 - Editing the weekly timetable does not check it against one-off lesson changes, and lesson changes do not check exam sessions or invigilation.
 - Admissions have no public application form.
 - Classroom history before V50 is approximated. Legacy duplicate grades are left out of averages.
-- Rollover cycle is the calendar year and is separate from academic-year closure.
+- Rollover is recorded against an academic year but is a separate step from closing that year. Without a recent academic year it falls back to the calendar year.
 - Email delivery is at-least-once.
 - PDF uses Helvetica, so Khmer text does not render.
 - New databases still receive the old sample rows (L11).
@@ -1552,35 +1636,44 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 
 ## 24. Manual setup requirements
 
-1. Back up the database, then start the application to apply V47–V60; review `data_migration_notes`.
+1. Back up the database (and the uploads directory), then start the application to apply the pending migrations (V61–V63 on a V60 database); on a database older than V47 also review `data_migration_notes`.
 2. Create `.env` and `application-local.properties` if you do not have them (do not overwrite existing ones).
-3. Give teachers a timetable slot or homeroom, otherwise they see no students.
+3. Give teachers a timetable slot in force or a homeroom, otherwise they see no students.
 4. Use a long random `jwt.secret`; change any weak or shared admin password.
 5. Set `app.checkin.allowed-networks` to the school's real network; configure real SMTP outside local development.
-6. `git rm --cached .DS_Store`
+6. Run `git rm --cached .DS_Store` if you want it out of the repository.
 7. With Docker running: `./mvnw clean verify`, then `bash scripts/check-jar.sh`, then `docker compose --profile app up --build` and open `http://localhost:8080/actuator/health/readiness`.
-8. Take the screenshots in [docs/SWAGGER_SCREENSHOTS.md](docs/SWAGGER_SCREENSHOTS.md) and paste `schema.dbml` into a DBML viewer to confirm it opens.
-9. Commit and push when satisfied, then confirm the CI run succeeds. On GitHub, enable the dependency graph for the dependency-review job.
-
-No credential rotation is indicated by the Git history check performed during the audit.
+8. Walk through the signed-in workflows for each role (section 27).
+9. Take the screenshots in [docs/SWAGGER_SCREENSHOTS.md](docs/SWAGGER_SCREENSHOTS.md) and paste `schema.dbml` into a DBML viewer to confirm it opens.
+10. Commit and push when satisfied, then confirm the CI run succeeds. On GitHub, enable the dependency graph for the dependency-review job.
 
 ## 25. Remaining improvements
 
-Status by work area for Phases 5 and 6:
+Phase 7 (role and workflow refinement):
+
+| Finding | Status |
+| --- | --- |
+| Account suspension and sessions, admission to enrollment, year closure, withdrawal and transfer, duplicate enrollment prevention, history snapshots, finance, CSV, bulk attendance and corrections, substitutes, leave self-approval prevention, messaging checks, registration windows, family transcript, receipts and installments | Already working; unchanged |
+| Admin password reset, dated timetables, per-year rollover, slot roster, assignment progress and gradebook, grade appeals, rejection reasons, parent report card, homeroom class report, dashboard gaps | Implemented and tested |
+| Bulk account creation (needs long-lived invitation tokens), supporting documents on excuses, Excel, Khmer PDF, QR attendance | Deferred |
+| Course prerequisites and class-time conflict checks at enrollment, parent-teacher appointments | Out of scope |
+
+Status by work area for Phases 5 and 6 (Actuator, coverage, jar and Compose items were later confirmed by the developer, section 20):
 
 | Area | Status |
 | --- | --- |
 | Academic and scheduling integrity | Implemented and verified (tests) |
 | Finance report queries | Implemented and verified (tests); not benchmarked |
 | Audit retention, export auditing, orphan file check | Implemented and verified (tests) |
-| Jar content exclusions | Implemented; verified on an offline plain jar only |
+| Jar content exclusions | Implemented; `check-jar.sh` passed on the developer's jar |
 | OpenAPI descriptions, permission table, Postman, demo data | Implemented and verified |
-| Actuator, container health check, Maven coverage plugin, CI changes | Implemented but unverified |
-| Executable jar, Docker image, Compose start-up, GitHub Actions run | Blocked here (no Docker, downloads refused) |
+| Actuator, container health check, Maven coverage plugin | Confirmed by the developer |
+| CI changes and GitHub Actions run | Unconfirmed |
+| Executable jar, Docker image, Compose start-up | Confirmed by the developer for Phase 6; not repeated for Phase 7 |
 | `schema.dbml` syntax check, screenshots | Blocked: the tools were refused by the assistant's safety check; do by hand |
-| Excel files, Khmer PDF text, QR attendance, assignment-to-gradebook, virus scanning, moving sample rows out of migrations | Deferred |
+| Excel files, Khmer PDF text, QR attendance, virus scanning, moving sample rows out of migrations | Deferred |
 
-- [ ] Verify everything marked unverified or blocked (section 24, steps 7–9)
+- [ ] Developer verification of Phase 7 (section 24, steps 1 and 7–10)
 
 ## 26. Intentionally excluded features
 
@@ -1588,22 +1681,22 @@ Frontend, microservices, message brokers, Elasticsearch, Kubernetes, event sourc
 
 ## 27. Portfolio demonstration instructions
 
-Sign in as the seeded admin → create an academic year and term → review and enroll an applicant → assign subjects and create accounts → build a timetable → enroll students → record attendance → save draft grades, submit and publish them → download a report card and transcript → schedule an exam and a substitute → correct an attendance record → award a scholarship, issue an invoice, split it into installments, record a payment, print the receipt and reverse it → show the dashboards and reports.
+Sign in as the seeded admin → create an academic year and term → review and enroll an applicant → assign subjects and create accounts → build a timetable → enroll students → record attendance → save draft grades, submit and publish them → download a report card and transcript → schedule an exam and a substitute → correct an attendance record → award a scholarship, issue an invoice, split it into installments, record a payment, print the receipt and reverse it → show the dashboards and reports. Then show the newer flows: end a timetable slot and add its replacement; mark assignment submissions and send them to the gradebook; appeal a grade as the student and correct it as staff; reset a password as the admin.
 
-Related: [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database diagram](docs/DATABASE.md) · [Screenshot checklist](docs/SWAGGER_SCREENSHOTS.md) · [Audit](docs/AUDIT.md) · [Postman collection](postman/school-management-system.postman_collection.json) (292 requests) · [Check-in details](docs/CHECKIN_CHECKOUT.md) · [Fees and payments](docs/FEE_AND_PAYMENT.md) · [Email](docs/EMAIL.md) · [Role planning note](docs/ROLE_AUTH.md)
+Related: [README](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Database diagram](docs/DATABASE.md) · [Screenshot checklist](docs/SWAGGER_SCREENSHOTS.md) · [Audit](docs/AUDIT.md) · [Postman collection](postman/school-management-system.postman_collection.json) (308 requests) · [Check-in details](docs/CHECKIN_CHECKOUT.md) · [Fees and payments](docs/FEE_AND_PAYMENT.md) · [Email](docs/EMAIL.md) · [Role planning note](docs/ROLE_AUTH.md)
 
 ## 28. Developer tools: code graph (Graphify and Obsidian)
 
 Optional. Not part of the application, `pom.xml`, the Docker image or CI.
 
-| Item | Status (30 November 2026) |
+| Item | Status (1 December 2026) |
 | --- | --- |
 | Graphify | 0.9.123 (PyPI `graphifyy[sql]`, [official repository](https://github.com/Graphify-Labs/graphify)). Installed and run in the Cowork device sandbox (Linux, Python 3.12), which does not keep it between sessions. **Not installed on macOS itself** |
 | Obsidian | `Obsidian.app` is present in `/Applications`. Opening the vault there has not been checked |
 | Knowledge graph | `graphify-out/graph.json`; overview `graphify-out/GRAPH_REPORT.md`; picture `graphify-out/graph.html` |
 | Obsidian vault | `graphify-out/obsidian/` (full path: `/Users/amcheachamroeun/Documents/Personal/spring-boot/school_management_system/graphify-out/obsidian`) |
-| Coverage | 800 files: all 738 Java files (including tests), all 60 SQL migrations, 2 Python scripts. 5,519 nodes, 23,514 edges |
-| Last refresh | After the final changes, graph and Obsidian export (5,740 notes). Old generated files could not be deleted, so the vault may keep a few notes for removed code |
+| Coverage | 838 files: all 773 Java files (including tests), all 63 SQL migrations, 2 Python scripts. 5,758 nodes, 24,817 edges, 231 communities |
+| Last refresh | Synchronized with the Phase 7 source: graph and Obsidian export (5,989 notes: one per node and community). Checked: every Java and SQL file under `src/` is indexed, the new classes have notes, and no node or note points to a missing file. 118 leftover notes from earlier exports were moved to `graphify-out/_to_delete_stale_notes/` (safe to delete). Documentation is not indexed (code-only mode) |
 | Excluded | Everything not allowed by `.graphifyignore`: `.env`, `application*.properties`, `.git/`, `.m2-local/`, `target/`, `data/`, binaries, documentation, earlier graph output |
 | Privacy | Code-only parsing on the computer; no AI model or API key (`GRAPHIFY_BACKEND=none`), query log off. Installing downloads packages from the internet |
 

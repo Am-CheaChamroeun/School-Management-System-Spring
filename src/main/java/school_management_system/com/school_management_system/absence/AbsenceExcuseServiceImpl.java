@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.absence;
 
+import school_management_system.com.school_management_system.notification.NotificationText;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.attendance.AttendanceJournal;
 import school_management_system.com.school_management_system.attendance.AttendanceAction;
 import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
@@ -92,8 +94,9 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
     @Transactional(readOnly = true)
     public PageResponse<AbsenceExcuseResponse> getMine(int page, int size) {
         Pageable pageable = Paging.of(page, size, NEWEST_FIRST);
-        Page<AbsenceExcuse> absenceExcusePage =
-                absenceExcuseRepository.findByGuardian_Id(currentUserProvider.getOwnGuardianId(), pageable);
+        // A parent who is no longer linked to a child no longer sees that child's excuses.
+        Page<AbsenceExcuse> absenceExcusePage = absenceExcuseRepository.findByGuardian_IdAndStudent_IdIn(
+                currentUserProvider.getOwnGuardianId(), currentUserProvider.getOwnStudentIds(), pageable);
         return PageResponse.from(absenceExcusePage.map(this::toResponse));
     }
 
@@ -144,6 +147,9 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
     @Transactional
     public AbsenceExcuseResponse reject(Long id, AbsenceExcuseDecisionRequest request) {
         AbsenceExcuse absenceExcuse = findPendingExcuseICanDecide(id);
+        if (request.getNote() == null || request.getNote().isBlank()) {
+            throw ApiException.badRequest("A note explaining the rejection is required");
+        }
         return decide(absenceExcuse, AbsenceExcuseStatus.REJECTED, request, NotificationType.ABSENCE_EXCUSE_REJECTED);
     }
 
@@ -215,7 +221,9 @@ public class AbsenceExcuseServiceImpl implements AbsenceExcuseService {
         String decision = notificationType == NotificationType.ABSENCE_EXCUSE_APPROVED ? "approved" : "rejected";
         String message = "Your absence excuse for " + absenceExcuse.getStudent().getFirstName()
                 + " (" + absenceExcuse.getStartDate() + " to " + absenceExcuse.getEndDate()
-                + ") has been " + decision + ".";
+                + ") has been " + decision + "."
+                + NotificationText.reason(absenceExcuse.getStatus() == AbsenceExcuseStatus.REJECTED
+                        ? absenceExcuse.getReviewNote() : null, 300);
         notificationService.notify(user.getId(), notificationType, message);
     }
 

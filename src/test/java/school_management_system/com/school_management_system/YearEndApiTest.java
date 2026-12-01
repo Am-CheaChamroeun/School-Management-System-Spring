@@ -100,4 +100,37 @@ class YearEndApiTest extends ApiTestBase {
                 List.of(Map.of("fromClassRoomId", grade7, "toClassRoomId", grade8)))).expect(409);
         assertThat(classRoomOf(repeater)).isEqualTo(grade7);
     }
+
+    @Test
+    void aRolloverBelongsToTheAcademicYearBeingFinished() {
+        LocalDate today = LocalDate.now();
+        long planned = newAcademicYear(today.plusDays(400), today.plusDays(700));
+        long finishing = newAcademicYear(today.minusDays(300), today.plusDays(10));
+        long term = admin.post("/api/terms", Map.of("name", unique("Term"),
+                "startDate", today.minusDays(100).toString(), "endDate", today.minusDays(5).toString())).id();
+        admin.put("/api/academic-years/" + finishing + "/terms/" + term, null).expect(200);
+        admin.patch("/api/academic-years/" + finishing + "/activate", null).expect(200);
+        long lower = newClassRoom(7, 30, null);
+        long upper = newClassRoom(8, 30, null);
+        newStudent(lower);
+        List<Map<String, Long>> moves = List.of(Map.of("fromClassRoomId", lower, "toClassRoomId", upper));
+
+        admin.post("/api/rollover/preview", Map.of("mappings", moves, "academicYearId", planned)).expect(409);
+        admin.post("/api/rollover/preview", Map.of("mappings", moves, "academicYearId", 999999999)).expect(404);
+        assertThat(admin.post("/api/rollover/execute", Map.of("mappings", moves)).ok().body()
+                .get("cycle").asString()).isEqualTo("AY-" + finishing);
+        // Moving them back and repeating shows that the year, not the calendar, is remembered.
+        assertThat(admin.post("/api/rollover/preview", Map.of("mappings",
+                List.of(Map.of("fromClassRoomId", upper, "toClassRoomId", lower)),
+                "academicYearId", finishing)).ok().body().get("alreadyProcessedCount").asInt()).isEqualTo(1);
+
+        // Only one year may be active, and other tests need their turn.
+        admin.patch("/api/academic-years/" + finishing + "/close", null).expect(200);
+        admin.delete("/api/academic-years/" + planned).ok();
+    }
+
+    private long newAcademicYear(LocalDate start, LocalDate end) {
+        return admin.post("/api/academic-years", Map.of(
+                "name", unique("Year"), "startDate", start.toString(), "endDate", end.toString())).id();
+    }
 }

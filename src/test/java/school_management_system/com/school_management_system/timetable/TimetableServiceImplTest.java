@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import org.mockito.Spy;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +53,9 @@ class TimetableServiceImplTest {
 
     @Spy
     private List<TimetableChangeRule> changeRules = new ArrayList<>();
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private TimetableServiceImpl timetableService;
@@ -417,7 +421,7 @@ class TimetableServiceImplTest {
         when(teacherRepository.existsById(1L)).thenReturn(true);
         when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of(timetable));
 
-        List<TimetableResponse> result = timetableService.getByTeacherId(1L);
+        List<TimetableResponse> result = timetableService.getByTeacherId(1L, false);
 
         assertThat(result).hasSize(1);
     }
@@ -426,7 +430,7 @@ class TimetableServiceImplTest {
     void shouldThrowTeacherNotFoundWhenGettingByTeacherIdForMissingTeacher() {
         when(teacherRepository.existsById(999L)).thenReturn(false);
 
-        assertThatThrownBy(() -> timetableService.getByTeacherId(999L))
+        assertThatThrownBy(() -> timetableService.getByTeacherId(999L, false))
                 .isInstanceOf(TeacherNotFoundException.class)
                 .hasMessageContaining("999");
     }
@@ -438,7 +442,7 @@ class TimetableServiceImplTest {
         when(classRoomRepository.existsById(2L)).thenReturn(true);
         when(timetableRepository.findByClassRoomId(2L)).thenReturn(List.of(timetable));
 
-        List<TimetableResponse> result = timetableService.getByClassRoomId(2L);
+        List<TimetableResponse> result = timetableService.getByClassRoomId(2L, false);
 
         assertThat(result).hasSize(1);
     }
@@ -447,7 +451,7 @@ class TimetableServiceImplTest {
     void shouldThrowClassRoomNotFoundWhenGettingByClassRoomIdForMissingClassRoom() {
         when(classRoomRepository.existsById(999L)).thenReturn(false);
 
-        assertThatThrownBy(() -> timetableService.getByClassRoomId(999L))
+        assertThatThrownBy(() -> timetableService.getByClassRoomId(999L, false))
                 .isInstanceOf(ClassRoomNotFoundException.class)
                 .hasMessageContaining("999");
     }

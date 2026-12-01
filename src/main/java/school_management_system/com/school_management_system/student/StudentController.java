@@ -61,7 +61,7 @@ public class StudentController {
         return studentService.getById(id);
     }
 
-    @Operation(summary = "Report card; teachers only as homeroom teacher")
+    @Operation(summary = "Report card; linked parents, and teachers only as homeroom teacher")
     @GetMapping("/{id}/report-card")
     public ResponseEntity<byte[]> getReportCard(@PathVariable Long id, @RequestParam Long termId) {
         return pdfResponse(reportService.generateReportCard(id, termId), "report-card-" + id + ".pdf");

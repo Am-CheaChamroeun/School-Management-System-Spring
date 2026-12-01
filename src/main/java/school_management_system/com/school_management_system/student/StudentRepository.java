@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.student;
 
+import java.time.LocalDate;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -61,12 +62,15 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             left join c.homeroomTeacher h
             where h.id = :teacherId
                or (:subjectWide = false and exists (
-                       select tt.id from Timetable tt where tt.classRoom = c and tt.teacher.id = :teacherId))
+                       select tt.id from Timetable tt where tt.classRoom = c and tt.teacher.id = :teacherId
+                             and (tt.validFrom is null or tt.validFrom <= :today)
+                             and (tt.validTo is null or tt.validTo >= :today)))
                or (:subjectWide = true and exists (
                        select e.id from Enrollment e where e.student = s and e.subject.id in (
                            select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)))
             """)
-    Set<Long> findIdsVisibleToTeacher(@Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide);
+    Set<Long> findIdsVisibleToTeacher(@Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide,
+            @Param("today") LocalDate today);
 
     Page<Student> findByIdIn(Collection<Long> ids, Pageable pageable);
 

@@ -21,8 +21,19 @@ public class ScheduleController {
 
     private final ScheduleService scheduleService;
 
-    public ScheduleController(ScheduleService scheduleService) {
+    private final SlotRosterService slotRosterService;
+
+    public ScheduleController(ScheduleService scheduleService, SlotRosterService slotRosterService) {
         this.scheduleService = scheduleService;
+        this.slotRosterService = slotRosterService;
+    }
+
+    @Operation(summary = "Class list of a weekly slot on one date, with attendance already taken")
+    @GetMapping("/slots/{timetableId}/roster")
+    public List<SlotRosterEntry> getSlotRoster(
+            @PathVariable Long timetableId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return slotRosterService.getRoster(timetableId, date);
     }
 
     @Operation(summary = "Dated lessons for up to 31 days, limited to what the caller may see")

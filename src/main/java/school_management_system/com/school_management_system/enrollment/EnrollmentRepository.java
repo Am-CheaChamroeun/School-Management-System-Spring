@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.enrollment;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -17,6 +18,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     List<Enrollment> findByStudent_ClassRoom_IdAndSubject_IdAndStatusOrderByIdAsc(
             Long classRoomId, Long subjectId, EnrollmentStatus status);
+
+    List<Enrollment> findByStudent_IdAndSubject_IdAndStatusOrderByIdDesc(
+            Long studentId, Long subjectId, EnrollmentStatus status);
 
     List<Enrollment> findByStudent_IdOrderByIdAsc(Long studentId);
 
@@ -38,11 +42,13 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
               and e.subject.id in (select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)
               and (:subjectWide = true or h.id = :teacherId or exists (
                       select tt.id from Timetable tt
-                      where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c))
+                      where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c
+                             and (tt.validFrom is null or tt.validFrom <= :today)
+                             and (tt.validTo is null or tt.validTo >= :today)))
             """)
     List<Enrollment> findForTeacher(
             @Param("teacherId") Long teacherId,
-            @Param("subjectWide") boolean subjectWide,
+            @Param("subjectWide") boolean subjectWide, @Param("today") LocalDate today,
             @Param("status") EnrollmentStatus status,
             @Param("termId") Long termId);
 

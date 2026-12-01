@@ -150,7 +150,8 @@ public class AttendanceServiceImpl implements AttendanceService {
             attendancePage = attendanceRepository.findByEnrollment_Student_IdIn(currentUserProvider.getOwnStudentIds(), pageable);
         } else if (currentUserProvider.isTeacher()) {
             attendancePage = attendanceRepository.findVisibleToTeacher(
-                    currentUserProvider.getOwnTeacherId(), currentUserProvider.isSubjectWideTeacherScope(), pageable);
+                    currentUserProvider.getOwnTeacherId(), currentUserProvider.isSubjectWideTeacherScope(),
+                    LocalDate.now(clock), pageable);
         } else {
             attendancePage = attendanceRepository.findAll(pageable);
         }

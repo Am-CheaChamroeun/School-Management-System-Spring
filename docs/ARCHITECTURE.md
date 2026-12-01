@@ -56,6 +56,13 @@ timetable package does not depend on all of those, it declares a small rule inte
 `TeacherDutyRule`, `ExamClashRule` and `TermMoveRule` work the same way. The checks run one
 at a time, behind a database lock.
 
+## Approval before records change
+
+Two features suggest a change and leave the official record to the normal workflow. Sending
+assignment marks to the gradebook only creates or updates **draft** grades, which still need
+to be submitted and published. A student's grade appeal records a decision; a teacher or
+administrator then returns and corrects the grade.
+
 ## Module groups
 
 ```mermaid
@@ -64,7 +71,7 @@ flowchart TB
     people[student, teacher, guardian, admission, lifecycle, bulk]
     academic[academicyear, term, subject, classroom, enrollment, rollover]
     time[timetable, schedule, room, holiday, examperiod, examsession, calendar]
-    teaching[attendance, grading, grade, transcript, assignment]
+    teaching[attendance, grading, grade, gradeappeal, transcript, assignment]
     money[feestructure, invoice, scholarship, installment, finance]
     talk[notification, announcement, messaging, leave, absence]
     people --> foundation

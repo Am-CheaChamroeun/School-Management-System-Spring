@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.messaging;
 
+import org.mockito.Spy;
+import java.time.Clock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,6 +71,9 @@ class ConversationServiceImplTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private ConversationServiceImpl conversationService;
@@ -182,7 +187,7 @@ class ConversationServiceImplTest {
         when(studentRepository.findById(5L)).thenReturn(Optional.of(studentWithHomeroomTeacher(teacher(7L, 20L))));
         when(guardianRepository.findById(8L)).thenReturn(Optional.of(guardian()));
         when(teacherRepository.findById(9L)).thenReturn(Optional.of(subjectTeacher));
-        when(timetableRepository.existsByClassRoom_IdAndTeacher_Id(3L, 9L)).thenReturn(true);
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(9L), any())).thenReturn(true);
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -199,7 +204,7 @@ class ConversationServiceImplTest {
         when(studentRepository.findById(5L)).thenReturn(Optional.of(studentWithHomeroomTeacher(teacher(7L, 20L))));
         when(guardianRepository.findById(8L)).thenReturn(Optional.of(guardian()));
         when(teacherRepository.findById(99L)).thenReturn(Optional.of(teacher(99L, 22L)));
-        when(timetableRepository.existsByClassRoom_IdAndTeacher_Id(3L, 99L)).thenReturn(false);
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(99L), any())).thenReturn(false);
 
         assertThatThrownBy(() -> conversationService.start(startRequest(99L, null)))
                 .isInstanceOf(AccessDeniedException.class);
@@ -340,7 +345,7 @@ class ConversationServiceImplTest {
         conversation.getStudent().getClassRoom().setHomeroomTeacher(teacher(9L, 21L));
         loggedInAsTeacher(7L);
         when(conversationRepository.findById(1L)).thenReturn(Optional.of(conversation));
-        when(timetableRepository.existsByClassRoom_IdAndTeacher_Id(3L, 7L)).thenReturn(false);
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(7L), any())).thenReturn(false);
 
         assertThatThrownBy(() -> conversationService.getMessages(1L, 1, 10))
                 .isInstanceOf(ConversationNotFoundException.class);

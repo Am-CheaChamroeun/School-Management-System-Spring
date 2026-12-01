@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.auth;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.ApplicationEventPublisher;
+import java.util.UUID;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,6 +32,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
     private final SessionRegistry sessions;
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
+    private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AccountAdminServiceImpl(
             UserRepository userRepository,
@@ -37,7 +42,9 @@ public class AccountAdminServiceImpl implements AccountAdminService {
             RefreshTokenStore refreshTokenStore,
             SessionRegistry sessions,
             CurrentUserProvider currentUserProvider,
-            Clock clock) {
+            Clock clock,
+            PasswordEncoder passwordEncoder,
+            ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.accountAccess = accountAccess;
@@ -45,6 +52,8 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         this.sessions = sessions;
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
+        this.passwordEncoder = passwordEncoder;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -107,6 +116,24 @@ public class AccountAdminServiceImpl implements AccountAdminService {
     public void signOutEverywhere(Long userId) {
         find(userId).invalidateTokens();
         refreshTokenStore.revokeAll(userId);
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(Long userId) {
+        User user = find(userId);
+        if (userId.equals(currentUserProvider.getPrincipal().getId())) {
+            throw ApiException.conflict("Change your own password from your account settings");
+        }
+        if (!user.isEnabled()) {
+            throw ApiException.conflict("This account cannot sign in; reactivate it first");
+        }
+        // Replaced with a random value nobody sees, so the old password stops working at once.
+        user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setPasswordChangedAt(LocalDateTime.now(clock));
+        user.invalidateTokens();
+        refreshTokenStore.revokeAll(userId);
+        eventPublisher.publishEvent(new PasswordResetRequestedEvent(userId));
     }
 
     private User find(Long userId) {

@@ -55,7 +55,7 @@ class LessonCalendar {
                 continue;
             }
             for (Timetable slot : slots) {
-                if (slot.getDayOfWeek() == date.getDayOfWeek()
+                if (slot.getDayOfWeek() == date.getDayOfWeek() && slot.isInForceOn(date)
                         && !replaced.contains(slot.getId() + "@" + date)) {
                     lessons.add(Lesson.regular(slot, date));
                 }

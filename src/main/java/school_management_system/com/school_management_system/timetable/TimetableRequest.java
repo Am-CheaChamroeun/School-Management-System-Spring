@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
@@ -36,4 +37,9 @@ public class TimetableRequest {
 
     @Schema(nullable = true, description = "Optional. A teacher only sees a class through a slot or as its homeroom teacher.")
     private Long teacherId;
+
+    @Schema(nullable = true, description = "First date the slot is in force. On an update, leave empty to keep it.")
+    private LocalDate validFrom;
+    @Schema(nullable = true, description = "Last date the slot is in force. On an update, leave empty to keep it.")
+    private LocalDate validTo;
 }

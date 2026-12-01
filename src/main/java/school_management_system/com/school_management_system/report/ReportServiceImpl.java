@@ -91,6 +91,9 @@ public class ReportServiceImpl implements ReportService {
     public ClassPerformanceResponse getClassPerformance(Long classRoomId) {
         ClassRoom classRoom = classRoomRepository.findById(classRoomId)
                 .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
+        if (currentUserProvider.isTeacher() && !currentUserProvider.isHomeroomTeacherOf(classRoom)) {
+            throw new AccessDeniedException("Only the homeroom teacher can view this class's performance");
+        }
 
         // Results come from the classroom recorded on each grade, not from who sits there today.
         Map<Long, SubjectAverageScore> bySubjectId = new TreeMap<>();
@@ -135,6 +138,10 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public byte[] generateReportCard(Long studentId, Long termId) {
+        // Checked before the lookup, so a parent cannot probe which student ids exist.
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("You can only download your own children's report cards");
+        }
         Student student = findStudent(studentId);
         // A report card covers every subject, so among teachers only the homeroom teacher may read it.
         if (currentUserProvider.isTeacher() && !currentUserProvider.isHomeroomTeacherOf(student.getClassRoom())) {

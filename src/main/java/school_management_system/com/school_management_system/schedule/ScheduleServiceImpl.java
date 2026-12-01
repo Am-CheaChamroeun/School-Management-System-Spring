@@ -110,6 +110,9 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw ApiException.badRequest("That lesson is held on " + slot.getDayOfWeek()
                     + ", not on " + lessonDate.getDayOfWeek());
         }
+        if (!slot.isInForceOn(lessonDate)) {
+            throw ApiException.badRequest("That slot is not in force on " + lessonDate);
+        }
         if (calendar.isHoliday(lessonDate)) {
             throw ApiException.badRequest("There are no lessons on a holiday");
         }

@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.dashboard;
 
+import java.util.List;
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -28,7 +30,7 @@ class OverviewCounts {
         this.jdbc = jdbc;
     }
 
-    Map<String, Long> forAdministrator() {
+    Map<String, Long> forAdministrator(LocalDateTime alertsSince) {
         Map<String, Long> counts = new LinkedHashMap<>();
         counts.put("admissionsToDecide", count(
                 "select count(*) from admission_applications where status in ('SUBMITTED', 'UNDER_REVIEW')", Map.of()));
@@ -37,7 +39,40 @@ class OverviewCounts {
         counts.put("attendanceCorrections", count(
                 "select count(*) from attendance_corrections where status = 'PENDING'", Map.of()));
         counts.put("failedEmails", count("select count(*) from email_outbox where status = 'FAILED'", Map.of()));
+        counts.put("gradesToApprove", count("select count(*) from grades where status = 'SUBMITTED'", Map.of()));
+        counts.put("gradeAppeals", count("select count(*) from grade_appeals where status = 'PENDING'", Map.of()));
+        counts.put("attendanceAlerts", count(
+                "select count(*) from attendance_alerts where created_at >= :since", Map.of("since", alertsSince)));
+        counts.put("openInvoices", count("""
+                select count(*) from invoices
+                where status <> 'CANCELLED' and amount + adjustment_amount - paid_amount > 0
+                """, Map.of()));
         return counts;
+    }
+
+    /** Open invoices of one student, with what is still owed on each. */
+    List<StudentOverview.NextPayment> openInvoices(Long studentId) {
+        return jdbc.query("""
+                select id, due_date, amount + adjustment_amount - paid_amount as balance from invoices
+                where student_id = :student and status <> 'CANCELLED'
+                  and amount + adjustment_amount - paid_amount > 0
+                order by due_date, id
+                """, Map.of("student", studentId), (row, i) -> new StudentOverview.NextPayment(
+                        row.getLong("id"), row.getObject("due_date", LocalDate.class),
+                        row.getBigDecimal("balance")));
+    }
+
+    /** Lessons held today with at least one enrolled pupil and no attendance taken for any. */
+    boolean attendanceMissing(Long classRoomId, Long subjectId, LocalDate date) {
+        return jdbc.queryForObject("""
+                select count(*) > 0 and count(a.id) = 0
+                from enrollments e
+                join students s on s.id = e.student_id
+                left join terms t on t.id = e.term_id
+                left join attendances a on a.enrollment_id = e.id and a.attendance_date = :date
+                where s.class_room_id = :classRoom and e.subject_id = :subject and e.status = 'ACTIVE'
+                  and (t.id is null or :date between t.start_date and t.end_date)
+                """, Map.of("classRoom", classRoomId, "subject", subjectId, "date", date), Boolean.class);
     }
 
     Map<String, Long> forTeacher(Long teacherId) {
@@ -58,6 +93,7 @@ class OverviewCounts {
         if (studentIds.isEmpty()) {
             counts.put("assignmentsDue", 0L);
             counts.put("assignmentsReturned", 0L);
+            counts.put("assignmentsOverdue", 0L);
             return counts;
         }
         Map<String, Object> parameters = Map.of("students", studentIds, "today", today);
@@ -65,6 +101,8 @@ class OverviewCounts {
                 OPEN_ASSIGNMENTS + " s.id is null and a.due_date >= :today) open_work", parameters));
         counts.put("assignmentsReturned", count(
                 OPEN_ASSIGNMENTS + " s.review_state = 'RETURNED') open_work", parameters));
+        counts.put("assignmentsOverdue", count(
+                OPEN_ASSIGNMENTS + " s.id is null and a.due_date < :today) open_work", parameters));
         return counts;
     }
 

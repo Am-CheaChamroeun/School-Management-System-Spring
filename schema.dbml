@@ -159,7 +159,10 @@ Table timetables {
   subject_id bigint [ref: > subjects.id]
   teacher_id bigint [ref: > teachers.id]
   // No overlap per teacher, classroom or room (exclusion constraints), unless exempt.
+  // Slots only clash when their date ranges overlap too (V61).
   conflict_exempt boolean [not null, default: false]
+  valid_from date // blank: since always
+  valid_to date // blank: no end; never before valid_from
 }
 
 // Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by
@@ -838,3 +841,35 @@ Table notification_preferences {
 }
 
 // V59 adds single-column indexes on searched foreign keys; no tables or relationships change.
+
+// ---------- Assignment gradebook link and grade appeals (V62, V63) ----------
+
+// Which draft grade was made from which submission; one of each.
+Table assignment_grades {
+  id bigint [pk, increment]
+  submission_id bigint [not null, unique, ref: > submissions.id]
+  grade_id bigint [not null, unique, ref: > grades.id]
+  source_score decimal(8, 2) [not null]
+  synced_by bigint
+  synced_at timestamp [not null]
+}
+
+// grade_id has no foreign key: the appeal outlives a deleted draft grade.
+// A partial unique index allows one PENDING appeal per grade.
+Table grade_appeals {
+  id bigint [pk, increment]
+  grade_id bigint [not null]
+  student_id bigint [not null, ref: > students.id]
+  requested_by bigint [not null]
+  reason varchar(1000) [not null]
+  status varchar(20) [not null] // PENDING, ACCEPTED, REJECTED, WITHDRAWN
+  decision_note varchar(1000)
+  decided_by bigint
+  decided_at timestamp
+  created_at timestamp [not null]
+
+  indexes {
+    student_id
+    status
+  }
+}

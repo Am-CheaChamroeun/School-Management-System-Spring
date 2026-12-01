@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.attendancecorrection;
 
+import java.time.LocalDate;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
@@ -115,7 +116,7 @@ public class AttendanceCorrectionServiceImpl implements AttendanceCorrectionServ
         } else if (currentUserProvider.isTeacher()) {
             corrections = correctionRepository.findVisibleToTeacher(currentUserProvider.getOwnTeacherId(),
                     currentUserProvider.getPrincipal().getId(), currentUserProvider.isSubjectWideTeacherScope(),
-                    statuses, pageable);
+                    LocalDate.now(clock), statuses, pageable);
         } else {
             corrections = correctionRepository.findByStatusIn(statuses, pageable);
         }

@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
@@ -18,4 +19,6 @@ public class TimetableResponse {
     private ClassRoomSummary classRoom;
     private SubjectSummary subject;
     private TeacherSummary teacher;
+    private LocalDate validFrom;
+    private LocalDate validTo;
 }

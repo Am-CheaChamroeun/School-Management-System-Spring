@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
@@ -11,5 +12,12 @@ public record SlotBooking(
         LocalTime endTime,
         Long classRoomId,
         Long teacherId,
-        String room) {
+        String room,
+        LocalDate validFrom,
+        LocalDate validTo) {
+
+    /** Is the slot in force on that date? */
+    public boolean covers(LocalDate date) {
+        return (validFrom == null || !date.isBefore(validFrom)) && (validTo == null || !date.isAfter(validTo));
+    }
 }

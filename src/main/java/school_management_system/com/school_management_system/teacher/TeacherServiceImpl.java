@@ -1,6 +1,6 @@
 package school_management_system.com.school_management_system.teacher;
 
-import java.time.DayOfWeek;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +39,7 @@ import school_management_system.com.school_management_system.timetable.Timetable
       private final EnrollmentRepository enrollmentRepository;
       private final GradeRepository gradeRepository;
       private final TermRepository termRepository;
+    private final Clock clock;
 
       public TeacherServiceImpl(
               TeacherRepository teacherRepository,
@@ -47,7 +48,8 @@ import school_management_system.com.school_management_system.timetable.Timetable
               TimetableRepository timetableRepository,
               EnrollmentRepository enrollmentRepository,
               GradeRepository gradeRepository,
-              TermRepository termRepository) {
+              TermRepository termRepository,
+            Clock clock) {
           this.teacherRepository = teacherRepository;
           this.subjectRepository = subjectRepository;
           this.currentUserProvider = currentUserProvider;
@@ -55,7 +57,8 @@ import school_management_system.com.school_management_system.timetable.Timetable
           this.enrollmentRepository = enrollmentRepository;
           this.gradeRepository = gradeRepository;
           this.termRepository = termRepository;
-      }
+          this.clock = clock;
+    }
 
       @Override
       @Transactional
@@ -93,7 +96,9 @@ import school_management_system.com.school_management_system.timetable.Timetable
           Teacher teacher = teacherRepository.findById(teacherId)
                   .orElseThrow(() -> new TeacherNotFoundException(teacherId));
 
-          List<Timetable> allTeaching = timetableRepository.findByTeacherId(teacherId);
+          List<Timetable> allTeaching = timetableRepository.findByTeacherId(teacherId).stream()
+                  .filter(slot -> slot.isInForceOn(LocalDate.now(clock)))
+                  .toList();
           List<Enrollment> activeEnrollments = findActiveEnrollmentsThisTerm(teacherId);
 
           TeacherMeResponse response = new TeacherMeResponse();
@@ -164,7 +169,8 @@ import school_management_system.com.school_management_system.timetable.Timetable
       private List<Enrollment> findActiveEnrollmentsThisTerm(Long teacherId) {
           return termRepository.findByCurrentTrue()
                   .map(currentTerm -> enrollmentRepository.findForTeacher(teacherId,
-                          currentUserProvider.isSubjectWideTeacherScope(), EnrollmentStatus.ACTIVE, currentTerm.getId()))
+                          currentUserProvider.isSubjectWideTeacherScope(),
+                          LocalDate.now(clock), EnrollmentStatus.ACTIVE, currentTerm.getId()))
                   .orElse(List.of());
       }
 
@@ -177,8 +183,9 @@ import school_management_system.com.school_management_system.timetable.Timetable
       }
 
       private List<TimetableResponse> buildTodaysSchedule(Long teacherId) {
-          DayOfWeek today = LocalDate.now().getDayOfWeek();
-          return timetableRepository.findByTeacherIdAndDayOfWeek(teacherId, today).stream()
+          LocalDate today = LocalDate.now(clock);
+          return timetableRepository.findByTeacherIdAndDayOfWeek(teacherId, today.getDayOfWeek()).stream()
+                  .filter(slot -> slot.isInForceOn(today))
                   .sorted((a, b) -> a.getStartTime().compareTo(b.getStartTime()))
                   .map(this::toTimetableResponse)
                   .toList();
@@ -202,6 +209,8 @@ import school_management_system.com.school_management_system.timetable.Timetable
           response.setStartTime(timetable.getStartTime());
           response.setEndTime(timetable.getEndTime());
           response.setRoom(timetable.getRoom());
+        response.setValidFrom(timetable.getValidFrom());
+        response.setValidTo(timetable.getValidTo());
 
           ClassRoom classRoom = timetable.getClassRoom();
           if (classRoom != null) {

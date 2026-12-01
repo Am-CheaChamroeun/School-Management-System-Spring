@@ -29,7 +29,7 @@ class ExamBookings implements TimetableChangeRule, HolidayRule, TeacherDutyRule 
         for (ExamSession exam : examSessionRepository
                 .findByExamDateGreaterThanEqualOrderByExamDateAscStartTimeAsc(LocalDate.now(clock))) {
             // A class sitting an exam simply misses its own lesson.
-            if (exam.getExamDate().getDayOfWeek() != slot.day()
+            if (exam.getExamDate().getDayOfWeek() != slot.day() || !slot.covers(exam.getExamDate())
                     || exam.getClassRoom().getId().equals(slot.classRoomId())
                     || !exam.overlaps(slot.startTime(), slot.endTime())) {
                 continue;

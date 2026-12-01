@@ -54,8 +54,9 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         authService = new AuthServiceImpl(
-                userRepository, refreshTokenStore, passwordResetTokenStore, passwordEncoder, jwtService, emailService, sessionRegistry,
-                PASSWORD_RESET_TOKEN_EXPIRATION_MS);
+                userRepository, refreshTokenStore, passwordResetTokenStore, passwordEncoder, jwtService,
+                new PasswordResetSender(passwordResetTokenStore, emailService, PASSWORD_RESET_TOKEN_EXPIRATION_MS),
+                sessionRegistry);
     }
 
     private User adminUser() {

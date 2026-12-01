@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.leave;
 
+import school_management_system.com.school_management_system.notification.NotificationText;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -136,6 +138,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         LeaveRequest leaveRequest = findLeaveRequest(id);
         assertCanDecide(leaveRequest);
         assertPending(leaveRequest);
+        if (decision == LeaveRequestStatus.REJECTED && (request.getNote() == null || request.getNote().isBlank())) {
+            throw ApiException.badRequest("A note explaining the rejection is required");
+        }
         if (decision == LeaveRequestStatus.APPROVED && leaveRequest.getRequesterRole() == Role.TEACHER) {
             dutyRules.forEach(rule -> rule.assertNoDuties(leaveRequest.getTeacher().getId(),
                     leaveRequest.getStartDate(), leaveRequest.getEndDate()));
@@ -161,7 +166,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
         String decision = notificationType == NotificationType.LEAVE_REQUEST_APPROVED ? "approved" : "rejected";
         String message = "Your leave request from " + leaveRequest.getStartDate()
-                + " to " + leaveRequest.getEndDate() + " has been " + decision + ".";
+                + " to " + leaveRequest.getEndDate() + " has been " + decision + "."
+                + NotificationText.reason(notificationType == NotificationType.LEAVE_REQUEST_REJECTED
+                        ? leaveRequest.getReviewNote() : null, 300);
         notificationService.notify(user.getId(), notificationType, message);
     }
 

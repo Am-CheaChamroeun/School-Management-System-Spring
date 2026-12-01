@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.grade;
 
+import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import org.springframework.data.domain.Sort;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,7 +65,11 @@ class GradeServiceImplTest {
 
     @Spy
     private GradeWorkflow workflow = new GradeWorkflow(GradeStatus.PUBLISHED, mock(GradeHistoryRepository.class),
-            mock(CurrentUserProvider.class), Clock.systemUTC());
+            mock(CurrentUserProvider.class), Clock.systemUTC(),
+            mock(NotificationService.class));
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private GradeServiceImpl gradeService;

@@ -82,9 +82,29 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
                or (e.subject.id in (select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)
                    and (:subjectWide = true or exists (
                        select tt.id from Timetable tt
-                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c))))
+                       where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c
+                             and (tt.validFrom is null or tt.validFrom <= :today)
+                             and (tt.validTo is null or tt.validTo >= :today)))))
             """)
     Page<Grade> findVisibleToTeacher(
-            @Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide,
+            @Param("teacherId") Long teacherId, @Param("subjectWide") boolean subjectWide, @Param("today") LocalDate today,
             @Param("statuses") Collection<GradeStatus> statuses, Pageable pageable);
+
+    /** Drafts the teacher may submit: their subject, in a class assigned to them. */
+    @Query("""
+            select count(g) from Grade g
+            join g.enrollment e
+            join e.student s
+            left join s.classRoom c
+            left join c.homeroomTeacher h
+            where g.status = school_management_system.com.school_management_system.grade.GradeStatus.DRAFT
+              and e.subject.id in (select sub.id from Teacher t join t.subjects sub where t.id = :teacherId)
+              and (:subjectWide = true or h.id = :teacherId or exists (
+                      select tt.id from Timetable tt
+                      where tt.teacher.id = :teacherId and tt.subject = e.subject and tt.classRoom = c
+                            and (tt.validFrom is null or tt.validFrom <= :today)
+                            and (tt.validTo is null or tt.validTo >= :today)))
+            """)
+    long countDraftsRecordableBy(@Param("teacherId") Long teacherId,
+            @Param("subjectWide") boolean subjectWide, @Param("today") LocalDate today);
 }

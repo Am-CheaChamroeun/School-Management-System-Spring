@@ -2,7 +2,6 @@ package school_management_system.com.school_management_system.rollover;
 
 import school_management_system.com.school_management_system.lifecycle.LifecycleRecorder;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,6 +48,7 @@ public class RolloverServiceImpl implements RolloverService {
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
     private final LifecycleRecorder recorder;
+    private final RolloverCycles cycles;
 
     public RolloverServiceImpl(
             ClassRoomRepository classRoomRepository,
@@ -57,7 +57,8 @@ public class RolloverServiceImpl implements RolloverService {
             RolloverRecordRepository rolloverRecordRepository,
             CurrentUserProvider currentUserProvider,
             Clock clock,
-            LifecycleRecorder recorder) {
+            LifecycleRecorder recorder,
+            RolloverCycles cycles) {
         this.classRoomRepository = classRoomRepository;
         this.studentRepository = studentRepository;
         this.eventPublisher = eventPublisher;
@@ -65,6 +66,7 @@ public class RolloverServiceImpl implements RolloverService {
         this.currentUserProvider = currentUserProvider;
         this.clock = clock;
         this.recorder = recorder;
+        this.cycles = cycles;
     }
 
     @Override
@@ -168,8 +170,11 @@ public class RolloverServiceImpl implements RolloverService {
 
         // A student already handled this cycle (for example, moved up by an earlier
         // run) stays where they are, so running a plan twice changes nothing.
-        String cycle = String.valueOf(LocalDate.now(clock).getYear());
-        Set<Long> processedIds = findProcessed(cycle, studentsBySource);
+        RolloverCycles.Cycle cycle = cycles.resolve(request.getAcademicYearId());
+        Set<Long> processedIds = cycles.processed(cycle, studentsBySource.values().stream()
+                .flatMap(List::stream)
+                .map(Student::getId)
+                .toList());
         Set<Long> stayingIds = new HashSet<>(heldBackIds);
         stayingIds.addAll(processedIds);
 
@@ -208,7 +213,7 @@ public class RolloverServiceImpl implements RolloverService {
         response.setMoves(moveSummaries);
         response.setGraduations(graduationSummaries);
         response.setHeldBackStudents(heldBackStudents);
-        response.setCycle(cycle);
+        response.setCycle(cycle.key());
         response.setAlreadyProcessedCount(processedIds.size());
         response.setCapacityIssues(findCapacityIssues(request, classRooms, studentsBySource, moves, stayingIds));
         response.setWarnings(findClassRoomsLeftOutOfPlan(classRooms.keySet()));
@@ -314,14 +319,6 @@ public class RolloverServiceImpl implements RolloverService {
             }
         }
         return warnings;
-    }
-
-    private Set<Long> findProcessed(String cycle, Map<Long, List<Student>> studentsBySource) {
-        List<Long> ids = studentsBySource.values().stream()
-                .flatMap(List::stream)
-                .map(Student::getId)
-                .toList();
-        return ids.isEmpty() ? Set.of() : rolloverRecordRepository.findProcessedStudentIds(cycle, ids);
     }
 
     private List<Student> withoutStaying(List<Student> students, Set<Long> stayingIds) {

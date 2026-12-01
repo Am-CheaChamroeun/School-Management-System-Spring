@@ -24,4 +24,8 @@ public interface AccountAdminService {
 
     @PreAuthorize("hasRole('ADMIN')")
     void signOutEverywhere(Long userId);
+
+    /** Voids the password, ends every session and emails the owner a one-time reset token. */
+    @PreAuthorize("hasRole('ADMIN')")
+    void resetPassword(Long userId);
 }

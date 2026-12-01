@@ -1166,7 +1166,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+              "raw": "{\n  \"academicYearId\": 1,\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/rollover/preview",
@@ -1178,7 +1178,8 @@
                 "rollover",
                 "preview"
               ]
-            }
+            },
+            "description": "academicYearId may be removed when the latest started year ends within a month or ended recently. A PLANNED year answers 409."
           }
         },
         {
@@ -1193,7 +1194,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+              "raw": "{\n  \"academicYearId\": 1,\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/rollover/execute",
@@ -1205,7 +1206,8 @@
                 "rollover",
                 "execute"
               ]
-            }
+            },
+            "description": "academicYearId may be removed when the latest started year ends within a month or ended recently. A PLANNED year answers 409."
           }
         }
       ]
@@ -2043,7 +2045,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"note\": \"Please attach a doctor's note\"\n}"
-            }
+            },
+            "description": "note is required (400 without it) and is sent to the person who asked."
           }
         }
       ]
@@ -2378,6 +2381,144 @@
       ]
     },
     {
+      "name": "Grade Appeals",
+      "item": [
+        {
+          "name": "Appeal A Grade (Student)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeId\": 1,\n  \"reason\": \"Question 3 was not counted\"\n}"
+            },
+            "description": "201. Own published grade in an open year; one pending appeal per grade."
+          }
+        },
+        {
+          "name": "List Grade Appeals",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Accept Grade Appeal (Admin / Teacher)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "accept"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"I will correct the mark\"\n}"
+            },
+            "description": "Records the decision only. Correct the grade with the grade endpoints."
+          }
+        },
+        {
+          "name": "Reject Grade Appeal (Admin / Teacher)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "reject"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"The mark is correct\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Withdraw Grade Appeal (Student)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "withdraw"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Timetables",
       "item": [
         {
@@ -2392,7 +2533,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1\n}"
+              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1,\n  \"validFrom\": \"2026-12-01\",\n  \"validTo\": null\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/timetables",
@@ -2404,7 +2545,7 @@
                 "timetables"
               ]
             },
-            "description": "409 when the slot clashes with another booking."
+            "description": "409 when the slot clashes with another booking in the same dates. validFrom and validTo are optional."
           }
         },
         {
@@ -2464,8 +2605,16 @@
                 "timetables",
                 "teacher",
                 "1"
+              ],
+              "query": [
+                {
+                  "key": "includeEnded",
+                  "value": "true",
+                  "disabled": true
+                }
               ]
-            }
+            },
+            "description": "Ended slots are hidden unless includeEnded=true."
           }
         },
         {
@@ -2482,8 +2631,16 @@
                 "timetables",
                 "classroom",
                 "1"
+              ],
+              "query": [
+                {
+                  "key": "includeEnded",
+                  "value": "true",
+                  "disabled": true
+                }
               ]
-            }
+            },
+            "description": "Ended slots are hidden unless includeEnded=true."
           }
         },
         {
@@ -2511,7 +2668,7 @@
                 "1"
               ]
             },
-            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave."
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave. Omitted validFrom/validTo keep their value. Ended slots cannot be changed. To keep history, end the slot and create a new one."
           }
         },
         {
@@ -2529,7 +2686,36 @@
                 "1"
               ]
             },
-            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave."
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave. Ended slots cannot be deleted."
+          }
+        },
+        {
+          "name": "End Timetable Slot (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/1/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "1",
+                "end"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastDate\": \"2027-06-30\"\n}"
+            },
+            "description": "Keeps the slot as history. lastDate may not be before yesterday or validFrom, and can only shorten the slot. 409 when a lesson change falls after it."
           }
         }
       ]
@@ -3707,7 +3893,8 @@
                 "1",
                 "reject"
               ]
-            }
+            },
+            "description": "note is required (400 without it) and is sent to the person who asked."
           }
         }
       ]
@@ -4622,6 +4809,32 @@
                 "roster"
               ]
             }
+          }
+        },
+        {
+          "name": "Slot Roster On A Date (Admin / Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/slots/1/roster?date=2027-01-04",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "slots",
+                "1",
+                "roster"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2027-01-04"
+                }
+              ]
+            },
+            "description": "Class list with attendance already taken. A teacher must currently hold the slot."
           }
         }
       ]
@@ -6043,6 +6256,25 @@
               ]
             }
           }
+        },
+        {
+          "name": "Reset A Password (Admin)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "password-reset"
+              ]
+            },
+            "description": "202. Voids the password, ends every session and emails a reset token. 409 for your own, a disabled or a suspended account."
+          }
         }
       ]
     },
@@ -6307,6 +6539,82 @@
               "mode": "raw",
               "raw": "{\n  \"feedback\": \"Add your sources\",\n  \"resubmitBy\": \"2026-12-20\"\n}"
             }
+          }
+        },
+        {
+          "name": "Student Assignment Progress",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/assignments?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "assignments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "ADMIN, the student, or a linked parent."
+          }
+        },
+        {
+          "name": "Students Who Have Not Handed In (Admin / Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/missing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "missing"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Send Marks To Gradebook (Admin / Author)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/gradebook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "gradebook"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examType\": \"ASSIGNMENT\"\n}"
+            },
+            "description": "Creates or updates DRAFT grades; the normal approval steps still apply. Safe to repeat. Body is optional (examType, examDate)."
           }
         }
       ]

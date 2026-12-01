@@ -244,7 +244,9 @@ public class StudentServiceImpl implements StudentService {
         if (classRoom == null) {
             return List.of();
         }
+        LocalDate today = LocalDate.now(clock);
         return timetableRepository.findByClassRoomId(classRoom.getId()).stream()
+                .filter(slot -> slot.isInForceOn(today))
                 .sorted(Comparator
                         .comparing((Timetable t) -> t.getDayOfWeek().getValue())
                         .thenComparing(Timetable::getStartTime))
@@ -283,6 +285,8 @@ public class StudentServiceImpl implements StudentService {
         response.setStartTime(timetable.getStartTime());
         response.setEndTime(timetable.getEndTime());
         response.setRoom(timetable.getRoom());
+        response.setValidFrom(timetable.getValidFrom());
+        response.setValidTo(timetable.getValidTo());
 
         ClassRoom classRoom = timetable.getClassRoom();
         if (classRoom != null) {

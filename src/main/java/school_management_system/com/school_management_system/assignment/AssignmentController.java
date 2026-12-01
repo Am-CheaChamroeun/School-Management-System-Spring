@@ -21,8 +21,11 @@ public class AssignmentController {
 
     private final AssignmentService assignmentService;
 
-    public AssignmentController(AssignmentService assignmentService) {
+    private final GradebookService gradebookService;
+
+    public AssignmentController(AssignmentService assignmentService, GradebookService gradebookService) {
         this.assignmentService = assignmentService;
+        this.gradebookService = gradebookService;
     }
 
     @Operation(summary = "Create assignment")
@@ -49,6 +52,13 @@ public class AssignmentController {
     @PutMapping("/{id}")
     public AssignmentResponse update(@PathVariable Long id, @Valid @RequestBody AssignmentRequest request) {
         return assignmentService.update(id, request);
+    }
+
+    @Operation(summary = "Send marked submissions to the gradebook as draft grades")
+    @PostMapping("/{id}/gradebook")
+    public GradebookResponse sendToGradebook(@PathVariable Long id,
+            @RequestBody(required = false) GradebookRequest request) {
+        return gradebookService.send(id, request);
     }
 
     @Operation(summary = "Publish a draft")

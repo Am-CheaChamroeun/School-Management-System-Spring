@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.grade;
 
+import java.time.Clock;
 import java.util.function.Consumer;
 import java.util.Optional;
 import java.util.Locale;
@@ -42,6 +43,7 @@ public class GradeServiceImpl implements GradeService {
     private final AcademicYearGuard academicYearGuard;
     private final GradeMarker gradeMarker;
     private final GradeWorkflow workflow;
+    private final Clock clock;
 
     public GradeServiceImpl(
             GradeRepository gradeRepository,
@@ -50,7 +52,8 @@ public class GradeServiceImpl implements GradeService {
             CurrentUserProvider currentUserProvider,
             AcademicYearGuard academicYearGuard,
             GradeMarker gradeMarker,
-            GradeWorkflow workflow) {
+            GradeWorkflow workflow,
+            Clock clock) {
         this.gradeRepository = gradeRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.eventPublisher = eventPublisher;
@@ -58,6 +61,7 @@ public class GradeServiceImpl implements GradeService {
         this.academicYearGuard = academicYearGuard;
         this.gradeMarker = gradeMarker;
         this.workflow = workflow;
+        this.clock = clock;
     }
 
     @Override
@@ -142,7 +146,7 @@ public class GradeServiceImpl implements GradeService {
                     currentUserProvider.getOwnStudentIds(), published, pageable);
         } else if (currentUserProvider.isTeacher()) {
             gradePage = gradeRepository.findVisibleToTeacher(currentUserProvider.getOwnTeacherId(),
-                    currentUserProvider.isSubjectWideTeacherScope(), wanted, pageable);
+                    currentUserProvider.isSubjectWideTeacherScope(), LocalDate.now(clock), wanted, pageable);
         } else {
             gradePage = gradeRepository.findByStatusIn(wanted, pageable);
         }
@@ -230,6 +234,7 @@ public class GradeServiceImpl implements GradeService {
                     grade.setStatus(GradeStatus.DRAFT);
                     grade.setPublishedAt(null);
                     grade.setPublishedBy(null);
+                    workflow.notifyReturned(grade, request.reason());
                 });
     }
 

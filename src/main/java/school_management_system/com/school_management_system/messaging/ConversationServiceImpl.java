@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.messaging;
 
+import java.time.LocalDate;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +54,7 @@ public class ConversationServiceImpl implements ConversationService {
     private final TimetableRepository timetableRepository;
     private final CurrentUserProvider currentUserProvider;
     private final NotificationService notificationService;
+    private final Clock clock;
 
     public ConversationServiceImpl(
             ConversationRepository conversationRepository,
@@ -61,7 +64,8 @@ public class ConversationServiceImpl implements ConversationService {
             GuardianRepository guardianRepository,
             TimetableRepository timetableRepository,
             CurrentUserProvider currentUserProvider,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            Clock clock) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.studentRepository = studentRepository;
@@ -70,6 +74,7 @@ public class ConversationServiceImpl implements ConversationService {
         this.timetableRepository = timetableRepository;
         this.currentUserProvider = currentUserProvider;
         this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     // @Transactional: a conversation is never saved without its first message.
@@ -136,7 +141,7 @@ public class ConversationServiceImpl implements ConversationService {
             teachers.put(classRoom.getHomeroomTeacher().getId(), classRoom.getHomeroomTeacher());
         }
         for (Timetable slot : timetableRepository.findByClassRoomId(classRoom.getId())) {
-            if (slot.getTeacher() != null) {
+            if (slot.getTeacher() != null && slot.isInForceOn(LocalDate.now(clock))) {
                 teachers.putIfAbsent(slot.getTeacher().getId(), slot.getTeacher());
             }
         }
@@ -252,7 +257,7 @@ public class ConversationServiceImpl implements ConversationService {
 
     // The same definition as teachesStudent, as a set for filtering lists.
     private Set<Long> studentsTaughtBy(Long teacherId) {
-        return studentRepository.findIdsVisibleToTeacher(teacherId, false);
+        return studentRepository.findIdsVisibleToTeacher(teacherId, false, LocalDate.now(clock));
     }
 
     // Nobody should be able to send a message that its recipient is no longer allowed to read.
@@ -277,7 +282,7 @@ public class ConversationServiceImpl implements ConversationService {
         if (classRoom.getHomeroomTeacher() != null && classRoom.getHomeroomTeacher().getId().equals(teacherId)) {
             return true;
         }
-        return timetableRepository.existsByClassRoom_IdAndTeacher_Id(classRoom.getId(), teacherId);
+        return timetableRepository.teachesClassOn(classRoom.getId(), teacherId, LocalDate.now(clock));
     }
 
     // Taking part once is not enough: the parent must still be linked to the child,

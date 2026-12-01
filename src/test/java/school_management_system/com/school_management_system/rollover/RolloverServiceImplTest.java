@@ -17,14 +17,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+
+import school_management_system.com.school_management_system.academicyear.AcademicYearRepository;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
@@ -60,8 +62,18 @@ class RolloverServiceImplTest {
     @Mock
     private LifecycleRecorder recorder;
 
-    @InjectMocks
+    @Mock
+    private AcademicYearRepository academicYearRepository;
+
     private RolloverServiceImpl rolloverService;
+
+    @BeforeEach
+    void setUp() {
+        // No academic years are set up here, so cycles follow the calendar year.
+        rolloverService = new RolloverServiceImpl(classRoomRepository, studentRepository, eventPublisher,
+                rolloverRecordRepository, currentUserProvider, clock, recorder,
+                new RolloverCycles(academicYearRepository, rolloverRecordRepository, clock));
+    }
 
     private ClassRoom classRoom(Long id, String name, Integer capacity) {
         ClassRoom classRoom = new ClassRoom();

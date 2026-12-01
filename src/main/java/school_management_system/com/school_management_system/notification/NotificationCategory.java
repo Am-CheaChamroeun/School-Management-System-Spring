@@ -11,7 +11,8 @@ public enum NotificationCategory {
     public static NotificationCategory of(NotificationType type) {
         return switch (type) {
             case GRADE_POSTED, ASSIGNMENT_PUBLISHED, SUBMISSION_REVIEWED, LESSON_CHANGED,
-                    STUDENT_PROMOTED, STUDENT_GRADUATED -> ACADEMIC;
+                    STUDENT_PROMOTED, STUDENT_GRADUATED,
+                    GRADE_RETURNED, GRADE_APPEAL_DECIDED -> ACADEMIC;
             case ABSENCE_RECORDED, ATTENDANCE_THRESHOLD, ATTENDANCE_CORRECTION, ABSENCE_EXCUSE_SUBMITTED,
                     ABSENCE_EXCUSE_APPROVED, ABSENCE_EXCUSE_REJECTED -> ATTENDANCE;
             case INVOICE_OVERDUE, PAYMENT_REMINDER -> FINANCE;
