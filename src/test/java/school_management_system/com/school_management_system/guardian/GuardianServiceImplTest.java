@@ -18,7 +18,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
@@ -32,6 +34,9 @@ class GuardianServiceImplTest {
 
     @Mock
     private StudentRepository studentRepository;
+
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     @InjectMocks
     private GuardianServiceImpl guardianService;
@@ -68,8 +73,8 @@ class GuardianServiceImplTest {
         guardian.setFirstName("Mark");
         guardian.setLastName("Harris");
 
-        Page<Guardian> page = new PageImpl<>(List.of(guardian), PageRequest.of(0, 10), 1);
-        when(guardianRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Guardian> page = new PageImpl<>(List.of(guardian), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(guardianRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<GuardianResponse> result = guardianService.getAll(1, 10);
 

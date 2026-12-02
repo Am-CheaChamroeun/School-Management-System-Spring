@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.rollover;
 
+import school_management_system.com.school_management_system.lifecycle.LifecycleRecorder;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -7,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -15,8 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.common.exception.ApiException;
+import school_management_system.com.school_management_system.common.scheduling.JobLocks;
+import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
 import school_management_system.com.school_management_system.student.ClassRoomSummary;
+import school_management_system.com.school_management_system.student.ClassRoomHeadcount;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.student.StudentStatus;
@@ -36,17 +44,33 @@ public class RolloverServiceImpl implements RolloverService {
     private final ClassRoomRepository classRoomRepository;
     private final StudentRepository studentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final RolloverRecordRepository rolloverRecordRepository;
+    private final CurrentUserProvider currentUserProvider;
+    private final Clock clock;
+    private final LifecycleRecorder recorder;
+    private final RolloverCycles cycles;
 
     public RolloverServiceImpl(
             ClassRoomRepository classRoomRepository,
             StudentRepository studentRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            RolloverRecordRepository rolloverRecordRepository,
+            CurrentUserProvider currentUserProvider,
+            Clock clock,
+            LifecycleRecorder recorder,
+            RolloverCycles cycles) {
         this.classRoomRepository = classRoomRepository;
         this.studentRepository = studentRepository;
         this.eventPublisher = eventPublisher;
+        this.rolloverRecordRepository = rolloverRecordRepository;
+        this.currentUserProvider = currentUserProvider;
+        this.clock = clock;
+        this.recorder = recorder;
+        this.cycles = cycles;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public RolloverResponse preview(RolloverRequest request) {
         return buildPlan(request).response();
     }
@@ -56,24 +80,43 @@ public class RolloverServiceImpl implements RolloverService {
     @Override
     @Transactional
     public RolloverResponse execute(RolloverRequest request) {
+        // One rollover at a time, and nobody else may fill the target classrooms meanwhile.
+        rolloverRecordRepository.acquireLock(JobLocks.ROLLOVER);
+        lockTargetClassRooms(request);
+
         RolloverPlan plan = buildPlan(request);
+        if (plan.moves().isEmpty() && plan.graduates().isEmpty()
+                && plan.response().getAlreadyProcessedCount() > 0) {
+            throw ApiException.conflict("This rollover has already been applied for " + plan.response().getCycle());
+        }
         if (!plan.response().getCapacityIssues().isEmpty()) {
             throw new RolloverCapacityExceededException(plan.response().getCapacityIssues().size());
         }
 
         List<Student> changed = new ArrayList<>();
         List<RolloverCompletedEvent.Entry> entries = new ArrayList<>();
+        List<RolloverRecord> records = new ArrayList<>();
+        String cycle = plan.response().getCycle();
+        for (Student heldBack : plan.heldBack()) {
+            records.add(record(heldBack, cycle, heldBack.getClassRoom(), RolloverOutcome.HELD_BACK));
+        }
         for (PlannedMove move : plan.moves()) {
+            records.add(record(move.student(), cycle, move.target(), RolloverOutcome.PROMOTED));
+            recorder.movedTo(move.student(), move.target(), null, "Year rollover " + cycle);
             move.student().setClassRoom(move.target());
             changed.add(move.student());
             entries.add(toEventEntry(move.student(), move.target().getName()));
         }
         for (Student graduate : plan.graduates()) {
+            records.add(record(graduate, cycle, null, RolloverOutcome.GRADUATED));
             graduate.setClassRoom(null);
+            recorder.movedTo(graduate, null, null, "Graduated in rollover " + cycle);
             graduate.setStatus(StudentStatus.GRADUATED);
+            recorder.statusChanged(graduate, StudentStatus.ACTIVE, null, "Graduated in rollover " + cycle);
             changed.add(graduate);
             entries.add(toEventEntry(graduate, null));
         }
+        rolloverRecordRepository.saveAll(records);
         studentRepository.saveAll(changed);
         eventPublisher.publishEvent(new RolloverCompletedEvent(entries));
 
@@ -86,7 +129,29 @@ public class RolloverServiceImpl implements RolloverService {
     private record PlannedMove(Student student, ClassRoom target) {
     }
 
-    private record RolloverPlan(List<PlannedMove> moves, List<Student> graduates, RolloverResponse response) {
+    private record RolloverPlan(
+            List<PlannedMove> moves, List<Student> graduates, List<Student> heldBack, RolloverResponse response) {
+    }
+
+    // Locked in id order, so two transactions cannot wait on each other.
+    private void lockTargetClassRooms(RolloverRequest request) {
+        request.getMappings().stream()
+                .map(ClassRoomMapping::getToClassRoomId)
+                .distinct()
+                .sorted()
+                .forEach(classRoomRepository::findByIdForUpdate);
+    }
+
+    private RolloverRecord record(Student student, String cycle, ClassRoom target, RolloverOutcome outcome) {
+        RolloverRecord record = new RolloverRecord();
+        record.setStudentId(student.getId());
+        record.setCycle(cycle);
+        record.setFromClassRoomId(student.getClassRoom() != null ? student.getClassRoom().getId() : null);
+        record.setToClassRoomId(target != null ? target.getId() : null);
+        record.setOutcome(outcome);
+        record.setExecutedBy(currentUserProvider.getUserIdOrNull());
+        record.setExecutedAt(LocalDateTime.now(clock));
+        return record;
     }
 
     private RolloverPlan buildPlan(RolloverRequest request) {
@@ -103,11 +168,21 @@ public class RolloverServiceImpl implements RolloverService {
         Set<Long> heldBackIds = request.getHeldBackStudentIds();
         validateHeldBackStudentsAreInPlan(heldBackIds, studentsBySource);
 
+        // A student already handled this cycle (for example, moved up by an earlier
+        // run) stays where they are, so running a plan twice changes nothing.
+        RolloverCycles.Cycle cycle = cycles.resolve(request.getAcademicYearId());
+        Set<Long> processedIds = cycles.processed(cycle, studentsBySource.values().stream()
+                .flatMap(List::stream)
+                .map(Student::getId)
+                .toList());
+        Set<Long> stayingIds = new HashSet<>(heldBackIds);
+        stayingIds.addAll(processedIds);
+
         List<PlannedMove> moves = new ArrayList<>();
         List<ClassRoomMoveSummary> moveSummaries = new ArrayList<>();
         for (ClassRoomMapping mapping : request.getMappings()) {
             ClassRoom target = classRooms.get(mapping.getToClassRoomId());
-            List<Student> moving = withoutHeldBack(studentsBySource.get(mapping.getFromClassRoomId()), heldBackIds);
+            List<Student> moving = withoutStaying(studentsBySource.get(mapping.getFromClassRoomId()), stayingIds);
             moving.forEach(student -> moves.add(new PlannedMove(student, target)));
             moveSummaries.add(new ClassRoomMoveSummary(
                     summaryOf(classRooms.get(mapping.getFromClassRoomId())), summaryOf(target), moving.size()));
@@ -116,15 +191,17 @@ public class RolloverServiceImpl implements RolloverService {
         List<Student> graduates = new ArrayList<>();
         List<ClassRoomGraduationSummary> graduationSummaries = new ArrayList<>();
         for (Long classRoomId : request.getGraduatingClassRoomIds()) {
-            List<Student> graduating = withoutHeldBack(studentsBySource.get(classRoomId), heldBackIds);
+            List<Student> graduating = withoutStaying(studentsBySource.get(classRoomId), stayingIds);
             graduates.addAll(graduating);
             graduationSummaries.add(new ClassRoomGraduationSummary(
                     summaryOf(classRooms.get(classRoomId)), graduating.size()));
         }
 
-        List<StudentSummary> heldBackStudents = studentsBySource.values().stream()
+        List<Student> heldBack = studentsBySource.values().stream()
                 .flatMap(List::stream)
-                .filter(student -> heldBackIds.contains(student.getId()))
+                .filter(student -> heldBackIds.contains(student.getId()) && !processedIds.contains(student.getId()))
+                .toList();
+        List<StudentSummary> heldBackStudents = heldBack.stream()
                 .map(student -> new StudentSummary(student.getId(), student.getFirstName(), student.getLastName()))
                 .toList();
 
@@ -136,9 +213,11 @@ public class RolloverServiceImpl implements RolloverService {
         response.setMoves(moveSummaries);
         response.setGraduations(graduationSummaries);
         response.setHeldBackStudents(heldBackStudents);
-        response.setCapacityIssues(findCapacityIssues(request, classRooms, studentsBySource, moves, heldBackIds));
+        response.setCycle(cycle.key());
+        response.setAlreadyProcessedCount(processedIds.size());
+        response.setCapacityIssues(findCapacityIssues(request, classRooms, studentsBySource, moves, stayingIds));
         response.setWarnings(findClassRoomsLeftOutOfPlan(classRooms.keySet()));
-        return new RolloverPlan(moves, graduates, response);
+        return new RolloverPlan(moves, graduates, heldBack, response);
     }
 
     private void validateShape(RolloverRequest request) {
@@ -195,13 +274,13 @@ public class RolloverServiceImpl implements RolloverService {
 
     // Who ends up in each target: everyone moving in, plus whoever was already
     // there and isn't leaving (all of them if the target isn't itself a source,
-    // otherwise only its held-back students).
+    // otherwise only those held back or already processed).
     private List<CapacityIssue> findCapacityIssues(
             RolloverRequest request,
             Map<Long, ClassRoom> classRooms,
             Map<Long, List<Student>> studentsBySource,
             List<PlannedMove> moves,
-            Set<Long> heldBackIds) {
+            Set<Long> stayingIds) {
         Map<Long, Integer> incomingByTarget = new LinkedHashMap<>();
         moves.forEach(move -> incomingByTarget.merge(move.target().getId(), 1, Integer::sum));
 
@@ -214,7 +293,7 @@ public class RolloverServiceImpl implements RolloverService {
 
             List<Student> targetSnapshot = studentsBySource.get(target.getId());
             long staying = targetSnapshot != null
-                    ? targetSnapshot.stream().filter(student -> heldBackIds.contains(student.getId())).count()
+                    ? targetSnapshot.stream().filter(student -> stayingIds.contains(student.getId())).count()
                     : studentRepository.countByClassRoom_Id(target.getId());
 
             int total = (int) staying + entry.getValue();
@@ -226,12 +305,14 @@ public class RolloverServiceImpl implements RolloverService {
     }
 
     private List<String> findClassRoomsLeftOutOfPlan(Set<Long> classRoomIdsInPlan) {
+        Map<Long, Long> headcounts = studentRepository.countPerClassRoom().stream()
+                .collect(Collectors.toMap(ClassRoomHeadcount::getClassRoomId, ClassRoomHeadcount::getStudentCount));
         List<String> warnings = new ArrayList<>();
         for (ClassRoom classRoom : classRoomRepository.findAll()) {
             if (classRoomIdsInPlan.contains(classRoom.getId())) {
                 continue;
             }
-            long studentCount = studentRepository.countByClassRoom_Id(classRoom.getId());
+            long studentCount = headcounts.getOrDefault(classRoom.getId(), 0L);
             if (studentCount > 0) {
                 warnings.add(classRoom.getName() + " has " + studentCount
                         + " student(s) but is not in the plan - they will stay where they are");
@@ -240,9 +321,9 @@ public class RolloverServiceImpl implements RolloverService {
         return warnings;
     }
 
-    private List<Student> withoutHeldBack(List<Student> students, Set<Long> heldBackIds) {
+    private List<Student> withoutStaying(List<Student> students, Set<Long> stayingIds) {
         return students.stream()
-                .filter(student -> !heldBackIds.contains(student.getId()))
+                .filter(student -> !stayingIds.contains(student.getId()))
                 .toList();
     }
 

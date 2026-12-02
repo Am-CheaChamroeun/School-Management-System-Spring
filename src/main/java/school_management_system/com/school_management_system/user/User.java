@@ -33,4 +33,21 @@ public class User {
 
     private boolean enabled = true;
     private LocalDateTime createdAt;
+
+    // Set by an administrator; while set, nothing else may enable the account.
+    private LocalDateTime suspendedAt;
+
+    private Long suspendedBy;
+
+    private String suspensionReason;
+
+    // Tokens carry this number. Raising it makes every token issued before invalid.
+    private int tokenVersion;
+
+    private LocalDateTime passwordChangedAt;
+
+    /** Signs the user out everywhere: older tokens stop being accepted. */
+    public void invalidateTokens() {
+        tokenVersion++;
+    }
 }

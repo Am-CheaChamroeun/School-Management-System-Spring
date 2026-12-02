@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.classroom;
 
+import school_management_system.com.school_management_system.lifecycle.LifecycleRecorder;
+import static org.mockito.Mockito.never;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,7 +19,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
+import school_management_system.com.school_management_system.common.exception.ApiException;
+import school_management_system.com.school_management_system.student.StudentRepository;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.teacher.Teacher;
 import school_management_system.com.school_management_system.teacher.TeacherNotFoundException;
@@ -31,6 +36,12 @@ class ClassRoomServiceImplTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Mock
+    private StudentRepository studentRepository;
+
+    @Mock
+    private LifecycleRecorder recorder;
 
     @InjectMocks
     private ClassRoomServiceImpl classRoomService;
@@ -113,8 +124,8 @@ class ClassRoomServiceImplTest {
         classRoom.setGradeLevel(10);
         classRoom.setCapacity(35);
 
-        Page<ClassRoom> page = new PageImpl<>(List.of(classRoom), PageRequest.of(0, 10), 1);
-        when(classRoomRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<ClassRoom> page = new PageImpl<>(List.of(classRoom), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(classRoomRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<ClassRoomResponse> result = classRoomService.getAll(1, 10);
 
@@ -142,7 +153,7 @@ class ClassRoomServiceImplTest {
         request.setCapacity(35);
         request.setTeacherId(3L);
 
-        when(classRoomRepository.findById(1L)).thenReturn(Optional.of(classRoom));
+        when(classRoomRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(classRoom));
         when(teacherRepository.findById(3L)).thenReturn(Optional.of(teacher));
         when(classRoomRepository.save(any(ClassRoom.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -163,7 +174,7 @@ class ClassRoomServiceImplTest {
         request.setCapacity(35);
         request.setTeacherId(999L);
 
-        when(classRoomRepository.findById(1L)).thenReturn(Optional.of(classRoom));
+        when(classRoomRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(classRoom));
         when(teacherRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> classRoomService.update(1L, request))
@@ -176,5 +187,23 @@ class ClassRoomServiceImplTest {
         classRoomService.delete(1L);
 
         verify(classRoomRepository).deleteById(1L);
+    }
+
+    @Test
+    void shouldNotShrinkCapacityBelowTheStudentsAlreadyThere() {
+        ClassRoom classRoom = new ClassRoom();
+        classRoom.setId(1L);
+        classRoom.setCapacity(30);
+        when(classRoomRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(classRoom));
+        when(studentRepository.countByClassRoom_Id(1L)).thenReturn(25L);
+        ClassRoomRequest request = new ClassRoomRequest();
+        request.setName("Grade 5 - A");
+        request.setGradeLevel(5);
+        request.setCapacity(20);
+
+        assertThatThrownBy(() -> classRoomService.update(1L, request))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("25");
+        verify(classRoomRepository, never()).save(any(ClassRoom.class));
     }
 }

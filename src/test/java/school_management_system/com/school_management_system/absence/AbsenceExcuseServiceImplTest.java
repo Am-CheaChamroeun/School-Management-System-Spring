@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.absence;
 
+import school_management_system.com.school_management_system.attendance.AttendanceJournal;
+import school_management_system.com.school_management_system.enrollment.Enrollment;
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +61,12 @@ class AbsenceExcuseServiceImplTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private AcademicYearGuard academicYearGuard;
+
+    @Mock
+    private AttendanceJournal attendanceJournal;
 
     @InjectMocks
     private AbsenceExcuseServiceImpl absenceExcuseService;
@@ -118,6 +127,7 @@ class AbsenceExcuseServiceImplTest {
 
     private Attendance absence() {
         Attendance attendance = new Attendance();
+        attendance.setEnrollment(new Enrollment());
         attendance.setStatus(AttendanceStatus.ABSENT);
         return attendance;
     }

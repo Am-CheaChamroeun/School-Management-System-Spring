@@ -4,11 +4,13 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.StudentSummary;
 import school_management_system.com.school_management_system.student.Student;
@@ -43,6 +45,7 @@ public class CheckInServiceImpl implements CheckInService {
     }
 
     @Override
+    @Transactional
     public CheckInResponse checkIn(String ipAddress) {
         assertOnCompanyNetwork(ipAddress);
 
@@ -67,6 +70,7 @@ public class CheckInServiceImpl implements CheckInService {
     }
 
     @Override
+    @Transactional
     public CheckInResponse checkOut(String ipAddress) {
         assertOnCompanyNetwork(ipAddress);
 
@@ -84,8 +88,9 @@ public class CheckInServiceImpl implements CheckInService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<CheckInResponse> getMine(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by(Sort.Direction.DESC, "checkInTime", "id"));
         Page<CheckIn> checkInPage = currentUserProvider.isStudent()
                 ? checkInRepository.findByStudent_Id(currentUserProvider.getOwnStudentId(), pageable)
                 : checkInRepository.findByTeacher_Id(currentUserProvider.getOwnTeacherId(), pageable);
@@ -93,8 +98,9 @@ public class CheckInServiceImpl implements CheckInService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<CheckInResponse> getAll(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by(Sort.Direction.DESC, "checkInTime", "id"));
         Page<CheckIn> checkInPage = checkInRepository.findAll(pageable);
         return PageResponse.from(checkInPage.map(this::toResponse));
     }

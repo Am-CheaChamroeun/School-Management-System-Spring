@@ -13,12 +13,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
-import school_management_system.com.school_management_system.attendance.AttendanceStatus;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
@@ -26,6 +27,8 @@ import school_management_system.com.school_management_system.enrollment.Enrollme
 import school_management_system.com.school_management_system.grade.ExamType;
 import school_management_system.com.school_management_system.grade.Grade;
 import school_management_system.com.school_management_system.grade.GradeRepository;
+import school_management_system.com.school_management_system.grade.GradeStatus;
+import school_management_system.com.school_management_system.grading.AssessmentWeightRepository;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -58,6 +61,12 @@ class ReportServiceImplTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private AssessmentWeightRepository weightRepository;
+
+    @Mock
+    private school_management_system.com.school_management_system.settings.SchoolProfile schoolProfile;
+
     @InjectMocks
     private ReportServiceImpl reportService;
 
@@ -85,23 +94,10 @@ class ReportServiceImplTest {
         scienceEnrollment.setSubject(science);
         scienceEnrollment.setStatus(EnrollmentStatus.ACTIVE);
 
-        Grade gradeA = new Grade();
-        gradeA.setId(1L);
-        gradeA.setEnrollment(mathEnrollment);
-        gradeA.setExamType(ExamType.MIDTERM);
-        gradeA.setScore(80);
-
-        Grade gradeB = new Grade();
-        gradeB.setId(2L);
-        gradeB.setEnrollment(mathEnrollment);
-        gradeB.setExamType(ExamType.FINAL);
-        gradeB.setScore(90);
-
         when(classRoomRepository.findById(2L)).thenReturn(Optional.of(classRoom));
         when(enrollmentRepository.findByStudent_ClassRoom_Id(2L))
                 .thenReturn(List.of(mathEnrollment, scienceEnrollment));
-        when(gradeRepository.findByEnrollment_IdIn(List.of(100L, 101L)))
-                .thenReturn(List.of(gradeA, gradeB));
+        when(gradeRepository.summariseByClassRoom(2L)).thenReturn(List.of(scoreTotals(10L, "Mathematics", 85.0, 2)));
 
         ClassPerformanceResponse result = reportService.getClassPerformance(2L);
 
@@ -157,14 +153,9 @@ class ReportServiceImplTest {
         LocalDate from = LocalDate.of(2026, 10, 1);
         LocalDate to = LocalDate.of(2026, 10, 7);
 
-        when(classRoomRepository.findAll()).thenReturn(List.of(classRoomA, classRoomB));
-        when(attendanceRepository.countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetween(1L, from, to))
-                .thenReturn(20L);
-        when(attendanceRepository.countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetweenAndStatus(
-                1L, from, to, AttendanceStatus.PRESENT))
-                .thenReturn(18L);
-        when(attendanceRepository.countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetween(2L, from, to))
-                .thenReturn(0L);
+        when(classRoomRepository.findAll(Sort.by("id"))).thenReturn(List.of(classRoomA, classRoomB));
+        when(attendanceRepository.summariseByClassRoom(from, to))
+                .thenReturn(List.of(attendanceTotals(1L, 20, 18, 1, 0)));
 
         AttendanceSummaryResponse result = reportService.getAttendanceSummary(from, to);
 
@@ -176,11 +167,63 @@ class ReportServiceImplTest {
                 .filter(c -> c.getClassRoomId().equals(1L))
                 .findFirst().orElseThrow();
         assertThat(rateA.getAttendanceRate()).isEqualTo(90.0);
+        assertThat(rateA.getLateCount()).isEqualTo(1);
+        assertThat(rateA.getAbsentCount()).isEqualTo(1);
 
         ClassRoomAttendanceRate rateB = result.getClassRooms().stream()
                 .filter(c -> c.getClassRoomId().equals(2L))
                 .findFirst().orElseThrow();
         assertThat(rateB.getAttendanceRate()).isNull();
+    }
+
+    @Test
+    void shouldRejectAttendanceSummaryWhenRangeIsBackwards() {
+        assertThatThrownBy(() -> reportService.getAttendanceSummary(LocalDate.of(2026, 10, 7), LocalDate.of(2026, 10, 1)))
+                .isInstanceOf(ApiException.class);
+    }
+
+    private SubjectScoreTotals scoreTotals(Long subjectId, String name, double average, long count) {
+        return new SubjectScoreTotals() {
+            public Long getSubjectId() {
+                return subjectId;
+            }
+
+            public String getSubjectName() {
+                return name;
+            }
+
+            public Double getAverageScore() {
+                return average;
+            }
+
+            public long getGradeCount() {
+                return count;
+            }
+        };
+    }
+
+    private ClassRoomAttendanceTotals attendanceTotals(Long classRoomId, long total, long present, long late, long excused) {
+        return new ClassRoomAttendanceTotals() {
+            public Long getClassRoomId() {
+                return classRoomId;
+            }
+
+            public long getTotal() {
+                return total;
+            }
+
+            public long getPresent() {
+                return present;
+            }
+
+            public long getLate() {
+                return late;
+            }
+
+            public long getExcused() {
+                return excused;
+            }
+        };
     }
 
     private Term buildTerm() {
@@ -226,7 +269,8 @@ class ReportServiceImplTest {
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
         when(termRepository.findById(5L)).thenReturn(Optional.of(term));
         when(enrollmentRepository.findByStudent_IdAndTerm_Id(1L, 5L)).thenReturn(List.of(enrollment));
-        when(gradeRepository.findByEnrollment_IdIn(List.of(100L))).thenReturn(List.of(grade));
+        when(gradeRepository.findByEnrollment_IdInAndStatusInOrderByExamDateAscIdAsc(
+                List.of(100L), GradeStatus.VISIBLE)).thenReturn(List.of(grade));
 
         byte[] pdf = reportService.generateReportCard(1L, 5L);
 

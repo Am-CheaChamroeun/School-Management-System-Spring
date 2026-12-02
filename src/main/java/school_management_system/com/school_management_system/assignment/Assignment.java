@@ -1,5 +1,9 @@
 package school_management_system.com.school_management_system.assignment;
 
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
@@ -38,4 +42,16 @@ public class Assignment {
     private String title;
     private String description;
     private LocalDate dueDate;
+
+    @Enumerated(EnumType.STRING)
+    private AssignmentStatus status = AssignmentStatus.PUBLISHED;
+
+    private LocalDateTime publishedAt;
+
+    /** Null when work is not scored. */
+    private BigDecimal maxScore;
+
+    public boolean isDraft() {
+        return status == AssignmentStatus.DRAFT;
+    }
 }

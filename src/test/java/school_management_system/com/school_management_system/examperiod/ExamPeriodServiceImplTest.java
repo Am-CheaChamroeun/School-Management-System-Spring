@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.examperiod;
 
+import org.mockito.Spy;
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +32,12 @@ class ExamPeriodServiceImplTest {
 
     @Mock
     private TermRepository termRepository;
+
+    @Mock
+    private AcademicYearGuard academicYearGuard;
+
+    @Spy
+    private java.util.List<PeriodChangeRule> changeRules = new java.util.ArrayList<>();
 
     @InjectMocks
     private ExamPeriodServiceImpl examPeriodService;

@@ -1,0 +1,12 @@
+# Only what the build needs goes into the image. Local settings and secrets never do.
+**
+!pom.xml
+!src/**
+**/application-local*
+**/application-secret*
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/.DS_Store

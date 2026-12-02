@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.invoice;
 
+import school_management_system.com.school_management_system.support.PostgresTestBase;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -11,10 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -27,13 +24,7 @@ import school_management_system.com.school_management_system.student.StudentRepo
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
-class InvoiceRepositoryTest {
-
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
-
+class InvoiceRepositoryTest extends PostgresTestBase {
     @Autowired
     private InvoiceRepository invoiceRepository;
 

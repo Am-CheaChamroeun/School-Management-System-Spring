@@ -28,6 +28,11 @@ public class RedisPasswordResetTokenStore implements PasswordResetTokenStore {
     }
 
     @Override
+    public Optional<Long> consume(String tokenHash) {
+        return Optional.ofNullable(redisTemplate.opsForValue().getAndDelete(key(tokenHash))).map(Long::valueOf);
+    }
+
+    @Override
     public void invalidate(String tokenHash) {
         redisTemplate.delete(key(tokenHash));
     }

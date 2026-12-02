@@ -1,5 +1,8 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import org.mockito.Spy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
@@ -46,6 +50,12 @@ class TimetableServiceImplTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Spy
+    private List<TimetableChangeRule> changeRules = new ArrayList<>();
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private TimetableServiceImpl timetableService;
@@ -197,8 +207,8 @@ class TimetableServiceImplTest {
     void shouldReturnPagedTimetables() {
         Timetable timetable = existingTimetable(1L, DayOfWeek.MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0));
 
-        Page<Timetable> page = new PageImpl<>(List.of(timetable), PageRequest.of(0, 10), 1);
-        when(timetableRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Timetable> page = new PageImpl<>(List.of(timetable), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(timetableRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<TimetableResponse> result = timetableService.getAll(1, 10);
 
@@ -411,7 +421,7 @@ class TimetableServiceImplTest {
         when(teacherRepository.existsById(1L)).thenReturn(true);
         when(timetableRepository.findByTeacherId(1L)).thenReturn(List.of(timetable));
 
-        List<TimetableResponse> result = timetableService.getByTeacherId(1L);
+        List<TimetableResponse> result = timetableService.getByTeacherId(1L, false);
 
         assertThat(result).hasSize(1);
     }
@@ -420,7 +430,7 @@ class TimetableServiceImplTest {
     void shouldThrowTeacherNotFoundWhenGettingByTeacherIdForMissingTeacher() {
         when(teacherRepository.existsById(999L)).thenReturn(false);
 
-        assertThatThrownBy(() -> timetableService.getByTeacherId(999L))
+        assertThatThrownBy(() -> timetableService.getByTeacherId(999L, false))
                 .isInstanceOf(TeacherNotFoundException.class)
                 .hasMessageContaining("999");
     }
@@ -432,7 +442,7 @@ class TimetableServiceImplTest {
         when(classRoomRepository.existsById(2L)).thenReturn(true);
         when(timetableRepository.findByClassRoomId(2L)).thenReturn(List.of(timetable));
 
-        List<TimetableResponse> result = timetableService.getByClassRoomId(2L);
+        List<TimetableResponse> result = timetableService.getByClassRoomId(2L, false);
 
         assertThat(result).hasSize(1);
     }
@@ -441,7 +451,7 @@ class TimetableServiceImplTest {
     void shouldThrowClassRoomNotFoundWhenGettingByClassRoomIdForMissingClassRoom() {
         when(classRoomRepository.existsById(999L)).thenReturn(false);
 
-        assertThatThrownBy(() -> timetableService.getByClassRoomId(999L))
+        assertThatThrownBy(() -> timetableService.getByClassRoomId(999L, false))
                 .isInstanceOf(ClassRoomNotFoundException.class)
                 .hasMessageContaining("999");
     }

@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.messaging;
 
+import java.util.Collection;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -14,10 +16,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
 
     @EntityGraph(attributePaths = {"student", "guardian", "teacher"})
-    Page<Conversation> findByGuardian_Id(Long guardianId, Pageable pageable);
+    Page<Conversation> findByGuardian_IdAndStudent_IdIn(Long guardianId, Collection<Long> studentIds, Pageable pageable);
 
     @EntityGraph(attributePaths = {"student", "guardian", "teacher"})
-    Page<Conversation> findByTeacher_Id(Long teacherId, Pageable pageable);
+    Page<Conversation> findByTeacher_IdAndStudent_IdIn(Long teacherId, Collection<Long> studentIds, Pageable pageable);
 
     @Override
     @EntityGraph(attributePaths = {"student", "guardian", "teacher"})

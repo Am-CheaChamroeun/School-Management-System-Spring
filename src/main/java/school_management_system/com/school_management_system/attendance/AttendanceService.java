@@ -23,4 +23,7 @@ public interface AttendanceService {
 
     @PreAuthorize("hasRole('ADMIN')")
     void delete(Long id);
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    List<AttendanceHistoryResponse> getHistory(Long id);
 }

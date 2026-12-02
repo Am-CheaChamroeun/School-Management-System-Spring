@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 
 import school_management_system.com.school_management_system.classroom.ClassRoom;
@@ -143,11 +144,11 @@ class LeaveRequestServiceImplTest {
     @Test
     void shouldScopeGetMineToOwnRequestsForStudent() {
         LeaveRequest leaveRequest = pendingStudentLeaveRequest(1L, 5L);
-        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(leaveRequest), PageRequest.of(0, 10), 1);
+        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(leaveRequest), PageRequest.of(0, 10, Sort.by("id")), 1);
 
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
-        when(leaveRequestRepository.findByStudent_Id(5L, PageRequest.of(0, 10))).thenReturn(page);
+        when(leaveRequestRepository.findByStudent_Id(5L, PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<LeaveRequestResponse> result = leaveRequestService.getMine(1, 10);
 
@@ -157,13 +158,13 @@ class LeaveRequestServiceImplTest {
 
     @Test
     void shouldFilterGetAllByStatusWhenProvided() {
-        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(), PageRequest.of(0, 10), 0);
-        when(leaveRequestRepository.findByStatus(LeaveRequestStatus.PENDING, PageRequest.of(0, 10)))
+        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(), PageRequest.of(0, 10, Sort.by("id")), 0);
+        when(leaveRequestRepository.findByStatus(LeaveRequestStatus.PENDING, PageRequest.of(0, 10, Sort.by("id"))))
                 .thenReturn(page);
 
         leaveRequestService.getAll(LeaveRequestStatus.PENDING, 1, 10);
 
-        verify(leaveRequestRepository).findByStatus(LeaveRequestStatus.PENDING, PageRequest.of(0, 10));
+        verify(leaveRequestRepository).findByStatus(LeaveRequestStatus.PENDING, PageRequest.of(0, 10, Sort.by("id")));
         verify(leaveRequestRepository, never()).findAll(any(PageRequest.class));
     }
 
@@ -253,7 +254,9 @@ class LeaveRequestServiceImplTest {
         when(currentUserProvider.getPrincipal()).thenReturn(new UserPrincipal(admin));
         when(leaveRequestRepository.save(any(LeaveRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        LeaveRequestResponse result = leaveRequestService.reject(1L, new LeaveRequestDecisionRequest());
+        LeaveRequestDecisionRequest decision = new LeaveRequestDecisionRequest();
+        decision.setNote("Exam week");
+        LeaveRequestResponse result = leaveRequestService.reject(1L, decision);
 
         assertThat(result.getStatus()).isEqualTo(LeaveRequestStatus.REJECTED);
         verify(notificationService).notify(eq(50L), eq(NotificationType.LEAVE_REQUEST_REJECTED), any());
@@ -314,11 +317,11 @@ class LeaveRequestServiceImplTest {
     @Test
     void shouldScopeGetAllToHomeroomClassForTeacher() {
         LeaveRequest leaveRequest = pendingStudentLeaveRequest(1L, 5L);
-        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(leaveRequest), PageRequest.of(0, 10), 1);
+        Page<LeaveRequest> page = new PageImpl<>(java.util.List.of(leaveRequest), PageRequest.of(0, 10, Sort.by("id")), 1);
 
         when(currentUserProvider.isTeacher()).thenReturn(true);
         when(currentUserProvider.getOwnTeacherId()).thenReturn(20L);
-        when(leaveRequestRepository.findByStudent_ClassRoom_HomeroomTeacher_Id(20L, PageRequest.of(0, 10)))
+        when(leaveRequestRepository.findByStudent_ClassRoom_HomeroomTeacher_Id(20L, PageRequest.of(0, 10, Sort.by("id"))))
                 .thenReturn(page);
 
         PageResponse<LeaveRequestResponse> result = leaveRequestService.getAll(null, 1, 10);

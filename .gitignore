@@ -1,7 +1,11 @@
 HELP.md
 target/
 .env
-src/main/resources/application-local.properties
+src/main/resources/application-local*
+src/main/resources/application-secret*
+
+### Redis snapshots ###
+dump.rdb
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -33,3 +37,16 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local Maven repository used for offline builds ###
+.m2-local/
+
+### macOS ###
+.DS_Store
+
+### Uploaded files ###
+/data/
+
+### Optional AI development tools (Graphify graph, Obsidian settings) ###
+graphify-out/
+.obsidian/

@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.grade;
 
+import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.Max;
@@ -23,4 +25,11 @@ public class GradeRequest {
 
     @NotNull(message = "examDate is required")
     private LocalDate examDate;
+
+    @Schema(description = "On creation: keep the grade hidden from students until published")
+    private Boolean draft;
+
+    @Schema(description = "Required when correcting a published grade")
+    @Size(max = 500)
+    private String reason;
 }

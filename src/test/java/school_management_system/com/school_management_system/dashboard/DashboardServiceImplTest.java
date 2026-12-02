@@ -5,16 +5,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
@@ -22,7 +23,7 @@ import school_management_system.com.school_management_system.attendance.Attendan
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
 import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
-import school_management_system.com.school_management_system.invoice.Invoice;
+import school_management_system.com.school_management_system.invoice.InvoiceTotals;
 import school_management_system.com.school_management_system.invoice.InvoiceRepository;
 import school_management_system.com.school_management_system.invoice.InvoiceStatus;
 import school_management_system.com.school_management_system.student.StudentRepository;
@@ -55,21 +56,14 @@ class DashboardServiceImplTest {
     @Mock
     private TermRepository termRepository;
 
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
+
     @InjectMocks
     private DashboardServiceImpl dashboardService;
 
     @Test
     void shouldBuildAdminDashboard() {
-        Invoice overdueA = new Invoice();
-        overdueA.setId(1L);
-        overdueA.setAmount(new BigDecimal("150.00"));
-        overdueA.setStatus(InvoiceStatus.OVERDUE);
-
-        Invoice overdueB = new Invoice();
-        overdueB.setId(2L);
-        overdueB.setAmount(new BigDecimal("75.50"));
-        overdueB.setStatus(InvoiceStatus.OVERDUE);
-
         LocalDate today = LocalDate.now();
         LocalDate startOfWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate endOfWeek = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
@@ -83,7 +77,8 @@ class DashboardServiceImplTest {
         when(classRoomRepository.count()).thenReturn(8L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(currentTerm));
         when(enrollmentRepository.countByStatusAndTerm_Id(EnrollmentStatus.ACTIVE, 5L)).thenReturn(300L);
-        when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of(overdueA, overdueB));
+        when(invoiceRepository.totalsByStatus(InvoiceStatus.OVERDUE))
+                .thenReturn(new InvoiceTotals(2, new BigDecimal("225.50")));
         when(attendanceRepository.countByAttendanceDateBetween(startOfWeek, endOfWeek)).thenReturn(100L);
         when(attendanceRepository.countByAttendanceDateBetweenAndStatus(startOfWeek, endOfWeek, AttendanceStatus.PRESENT))
                 .thenReturn(92L);
@@ -105,7 +100,7 @@ class DashboardServiceImplTest {
         when(teacherRepository.count()).thenReturn(0L);
         when(classRoomRepository.count()).thenReturn(0L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
-        when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of());
+        when(invoiceRepository.totalsByStatus(InvoiceStatus.OVERDUE)).thenReturn(new InvoiceTotals(0, null));
         when(attendanceRepository.countByAttendanceDateBetween(any(), any())).thenReturn(0L);
 
         AdminDashboardResponse result = dashboardService.getAdminDashboard();
@@ -119,7 +114,7 @@ class DashboardServiceImplTest {
         when(teacherRepository.count()).thenReturn(0L);
         when(classRoomRepository.count()).thenReturn(0L);
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.empty());
-        when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of());
+        when(invoiceRepository.totalsByStatus(InvoiceStatus.OVERDUE)).thenReturn(new InvoiceTotals(0, null));
         when(attendanceRepository.countByAttendanceDateBetween(any(), any())).thenReturn(0L);
 
         AdminDashboardResponse result = dashboardService.getAdminDashboard();

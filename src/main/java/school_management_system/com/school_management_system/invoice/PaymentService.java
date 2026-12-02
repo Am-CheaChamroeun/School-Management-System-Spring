@@ -9,5 +9,9 @@ public interface PaymentService {
     @PreAuthorize("hasRole('ADMIN')")
     PaymentResponse recordPayment(Long invoiceId, PaymentRequest request);
 
+    @PreAuthorize("hasRole('ADMIN')")
+    PaymentResponse reversePayment(Long invoiceId, Long paymentId, ReversalRequest request);
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'STUDENT', 'PARENT')")
     List<PaymentResponse> getPaymentsForInvoice(Long invoiceId);
 }

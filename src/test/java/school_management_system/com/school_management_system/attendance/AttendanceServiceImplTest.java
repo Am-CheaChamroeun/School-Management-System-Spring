@@ -1,5 +1,15 @@
 package school_management_system.com.school_management_system.attendance;
 
+import school_management_system.com.school_management_system.attendancepolicy.AttendancePolicies;
+import school_management_system.com.school_management_system.schedule.SubstituteAccess;
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
+import org.springframework.data.domain.Sort;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import school_management_system.com.school_management_system.holiday.HolidayRepository;
+import school_management_system.com.school_management_system.term.Term;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +50,27 @@ class AttendanceServiceImplTest {
 
     @Mock
     private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private HolidayRepository holidayRepository;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
+
+    @Mock
+    private AcademicYearGuard academicYearGuard;
+
+    @Mock
+    private SubstituteAccess substituteAccess;
+
+    @Mock
+    private AttendanceJournal journal;
+
+    @Mock
+    private AttendancePolicies policies;
+
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private AttendanceServiceImpl attendanceService;
@@ -84,10 +115,10 @@ class AttendanceServiceImplTest {
     void shouldScopeGetAllToOwnAttendanceForStudent() {
         Attendance attendance = buildAttendance();
 
-        Page<Attendance> page = new PageImpl<>(List.of(attendance), PageRequest.of(0, 10), 1);
+        Page<Attendance> page = new PageImpl<>(List.of(attendance), PageRequest.of(0, 10, Sort.by("id")), 1);
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
-        when(attendanceRepository.findByEnrollment_Student_Id(1L, PageRequest.of(0, 10))).thenReturn(page);
+        when(attendanceRepository.findByEnrollment_Student_Id(1L, PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<AttendanceResponse> result = attendanceService.getAll(1, 10);
 
@@ -147,6 +178,7 @@ class AttendanceServiceImplTest {
         when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
         when(currentUserProvider.isTeacher()).thenReturn(true);
         when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(currentUserProvider.teacherAssignedTo(10L, null)).thenReturn(true);
         when(attendanceRepository.save(any(Attendance.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         AttendanceResponse result = attendanceService.create(request);
@@ -288,8 +320,8 @@ class AttendanceServiceImplTest {
     void shouldReturnPagedAttendances() {
         Attendance attendance = buildAttendance();
 
-        Page<Attendance> page = new PageImpl<>(List.of(attendance), PageRequest.of(0, 10), 1);
-        when(attendanceRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Attendance> page = new PageImpl<>(List.of(attendance), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(attendanceRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<AttendanceResponse> result = attendanceService.getAll(1, 10);
 
@@ -307,7 +339,7 @@ class AttendanceServiceImplTest {
         request.setAttendanceDate(attendance.getAttendanceDate());
         request.setStatus(AttendanceStatus.ABSENT);
 
-        when(attendanceRepository.findById(1L)).thenReturn(Optional.of(attendance));
+        when(attendanceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(attendance));
         when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(attendance.getEnrollment()));
         when(attendanceRepository.save(any(Attendance.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -349,5 +381,83 @@ class AttendanceServiceImplTest {
         attendance.setAttendanceDate(LocalDate.of(2026, 9, 2));
         attendance.setStatus(AttendanceStatus.PRESENT);
         return attendance;
+    }
+
+    // ---- Audit C2: the stored record decides who may edit it ----
+
+    @Test
+    void shouldNotLetATeacherOverwriteAnotherTeachersAttendance() {
+        Attendance someoneElses = buildAttendance();
+
+        AttendanceRequest request = new AttendanceRequest();
+        request.setEnrollmentId(77L);
+        request.setAttendanceDate(someoneElses.getAttendanceDate());
+        request.setStatus(AttendanceStatus.ABSENT);
+
+        when(attendanceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(someoneElses));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> attendanceService.update(1L, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        assertThat(someoneElses.getStatus()).isEqualTo(AttendanceStatus.PRESENT);
+        verify(attendanceRepository, never()).save(any(Attendance.class));
+    }
+
+    @Test
+    void shouldNotMoveAttendanceToAnotherEnrollment() {
+        Attendance attendance = buildAttendance();
+        Enrollment other = buildEnrollment();
+        other.setId(6L);
+
+        AttendanceRequest request = new AttendanceRequest();
+        request.setEnrollmentId(6L);
+        request.setAttendanceDate(attendance.getAttendanceDate());
+        request.setStatus(AttendanceStatus.ABSENT);
+
+        when(attendanceRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(attendance));
+        when(enrollmentRepository.findById(6L)).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> attendanceService.update(1L, request)).hasMessageContaining("cannot be moved");
+        verify(attendanceRepository, never()).save(any(Attendance.class));
+    }
+
+    // ---- Audit M4: impossible dates ----
+
+    @Test
+    void shouldRejectFutureAttendance() {
+        assertRejectedDate(LocalDate.of(2026, 10, 21), buildEnrollment(), "future");
+    }
+
+    @Test
+    void shouldRejectAttendanceOutsideTheTerm() {
+        Enrollment enrollment = buildEnrollment();
+        Term term = new Term();
+        term.setStartDate(LocalDate.of(2026, 9, 1));
+        term.setEndDate(LocalDate.of(2026, 12, 15));
+        enrollment.setTerm(term);
+
+        assertRejectedDate(LocalDate.of(2026, 8, 31), enrollment, "outside");
+    }
+
+    @Test
+    void shouldRejectAttendanceOnAHoliday() {
+        LocalDate holiday = LocalDate.of(2026, 9, 24);
+        when(holidayRepository.existsByStartDateLessThanEqualAndEndDateGreaterThanEqual(holiday, holiday))
+                .thenReturn(true);
+
+        assertRejectedDate(holiday, buildEnrollment(), "holiday");
+    }
+
+    private void assertRejectedDate(LocalDate date, Enrollment enrollment, String reason) {
+        AttendanceRequest request = new AttendanceRequest();
+        request.setEnrollmentId(5L);
+        request.setAttendanceDate(date);
+        request.setStatus(AttendanceStatus.PRESENT);
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
+
+        assertThatThrownBy(() -> attendanceService.create(request)).hasMessageContaining(reason);
+        verify(attendanceRepository, never()).save(any(Attendance.class));
     }
 }

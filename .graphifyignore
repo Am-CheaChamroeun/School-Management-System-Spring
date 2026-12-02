@@ -1,0 +1,23 @@
+# What Graphify may read. Everything is ignored unless it is listed below, so
+# secrets, local settings, build output, uploads and binary files stay out.
+*
+!*/
+
+# Application code and tests
+!/src/main/java/**/*.java
+!/src/test/java/**/*.java
+# Database schema history
+!/src/main/resources/db/migration/*.sql
+# Development scripts
+!/scripts/*.py
+
+# Never, even if a rule above would match
+/.git/
+/.m2/
+/.m2-local/
+/target/
+/data/
+/graphify-out/
+.env
+.env.*
+application*.properties

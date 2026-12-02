@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.timetable;
 
+import java.time.LocalDate;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
@@ -51,4 +52,26 @@ public class Timetable {
     @ManyToOne
     @JoinColumn(name = "teacher_id")
     private Teacher teacher;
+
+    // Set by migration V48 on slots that already overlapped; cleared once edited.
+    private boolean conflictExempt;
+
+    /** First and last date the slot is in force; null means no limit on that side. */
+    private LocalDate validFrom;
+    private LocalDate validTo;
+
+    public boolean isInForceOn(LocalDate date) {
+        return (validFrom == null || !date.isBefore(validFrom)) && !hasEndedBy(date);
+    }
+
+    /** True when the last day in force is before {@code date}. */
+    public boolean hasEndedBy(LocalDate date) {
+        return validTo != null && validTo.isBefore(date);
+    }
+
+    /** Do the two periods share at least one date? Null bounds are open. */
+    public boolean sharesDatesWith(LocalDate from, LocalDate to) {
+        return (validTo == null || from == null || !from.isAfter(validTo))
+                && (validFrom == null || to == null || !to.isBefore(validFrom));
+    }
 }

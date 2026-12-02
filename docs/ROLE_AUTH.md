@@ -1,3 +1,6 @@
+> Historical planning note from before authorization was built. For the current rules see
+> [API_PERMISSIONS.md](API_PERMISSIONS.md) (per endpoint) and [SUMMARY.md](../SUMMARY.md), sections 7 and 8.
+
 Good catch on my end — the current GlobalExceptionHandler has a catch-all @ExceptionHandler(Exception.class) that returns 500. Since @PreAuthorize throws AccessDeniedException inside the controller call (via AOP), @ControllerAdvice catches it before Spring Security's RestAccessDeniedHandler ever sees it — so without a fix, authorization failures would wrongly come back as 500s instead of 403s. That's now part of the plan below.
 
 Plan: Role-Based Authorization (RBAC)

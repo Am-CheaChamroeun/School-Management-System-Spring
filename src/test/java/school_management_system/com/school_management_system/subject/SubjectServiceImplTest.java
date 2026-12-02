@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -97,8 +98,8 @@ class SubjectServiceImplTest {
         subject.setCode("MATH101");
         subject.setCredits(3);
 
-        Page<Subject> page = new PageImpl<>(java.util.List.of(subject), PageRequest.of(0, 10), 1);
-        when(subjectRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Subject> page = new PageImpl<>(java.util.List.of(subject), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(subjectRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<SubjectResponse> result = subjectService.getAll(1, 10);
 

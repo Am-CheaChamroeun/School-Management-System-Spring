@@ -1,14 +1,19 @@
 package school_management_system.com.school_management_system.leave;
 
+import school_management_system.com.school_management_system.notification.NotificationText;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.notification.NotificationService;
 import school_management_system.com.school_management_system.notification.NotificationType;
@@ -32,20 +37,25 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     private final CurrentUserProvider currentUserProvider;
     private final NotificationService notificationService;
 
+    private final List<TeacherDutyRule> dutyRules;
+
     public LeaveRequestServiceImpl(
             LeaveRequestRepository leaveRequestRepository,
             StudentRepository studentRepository,
             TeacherRepository teacherRepository,
             CurrentUserProvider currentUserProvider,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            List<TeacherDutyRule> dutyRules) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.studentRepository = studentRepository;
         this.teacherRepository = teacherRepository;
         this.currentUserProvider = currentUserProvider;
         this.notificationService = notificationService;
+        this.dutyRules = dutyRules;
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse create(LeaveRequestRequest request) {
         if (request.getEndDate().isBefore(request.getStartDate())) {
             throw new InvalidLeaveDateRangeException("endDate cannot be before startDate");
@@ -71,8 +81,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<LeaveRequestResponse> getMine(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by("id"));
         Page<LeaveRequest> leaveRequestPage = currentUserProvider.isStudent()
                 ? leaveRequestRepository.findByStudent_Id(currentUserProvider.getOwnStudentId(), pageable)
                 : leaveRequestRepository.findByTeacher_Id(currentUserProvider.getOwnTeacherId(), pageable);
@@ -80,8 +91,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<LeaveRequestResponse> getAll(LeaveRequestStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by("id"));
         Page<LeaveRequest> leaveRequestPage;
         if (currentUserProvider.isTeacher()) {
             Long teacherId = currentUserProvider.getOwnTeacherId();
@@ -97,6 +109,7 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional
     public void cancel(Long id) {
         LeaveRequest leaveRequest = findLeaveRequest(id);
         assertIsOwnRequest(leaveRequest);
@@ -107,11 +120,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse approve(Long id, LeaveRequestDecisionRequest request) {
         return decide(id, LeaveRequestStatus.APPROVED, request, NotificationType.LEAVE_REQUEST_APPROVED);
     }
 
     @Override
+    @Transactional
     public LeaveRequestResponse reject(Long id, LeaveRequestDecisionRequest request) {
         return decide(id, LeaveRequestStatus.REJECTED, request, NotificationType.LEAVE_REQUEST_REJECTED);
     }
@@ -123,6 +138,13 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         LeaveRequest leaveRequest = findLeaveRequest(id);
         assertCanDecide(leaveRequest);
         assertPending(leaveRequest);
+        if (decision == LeaveRequestStatus.REJECTED && (request.getNote() == null || request.getNote().isBlank())) {
+            throw ApiException.badRequest("A note explaining the rejection is required");
+        }
+        if (decision == LeaveRequestStatus.APPROVED && leaveRequest.getRequesterRole() == Role.TEACHER) {
+            dutyRules.forEach(rule -> rule.assertNoDuties(leaveRequest.getTeacher().getId(),
+                    leaveRequest.getStartDate(), leaveRequest.getEndDate()));
+        }
 
         leaveRequest.setStatus(decision);
         leaveRequest.setReviewNote(request.getNote());
@@ -144,7 +166,9 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
         String decision = notificationType == NotificationType.LEAVE_REQUEST_APPROVED ? "approved" : "rejected";
         String message = "Your leave request from " + leaveRequest.getStartDate()
-                + " to " + leaveRequest.getEndDate() + " has been " + decision + ".";
+                + " to " + leaveRequest.getEndDate() + " has been " + decision + "."
+                + NotificationText.reason(notificationType == NotificationType.LEAVE_REQUEST_REJECTED
+                        ? leaveRequest.getReviewNote() : null, 300);
         notificationService.notify(user.getId(), notificationType, message);
     }
 

@@ -1,7 +1,8 @@
 {
   "info": {
     "name": "School Management System",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set adminEmail, adminPassword and demoPassword in the collection variables (or an environment), run Auth > Login, then call anything. Tokens are stored by the Login request. Never export or commit real values."
   },
   "auth": {
     "type": "bearer",
@@ -24,6 +25,22 @@
     },
     {
       "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "demoPassword",
+      "value": ""
+    },
+    {
+      "key": "newPassword",
       "value": ""
     }
   ],
@@ -56,7 +73,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@school.local\",\n  \"password\": \"changeme\"\n}"
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -177,7 +194,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"paste-the-token-emailed-to-mailpit\",\n  \"newPassword\": \"newpassword123\"\n}"
+              "raw": "{\n  \"token\": \"paste-the-token-emailed-to-mailpit\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/reset-password",
@@ -209,7 +226,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"teacherId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/teacher-accounts",
@@ -236,7 +253,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"studentId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"studentId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/student-accounts",
@@ -263,7 +280,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"guardianId\": 1,\n  \"password\": \"changeme123\"\n}"
+              "raw": "{\n  \"guardianId\": 1,\n  \"password\": \"{{demoPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/guardian-accounts",
@@ -290,7 +307,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"changeme\",\n  \"newPassword\": \"newpassword123\"\n}"
+              "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/users/me/password",
@@ -1149,7 +1166,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+              "raw": "{\n  \"academicYearId\": 1,\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/rollover/preview",
@@ -1161,7 +1178,8 @@
                 "rollover",
                 "preview"
               ]
-            }
+            },
+            "description": "academicYearId may be removed when the latest started year ends within a month or ended recently. A PLANNED year answers 409."
           }
         },
         {
@@ -1176,7 +1194,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
+              "raw": "{\n  \"academicYearId\": 1,\n  \"mappings\": [\n    {\n      \"fromClassRoomId\": 9,\n      \"toClassRoomId\": 10\n    },\n    {\n      \"fromClassRoomId\": 8,\n      \"toClassRoomId\": 9\n    },\n    {\n      \"fromClassRoomId\": 7,\n      \"toClassRoomId\": 8\n    },\n    {\n      \"fromClassRoomId\": 6,\n      \"toClassRoomId\": 7\n    },\n    {\n      \"fromClassRoomId\": 5,\n      \"toClassRoomId\": 6\n    },\n    {\n      \"fromClassRoomId\": 4,\n      \"toClassRoomId\": 5\n    },\n    {\n      \"fromClassRoomId\": 3,\n      \"toClassRoomId\": 4\n    },\n    {\n      \"fromClassRoomId\": 2,\n      \"toClassRoomId\": 3\n    },\n    {\n      \"fromClassRoomId\": 1,\n      \"toClassRoomId\": 2\n    }\n  ],\n  \"graduatingClassRoomIds\": [\n    10\n  ],\n  \"heldBackStudentIds\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/rollover/execute",
@@ -1188,7 +1206,8 @@
                 "rollover",
                 "execute"
               ]
-            }
+            },
+            "description": "academicYearId may be removed when the latest started year ends within a month or ended recently. A PLANNED year answers 409."
           }
         }
       ]
@@ -1316,7 +1335,8 @@
                 "enrollments",
                 "1"
               ]
-            }
+            },
+            "description": "409 when grades or attendance exist and student, subject or term would change."
           }
         },
         {
@@ -1543,7 +1563,8 @@
                 "api",
                 "holidays"
               ]
-            }
+            },
+            "description": "409 when the dates hold an exam or a rescheduled or substitute lesson."
           }
         },
         {
@@ -1603,7 +1624,8 @@
                 "holidays",
                 "1"
               ]
-            }
+            },
+            "description": "409 when the dates hold an exam or a rescheduled or substitute lesson."
           }
         },
         {
@@ -2023,7 +2045,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"note\": \"Please attach a doctor's note\"\n}"
-            }
+            },
+            "description": "note is required (400 without it) and is sent to the person who asked."
           }
         }
       ]
@@ -2105,6 +2128,11 @@
                 {
                   "key": "size",
                   "value": "10"
+                },
+                {
+                  "key": "status",
+                  "value": "PUBLISHED",
+                  "disabled": true
                 }
               ]
             }
@@ -2139,7 +2167,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 55,\n  \"examDate\": \"2026-10-01\"\n}"
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"MIDTERM\",\n  \"score\": 55,\n  \"examDate\": \"2026-10-01\",\n  \"reason\": \"Marking error\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/grades/1",
@@ -2170,6 +2198,323 @@
               ]
             }
           }
+        },
+        {
+          "name": "Create Draft Grade",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enrollmentId\": 1,\n  \"examType\": \"FINAL\",\n  \"score\": 88,\n  \"examDate\": \"2026-11-20\",\n  \"draft\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Submit Grades For Review",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "submit"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeIds\": [\n    1\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Publish Grades",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "publish"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeIds\": [\n    1\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Return Grades",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "return"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeIds\": [\n    1\n  ],\n  \"reason\": \"Check question 3\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Lock Grades",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/lock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "lock"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeIds\": [\n    1\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Unlock Grades",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/unlock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "unlock"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeIds\": [\n    1\n  ],\n  \"reason\": \"Appeal upheld\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Grade History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/grades/1/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grades",
+                "1",
+                "history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grade Appeals",
+      "item": [
+        {
+          "name": "Appeal A Grade (Student)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeId\": 1,\n  \"reason\": \"Question 3 was not counted\"\n}"
+            },
+            "description": "201. Own published grade in an open year; one pending appeal per grade."
+          }
+        },
+        {
+          "name": "List Grade Appeals",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Accept Grade Appeal (Admin / Teacher)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "accept"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"I will correct the mark\"\n}"
+            },
+            "description": "Records the decision only. Correct the grade with the grade endpoints."
+          }
+        },
+        {
+          "name": "Reject Grade Appeal (Admin / Teacher)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "reject"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"The mark is correct\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Withdraw Grade Appeal (Student)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/grade-appeals/1/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grade-appeals",
+                "1",
+                "withdraw"
+              ]
+            }
+          }
         }
       ]
     },
@@ -2188,7 +2533,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1\n}"
+              "raw": "{\n  \"title\": \"Mathematics\",\n  \"dayOfWeek\": \"MONDAY\",\n  \"startTime\": \"08:00:00\",\n  \"endTime\": \"09:00:00\",\n  \"room\": \"Room 101\",\n  \"classRoomId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1,\n  \"validFrom\": \"2026-12-01\",\n  \"validTo\": null\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/timetables",
@@ -2199,7 +2544,8 @@
                 "api",
                 "timetables"
               ]
-            }
+            },
+            "description": "409 when the slot clashes with another booking in the same dates. validFrom and validTo are optional."
           }
         },
         {
@@ -2259,8 +2605,16 @@
                 "timetables",
                 "teacher",
                 "1"
+              ],
+              "query": [
+                {
+                  "key": "includeEnded",
+                  "value": "true",
+                  "disabled": true
+                }
               ]
-            }
+            },
+            "description": "Ended slots are hidden unless includeEnded=true."
           }
         },
         {
@@ -2277,8 +2631,16 @@
                 "timetables",
                 "classroom",
                 "1"
+              ],
+              "query": [
+                {
+                  "key": "includeEnded",
+                  "value": "true",
+                  "disabled": true
+                }
               ]
-            }
+            },
+            "description": "Ended slots are hidden unless includeEnded=true."
           }
         },
         {
@@ -2305,7 +2667,8 @@
                 "timetables",
                 "1"
               ]
-            }
+            },
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave. Omitted validFrom/validTo keep their value. Ended slots cannot be changed. To keep history, end the slot and create a new one."
           }
         },
         {
@@ -2322,7 +2685,37 @@
                 "timetables",
                 "1"
               ]
-            }
+            },
+            "description": "409 when upcoming lesson changes use the slot, or the new time clashes with an exam, lesson change, holiday or leave. Ended slots cannot be deleted."
+          }
+        },
+        {
+          "name": "End Timetable Slot (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables/1/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "timetables",
+                "1",
+                "end"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastDate\": \"2027-06-30\"\n}"
+            },
+            "description": "Keeps the slot as history. lastDate may not be before yesterday or validFrom, and can only shorten the slot. 409 when a lesson change falls after it."
           }
         }
       ]
@@ -2434,12 +2827,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"amount\": 200.0,\n  \"paidDate\": \"2026-10-20\",\n  \"method\": \"BANK_TRANSFER\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/api/invoices/1/payments",
               "host": [
@@ -2451,7 +2844,12 @@
                 "1",
                 "payments"
               ]
-            }
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 200.0,\n  \"paidDate\": \"2026-11-20\",\n  \"method\": \"BANK_TRANSFER\",\n  \"reference\": \"DEMO-SLIP-001\"\n}"
+            },
+            "description": "paidDate cannot be in the future. Reusing an Idempotency-Key does not record the money twice."
           }
         },
         {
@@ -2470,6 +2868,122 @@
                 "payments"
               ]
             }
+          }
+        },
+        {
+          "name": "Reverse Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/payments/1/reverse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "payments",
+                "1",
+                "reverse"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Entered on the wrong invoice\"\n}"
+            },
+            "description": "Adds a negative record linked to the original payment."
+          }
+        },
+        {
+          "name": "Add Adjustment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "adjustments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"DISCOUNT\",\n  \"amount\": 50.0,\n  \"reason\": \"Sibling discount\"\n}"
+            },
+            "description": "amount is always positive. type CHARGE adds to the invoice; DISCOUNT, SCHOLARSHIP and CREDIT reduce it."
+          }
+        },
+        {
+          "name": "Get Adjustments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "adjustments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel Invoice",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "cancel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued by mistake\"\n}"
+            },
+            "description": "Only an invoice with nothing paid on it can be cancelled."
           }
         },
         {
@@ -3350,7 +3864,8 @@
                 "1",
                 "approve"
               ]
-            }
+            },
+            "description": "409 when the teacher still has an exam to invigilate or a lesson change in those dates."
           }
         },
         {
@@ -3378,7 +3893,8 @@
                 "1",
                 "reject"
               ]
-            }
+            },
+            "description": "note is required (400 without it) and is sent to the person who asked."
           }
         }
       ]
@@ -3524,6 +4040,3188 @@
                   "key": "to",
                   "value": "2026-10-31"
                 }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Academic Years",
+      "item": [
+        {
+          "name": "Create Academic Year",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2026-2027\",\n  \"startDate\": \"2026-09-01\",\n  \"endDate\": \"2027-06-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get All Academic Years",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Academic Year By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Academic Year",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2026-2027\",\n  \"startDate\": \"2026-09-01\",\n  \"endDate\": \"2027-06-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Assign Term To Year",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1/terms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1",
+                "terms",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activate Year",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1",
+                "activate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check Year Closure",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1/closure-check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1",
+                "closure-check"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Close Year",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1",
+                "close"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Academic Year",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/academic-years/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "academic-years",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student Lifecycle",
+      "item": [
+        {
+          "name": "Withdraw Student",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "withdraw"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Family moved\",\n  \"effectiveDate\": \"2026-11-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reactivate Student",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "reactivate"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Returned\",\n  \"classRoomId\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Transfer Student",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/transfer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "transfer"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classRoomId\": 2,\n  \"reason\": \"Timetable fit\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Student History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Homeroom History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/classrooms/1/homeroom-history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "classrooms",
+                "1",
+                "homeroom-history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Emergency Contacts",
+      "item": [
+        {
+          "name": "List Contacts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/emergency-contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "emergency-contacts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add Contact",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/emergency-contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "emergency-contacts"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Example\",\n  \"relationship\": \"Uncle\",\n  \"phoneNumber\": \"+85500000000\",\n  \"priority\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Contact",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/emergency-contacts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "emergency-contacts",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Example\",\n  \"relationship\": \"Uncle\",\n  \"phoneNumber\": \"+85500000000\",\n  \"priority\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Contact",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/emergency-contacts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "emergency-contacts",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admissions",
+      "item": [
+        {
+          "name": "Submit Application",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicYearId\": 1,\n  \"firstName\": \"Sam\",\n  \"lastName\": \"Applicant\",\n  \"email\": \"sam.applicant@example.com\",\n  \"dateOfBirth\": \"2015-04-02\",\n  \"desiredGradeLevel\": 5,\n  \"guardianName\": \"Pat Applicant\",\n  \"guardianRelationship\": \"Mother\",\n  \"guardianPhoneNumber\": \"+85500000001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Applications",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions?status=SUBMITTED&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "SUBMITTED"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Application",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start Review",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1",
+                "review"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Accept Application",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1",
+                "accept"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Place offered\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject Application",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1",
+                "reject"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"No places left\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Withdraw Application",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1",
+                "withdraw"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Family declined\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Enroll Applicant",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/admissions/1/enroll",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admissions",
+                "1",
+                "enroll"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classRoomId\": 1,\n  \"admissionDate\": \"2026-11-30\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Schedule",
+      "item": [
+        {
+          "name": "Get Schedule",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule?from=2026-11-30&to=2026-12-04&classRoomId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-04"
+                },
+                {
+                  "key": "classRoomId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Lesson status includes REPLACED_BY_EXAM when the class sits an exam at that time."
+          }
+        },
+        {
+          "name": "Cancel Lesson",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "changes"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timetableId\": 1,\n  \"lessonDate\": \"2026-12-07\",\n  \"type\": \"CANCELLED\",\n  \"reason\": \"Staff training\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reschedule Lesson",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "changes"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timetableId\": 1,\n  \"lessonDate\": \"2026-12-14\",\n  \"type\": \"RESCHEDULED\",\n  \"newDate\": \"2026-12-15\",\n  \"startTime\": \"14:00\",\n  \"endTime\": \"15:00\",\n  \"reason\": \"Room repairs\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Assign Substitute",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "changes"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timetableId\": 1,\n  \"lessonDate\": \"2026-12-21\",\n  \"type\": \"SUBSTITUTED\",\n  \"substituteTeacherId\": 2,\n  \"reason\": \"Teacher away\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Undo Lesson Change",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/changes/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "changes",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Substitute Roster",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/changes/1/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "changes",
+                "1",
+                "roster"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Slot Roster On A Date (Admin / Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/slots/1/roster?date=2027-01-04",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "slots",
+                "1",
+                "roster"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2027-01-04"
+                }
+              ]
+            },
+            "description": "Class list with attendance already taken. A teacher must currently hold the slot."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rooms",
+      "item": [
+        {
+          "name": "List Rooms",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rooms"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Room",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rooms"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hall A\",\n  \"capacity\": 60\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Room",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/rooms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rooms",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hall A\",\n  \"capacity\": 60\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Room",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/rooms/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rooms",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exam Sessions",
+      "item": [
+        {
+          "name": "List Exam Sessions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-sessions?examPeriodId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-sessions"
+              ],
+              "query": [
+                {
+                  "key": "examPeriodId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Exam Session",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examPeriodId\": 1,\n  \"subjectId\": 1,\n  \"classRoomId\": 1,\n  \"roomId\": 1,\n  \"invigilatorId\": 1,\n  \"examDate\": \"2026-12-14\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"11:00\"\n}"
+            },
+            "description": "409 on a room, class or invigilator clash (including lesson changes), a holiday or invigilator leave."
+          }
+        },
+        {
+          "name": "Update Exam Session",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-sessions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-sessions",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examPeriodId\": 1,\n  \"subjectId\": 1,\n  \"classRoomId\": 1,\n  \"roomId\": 1,\n  \"invigilatorId\": 1,\n  \"examDate\": \"2026-12-14\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"11:00\"\n}"
+            },
+            "description": "409 on a room, class or invigilator clash (including lesson changes), a holiday or invigilator leave."
+          }
+        },
+        {
+          "name": "Delete Exam Session",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/exam-sessions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exam-sessions",
+                "1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grading Setup",
+      "item": [
+        {
+          "name": "Get Grading Scales",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/grading-scales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grading-scales"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Replace Default Scale",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/grading-scales/default",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grading-scales",
+                "default"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Default\",\n  \"bands\": [\n    {\n      \"letter\": \"A\",\n      \"minScore\": 90,\n      \"gradePoint\": 4\n    },\n    {\n      \"letter\": \"B\",\n      \"minScore\": 80,\n      \"gradePoint\": 3\n    },\n    {\n      \"letter\": \"C\",\n      \"minScore\": 70,\n      \"gradePoint\": 2\n    },\n    {\n      \"letter\": \"D\",\n      \"minScore\": 60,\n      \"gradePoint\": 1\n    },\n    {\n      \"letter\": \"F\",\n      \"minScore\": 0,\n      \"gradePoint\": 0\n    }\n  ]\n}"
+            },
+            "description": "409 when locked grades depend on the scale."
+          }
+        },
+        {
+          "name": "Set Year Scale",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/grading-scales/academic-years/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grading-scales",
+                "academic-years",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Default\",\n  \"bands\": [\n    {\n      \"letter\": \"A\",\n      \"minScore\": 90,\n      \"gradePoint\": 4\n    },\n    {\n      \"letter\": \"B\",\n      \"minScore\": 80,\n      \"gradePoint\": 3\n    },\n    {\n      \"letter\": \"C\",\n      \"minScore\": 70,\n      \"gradePoint\": 2\n    },\n    {\n      \"letter\": \"D\",\n      \"minScore\": 60,\n      \"gradePoint\": 1\n    },\n    {\n      \"letter\": \"F\",\n      \"minScore\": 0,\n      \"gradePoint\": 0\n    }\n  ]\n}"
+            },
+            "description": "409 when locked grades depend on the scale."
+          }
+        },
+        {
+          "name": "Remove Year Scale",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/grading-scales/academic-years/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "grading-scales",
+                "academic-years",
+                "1"
+              ]
+            },
+            "description": "409 when locked grades depend on the scale."
+          }
+        },
+        {
+          "name": "Get Assessment Weights",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/assessment-weights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "assessment-weights"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set Assessment Weights",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/assessment-weights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "assessment-weights"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weights\": [\n    {\n      \"examType\": \"QUIZ\",\n      \"weight\": 20\n    },\n    {\n      \"examType\": \"MIDTERM\",\n      \"weight\": 30\n    },\n    {\n      \"examType\": \"FINAL\",\n      \"weight\": 50\n    }\n  ]\n}"
+            },
+            "description": "409 when the subject has locked grades in the term."
+          }
+        },
+        {
+          "name": "Remove Assessment Weights",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/terms/1/assessment-weights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "terms",
+                "1",
+                "assessment-weights"
+              ]
+            },
+            "description": "409 when the subject has locked grades in the term."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transcripts",
+      "item": [
+        {
+          "name": "My Transcript",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/me/transcript",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "me",
+                "transcript"
+              ]
+            }
+          }
+        },
+        {
+          "name": "My Transcript PDF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/me/transcript/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "me",
+                "transcript",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Student Transcript",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/transcript",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "transcript"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Student Transcript PDF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/transcript/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "transcript",
+                "pdf"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attendance Corrections",
+      "item": [
+        {
+          "name": "Request Correction",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attendanceId\": 1,\n  \"requestedStatus\": \"PRESENT\",\n  \"reason\": \"I was in class\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Corrections",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections?status=PENDING&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Correction",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve Correction",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections/1/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections",
+                "1",
+                "approve"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Confirmed with the register\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject Correction",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections/1/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections",
+                "1",
+                "reject"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Register shows absent\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Correction",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-corrections/1/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-corrections",
+                "1",
+                "cancel"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Attendance History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendances/1/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendances",
+                "1",
+                "history"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attendance Reports",
+      "item": [
+        {
+          "name": "Get Attendance Rules",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-policy"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Attendance Rules",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-policy"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notifyOnAbsence\": true,\n  \"absenceThreshold\": 5,\n  \"lateThreshold\": 5,\n  \"teacherEditWindowDays\": 14\n}"
+            }
+          }
+        },
+        {
+          "name": "Student Attendance Summary",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/attendance/summary?from=2026-09-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "attendance",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-09-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Student Attendance Calendar",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/attendance/calendar?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "attendance",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Students At Risk",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-reports/at-risk?termId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-reports",
+                "at-risk"
+              ],
+              "query": [
+                {
+                  "key": "termId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Class Attendance CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/attendance-reports/export?classRoomId=1&from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "attendance-reports",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "classRoomId",
+                  "value": "1"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scholarships",
+      "item": [
+        {
+          "name": "Create Scholarship",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/scholarships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scholarships"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Merit 25%\",\n  \"type\": \"SCHOLARSHIP\",\n  \"mode\": \"PERCENT\",\n  \"value\": 25\n}"
+            }
+          }
+        },
+        {
+          "name": "List Scholarships",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/scholarships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scholarships"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Scholarship",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/scholarships/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "scholarships",
+                "1"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Merit 25%\",\n  \"type\": \"SCHOLARSHIP\",\n  \"mode\": \"PERCENT\",\n  \"value\": 25,\n  \"active\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Award To Student",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/scholarships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "scholarships"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scholarshipId\": 1,\n  \"validFrom\": \"2026-09-01\",\n  \"validTo\": \"2027-06-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Student Awards",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/scholarships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "scholarships"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revoke Award",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/scholarships/1/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "scholarships",
+                "1",
+                "revoke"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Conditions no longer met\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Apply Awards To Invoice",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/apply-scholarships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "apply-scholarships"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Installments",
+      "item": [
+        {
+          "name": "Get Installment Plan",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/installments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "installments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set Installment Plan",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/installments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "installments"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installments\": [\n    {\n      \"dueDate\": \"2026-12-15\",\n      \"amount\": \"50.00\"\n    },\n    {\n      \"dueDate\": \"2027-01-15\",\n      \"amount\": \"50.00\"\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove Installment Plan",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/installments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "installments"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finance Documents And Reports",
+      "item": [
+        {
+          "name": "Payment Receipt PDF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/invoices/1/payments/1/receipt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "invoices",
+                "1",
+                "payments",
+                "1",
+                "receipt"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Student Statement",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/statement?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "statement"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Student Statement PDF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/statement/pdf?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "statement",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Outstanding Balances",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/outstanding?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "outstanding"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Outstanding CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/outstanding/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "outstanding",
+                "export"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Collections Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/collections?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "collections"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Payments CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/collections/export?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "collections",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revenue Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/revenue?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "revenue"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Find Payment By Reference",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/payments?reference=SLIP-001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "reference",
+                  "value": "SLIP-001"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Send Payment Reminders",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/reminders/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "finance",
+                "reminders",
+                "run"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accounts And Sessions",
+      "item": [
+        {
+          "name": "Search Accounts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users?role=TEACHER&suspended=false&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "TEACHER"
+                },
+                {
+                  "key": "suspended",
+                  "value": "false"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Suspend Account",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "suspend"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Under review\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reactivate Account",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "reactivate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Account Sessions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "sessions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sign Account Out Everywhere",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "sessions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Sessions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "sessions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "End My Session",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "End My Other Sessions",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "sessions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reset A Password (Admin)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2/password-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2",
+                "password-reset"
+              ]
+            },
+            "description": "202. Voids the password, ends every session and emails a reset token. 409 for your own, a disabled or a suspended account."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit Log",
+      "item": [
+        {
+          "name": "Search Audit Log",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/audit-log?method=POST&from=2026-11-01&to=2026-11-30&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit-log"
+              ],
+              "query": [
+                {
+                  "key": "method",
+                  "value": "POST"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "School Settings",
+      "item": [
+        {
+          "name": "Get School Settings",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/school-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "school-settings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update School Settings",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/school-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "school-settings"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schoolName\": \"Riverside Demo School\",\n  \"address\": \"1 Example Road\",\n  \"phoneNumber\": \"000 000 000\",\n  \"email\": \"office@example.test\",\n  \"currency\": \"USD\",\n  \"documentFooter\": \"Demonstration document\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assignment Workflow",
+      "item": [
+        {
+          "name": "Create Draft Assignment",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectId\": 1,\n  \"teacherId\": 1,\n  \"title\": \"Essay\",\n  \"description\": \"500 words\",\n  \"dueDate\": \"2026-12-15\",\n  \"draft\": true,\n  \"maxScore\": 20\n}"
+            }
+          }
+        },
+        {
+          "name": "Publish Assignment",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "publish"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get My Submission",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "mine"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Submission",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Student Submissions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/submissions?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "submissions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Review Submission",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1",
+                "review"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 17,\n  \"feedback\": \"Clear argument\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Return For Resubmission",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1",
+                "return"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"Add your sources\",\n  \"resubmitBy\": \"2026-12-20\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Student Assignment Progress",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/students/1/assignments?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "students",
+                "1",
+                "assignments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "ADMIN, the student, or a linked parent."
+          }
+        },
+        {
+          "name": "Students Who Have Not Handed In (Admin / Teacher)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/missing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "missing"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Send Marks To Gradebook (Admin / Author)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/gradebook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "gradebook"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examType\": \"ASSIGNMENT\"\n}"
+            },
+            "description": "Creates or updates DRAFT grades; the normal approval steps still apply. Safe to repeat. Body is optional (examType, examDate)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assignment Files",
+      "item": [
+        {
+          "name": "List Assignment Files",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/attachments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "attachments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload Assignment File",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/attachments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "header": []
+          }
+        },
+        {
+          "name": "Download Assignment File",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/attachments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "attachments",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Assignment File",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/attachments/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "attachments",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload Submission File",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1/attachments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1",
+                "attachments"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "header": []
+          }
+        },
+        {
+          "name": "Download Submission File",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1/attachments/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1",
+                "attachments",
+                "2"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Submission File",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/1/submissions/1/attachments/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "1",
+                "submissions",
+                "1",
+                "attachments",
+                "2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notification Settings",
+      "item": [
+        {
+          "name": "List Unread Notifications",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread?page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "unread"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Count Unread Notifications",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "unread-count"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Notification Preferences",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notification-preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notification-preferences"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Notification Preferences",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/notification-preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notification-preferences"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferences\": [\n    {\n      \"category\": \"FINANCE\",\n      \"inApp\": true,\n      \"email\": false\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Search Email Deliveries",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/email-deliveries?status=FAILED&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "email-deliveries"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "FAILED"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Retry Email",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/email-deliveries/1/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "email-deliveries",
+                "1",
+                "retry"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Calendar And Dashboard",
+      "item": [
+        {
+          "name": "Get Calendar",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/calendar?from=2026-12-01&to=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Calendar With Lessons",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/calendar?from=2026-12-01&to=2026-12-07&types=LESSON,EXAM",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07"
+                },
+                {
+                  "key": "types",
+                  "value": "LESSON,EXAM"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get My Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CSV Import And Export",
+      "item": [
+        {
+          "name": "Download Student Template",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/students/template",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "students",
+                "template"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check Student File",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/students?dryRun=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "dryRun",
+                  "value": "true"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Import Students",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/students?dryRun=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "dryRun",
+                  "value": "false"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download Teacher Template",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/teachers/template",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "teachers",
+                "template"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check Teacher File",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/teachers?dryRun=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "teachers"
+              ],
+              "query": [
+                {
+                  "key": "dryRun",
+                  "value": "true"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Import Teachers",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/imports/teachers?dryRun=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "imports",
+                "teachers"
+              ],
+              "query": [
+                {
+                  "key": "dryRun",
+                  "value": "false"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Students",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/exports/students?status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exports",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Teachers",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/exports/teachers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exports",
+                "teachers"
               ]
             }
           }
@@ -3782,6 +7480,105 @@
               "path": [
                 "api",
                 "grades"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health And Metrics",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/liveness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "liveness"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health",
+                "readiness"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Metrics (administrator)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            }
+          }
+        },
+        {
+          "name": "One metric",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/http.server.requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "http.server.requests"
               ]
             }
           }

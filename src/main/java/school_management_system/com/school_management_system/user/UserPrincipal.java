@@ -17,12 +17,32 @@ public class UserPrincipal implements UserDetails {
 
     private final User user;
 
+    private final String sessionId;
+
     public UserPrincipal(User user) {
+        this(user, null);
+    }
+
+    public UserPrincipal(User user, String sessionId) {
         this.user = user;
+        this.sessionId = sessionId;
+    }
+
+    public UserPrincipal inSession(String id) {
+        return new UserPrincipal(user, id);
+    }
+
+    /** The sign-in this principal belongs to; null for tokens issued before sessions existed. */
+    public String getSessionId() {
+        return sessionId;
     }
 
     public Long getId() {
         return user.getId();
+    }
+
+    public int getTokenVersion() {
+        return user.getTokenVersion();
     }
 
     public Role getRole() {

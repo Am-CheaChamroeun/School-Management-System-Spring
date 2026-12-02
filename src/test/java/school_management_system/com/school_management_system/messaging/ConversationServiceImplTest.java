@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.messaging;
 
+import org.mockito.Spy;
+import java.time.Clock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +26,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.common.response.PageResponse;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
@@ -68,6 +71,9 @@ class ConversationServiceImplTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private ConversationServiceImpl conversationService;
@@ -129,6 +135,7 @@ class ConversationServiceImplTest {
         lenient().when(currentUserProvider.getPrincipal())
                 .thenReturn(new UserPrincipal(user(PARENT_USER_ID, Role.PARENT)));
         lenient().when(currentUserProvider.isParent()).thenReturn(true);
+        lenient().when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(5L));
     }
 
     private void loggedInAsTeacher(Long teacherId) {
@@ -136,6 +143,8 @@ class ConversationServiceImplTest {
                 .thenReturn(new UserPrincipal(user(TEACHER_USER_ID, Role.TEACHER)));
         lenient().when(currentUserProvider.isTeacher()).thenReturn(true);
         lenient().when(currentUserProvider.getOwnTeacherId()).thenReturn(teacherId);
+        // The guardian used by these tests is still linked to the child.
+        lenient().when(guardianRepository.existsByIdAndStudents_Id(8L, 5L)).thenReturn(true);
     }
 
     private StartConversationRequest startRequest(Long teacherId, Long guardianId) {
@@ -178,7 +187,7 @@ class ConversationServiceImplTest {
         when(studentRepository.findById(5L)).thenReturn(Optional.of(studentWithHomeroomTeacher(teacher(7L, 20L))));
         when(guardianRepository.findById(8L)).thenReturn(Optional.of(guardian()));
         when(teacherRepository.findById(9L)).thenReturn(Optional.of(subjectTeacher));
-        when(timetableRepository.existsByClassRoom_IdAndTeacher_Id(3L, 9L)).thenReturn(true);
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(9L), any())).thenReturn(true);
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -195,7 +204,7 @@ class ConversationServiceImplTest {
         when(studentRepository.findById(5L)).thenReturn(Optional.of(studentWithHomeroomTeacher(teacher(7L, 20L))));
         when(guardianRepository.findById(8L)).thenReturn(Optional.of(guardian()));
         when(teacherRepository.findById(99L)).thenReturn(Optional.of(teacher(99L, 22L)));
-        when(timetableRepository.existsByClassRoom_IdAndTeacher_Id(3L, 99L)).thenReturn(false);
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(99L), any())).thenReturn(false);
 
         assertThatThrownBy(() -> conversationService.start(startRequest(99L, null)))
                 .isInstanceOf(AccessDeniedException.class);
@@ -281,7 +290,7 @@ class ConversationServiceImplTest {
         Conversation conversation = conversation(teacher(7L, 20L));
         loggedInAsParent();
         when(currentUserProvider.getOwnGuardianId()).thenReturn(8L);
-        when(conversationRepository.findByGuardian_Id(eq(8L), any(Pageable.class)))
+        when(conversationRepository.findByGuardian_IdAndStudent_IdIn(eq(8L), eq(Set.of(5L)), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(conversation)));
         UnreadCount unread = new UnreadCount() {
             public Long getConversationId() {
@@ -315,5 +324,47 @@ class ConversationServiceImplTest {
         List<TeacherSummary> result = conversationService.getContacts(5L);
 
         assertThat(result).extracting(TeacherSummary::getId).containsExactly(7L, 9L);
+    }
+
+    @Test
+    void shouldHideConversationFromGuardianWhoIsNoLongerLinkedToTheChild() {
+        Conversation conversation = conversation(teacher(7L, TEACHER_USER_ID));
+        loggedInAsParent();
+        when(currentUserProvider.getOwnGuardianId()).thenReturn(8L);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of());
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(conversation));
+
+        assertThatThrownBy(() -> conversationService.getMessages(1L, 1, 10))
+                .isInstanceOf(ConversationNotFoundException.class);
+    }
+
+    @Test
+    void shouldHideConversationFromTeacherWhoNoLongerTeachesTheChild() {
+        Teacher former = teacher(7L, TEACHER_USER_ID);
+        Conversation conversation = conversation(former);
+        conversation.getStudent().getClassRoom().setHomeroomTeacher(teacher(9L, 21L));
+        loggedInAsTeacher(7L);
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(conversation));
+        when(timetableRepository.teachesClassOn(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq(7L), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> conversationService.getMessages(1L, 1, 10))
+                .isInstanceOf(ConversationNotFoundException.class);
+    }
+
+    @Test
+    void shouldRejectMessageToTeacherWhoNoLongerTeachesTheChild() {
+        Teacher former = teacher(7L, TEACHER_USER_ID);
+        Conversation conversation = conversation(former);
+        conversation.getStudent().getClassRoom().setHomeroomTeacher(teacher(9L, 21L));
+        loggedInAsParent();
+        when(currentUserProvider.getOwnGuardianId()).thenReturn(8L);
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(conversation));
+        SendMessageRequest request = new SendMessageRequest();
+        request.setBody("Hello");
+
+        assertThatThrownBy(() -> conversationService.sendMessage(1L, request))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("closed");
+        verify(messageRepository, never()).save(any(Message.class));
     }
 }

@@ -2,7 +2,9 @@ package school_management_system.com.school_management_system.invoice;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import lombok.Getter;
@@ -51,4 +54,62 @@ public class Invoice {
 
     @Enumerated(EnumType.STRING)
     private InvoiceStatus status;
+
+    // Kept in step with the payments table inside the same locked transaction.
+    private BigDecimal paidAmount = BigDecimal.ZERO;
+
+    // Sum of invoice_adjustments: charges add, discounts and credits subtract.
+    private BigDecimal adjustmentAmount = BigDecimal.ZERO;
+
+    // Rows that broke a rule before it existed; flagged by migration V47, never deleted.
+    private boolean legacyOverpaid;
+
+    private boolean legacyDuplicate;
+
+    private LocalDateTime cancelledAt;
+
+    private Long cancelledBy;
+
+    private String cancellationReason;
+
+    private LocalDateTime overdueNotifiedAt;
+
+    @Column(updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+
+    /** What the student owes in total after adjustments. */
+    public BigDecimal netAmount() {
+        return amount.add(adjustmentAmount);
+    }
+
+    /** What is still to be paid. Negative only on flagged historical overpayments. */
+    public BigDecimal balance() {
+        return netAmount().subtract(paidAmount);
+    }
+
+    /**
+     * The only place the status is derived from the money and the due date.
+     * A cancelled invoice stays cancelled.
+     */
+    public void recalculateStatus(LocalDate today) {
+        if (status == InvoiceStatus.CANCELLED) {
+            return;
+        }
+        if (balance().signum() <= 0) {
+            status = InvoiceStatus.PAID;
+        } else if (dueDate.isBefore(today)) {
+            status = InvoiceStatus.OVERDUE;
+        } else if (paidAmount.signum() > 0) {
+            status = InvoiceStatus.PARTIALLY_PAID;
+        } else {
+            status = InvoiceStatus.UNPAID;
+        }
+    }
 }

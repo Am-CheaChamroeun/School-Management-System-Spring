@@ -3,7 +3,9 @@ package school_management_system.com.school_management_system.notification;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.springframework.context.event.EventListener;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -44,8 +46,10 @@ public class AnnouncementNotificationListener {
         this.classRoomRepository = classRoomRepository;
     }
 
+    // After the commit, so nobody hears about an announcement that was rolled back.
     @Async
-    @EventListener
+    @TransactionalEventListener(fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onAnnouncementPublished(AnnouncementPublishedEvent event) {
         Set<Long> recipientIds = resolveRecipientIds(event);
         recipientIds.remove(event.authorUserId());

@@ -1,14 +1,18 @@
 package school_management_system.com.school_management_system.enrollment;
 
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
 import java.time.LocalDate;
+import java.util.List;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import school_management_system.com.school_management_system.common.response.PageResponse;
+import school_management_system.com.school_management_system.common.response.Paging;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.student.StudentNotFoundException;
@@ -31,26 +35,35 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final SubjectRepository subjectRepository;
     private final TermRepository termRepository;
     private final CurrentUserProvider currentUserProvider;
+    private final AcademicYearGuard academicYearGuard;
+    private final List<EnrollmentRecords> recordedAgainst;
 
     public EnrollmentServiceImpl(
             EnrollmentRepository enrollmentRepository,
             StudentRepository studentRepository,
             SubjectRepository subjectRepository,
             TermRepository termRepository,
-            CurrentUserProvider currentUserProvider) {
+            CurrentUserProvider currentUserProvider,
+            AcademicYearGuard academicYearGuard,
+            List<EnrollmentRecords> recordedAgainst) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.subjectRepository = subjectRepository;
         this.termRepository = termRepository;
         this.currentUserProvider = currentUserProvider;
+        this.academicYearGuard = academicYearGuard;
+        this.recordedAgainst = recordedAgainst;
     }
 
     @Override
+    @Transactional
     public EnrollmentResponse create(EnrollmentRequest request) {
         Enrollment enrollment = new Enrollment();
         enrollment.setStudent(findActiveStudent(request.getStudentId()));
         enrollment.setSubject(findSubject(request.getSubjectId()));
-        enrollment.setTerm(findTerm(request.getTermId()));
+        Term term = findTerm(request.getTermId());
+        academicYearGuard.assertOpen(term);
+        enrollment.setTerm(term);
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
 
@@ -59,6 +72,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
+    @Transactional
     public EnrollmentResponse selfEnroll(SelfEnrollmentRequest request) {
         Term currentTerm = termRepository.findByCurrentTrue()
                 .orElseThrow(NoCurrentTermException::new);
@@ -85,6 +99,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EnrollmentResponse getById(Long id) {
         Enrollment enrollment = enrollmentRepository.findById(id)
                 .orElseThrow(() -> new EnrollmentNotFoundException(id));
@@ -93,13 +108,16 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<EnrollmentResponse> getAll(int page, int size) {
-        Pageable pageable = PageRequest.of(page - 1, size);
+        Pageable pageable = Paging.of(page, size, Sort.by("id"));
         Page<Enrollment> enrollmentPage;
         if (currentUserProvider.isStudent()) {
             enrollmentPage = enrollmentRepository.findByStudentId(currentUserProvider.getOwnStudentId(), pageable);
         } else if (currentUserProvider.isParent()) {
             enrollmentPage = enrollmentRepository.findByStudent_IdIn(currentUserProvider.getOwnStudentIds(), pageable);
+        } else if (currentUserProvider.isTeacher()) {
+            enrollmentPage = enrollmentRepository.findByStudent_IdIn(currentUserProvider.getTeacherStudentIds(), pageable);
         } else {
             enrollmentPage = enrollmentRepository.findAll(pageable);
         }
@@ -108,22 +126,46 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
+    @Transactional
     public EnrollmentResponse update(Long id, EnrollmentRequest request) {
         Enrollment enrollment = enrollmentRepository.findById(id)
                 .orElseThrow(() -> new EnrollmentNotFoundException(id));
+        // Neither the term it is in nor the term it moves to may be closed.
+        academicYearGuard.assertOpen(enrollment.getTerm());
+        Term term = findTerm(request.getTermId());
+        academicYearGuard.assertOpen(term);
 
-        enrollment.setStudent(findStudent(request.getStudentId()));
-        enrollment.setSubject(findSubject(request.getSubjectId()));
-        enrollment.setTerm(findTerm(request.getTermId()));
+        Student student = findStudent(request.getStudentId());
+        Subject subject = findSubject(request.getSubjectId());
+        boolean subjectChanged = !subject.getId().equals(enrollment.getSubject().getId());
+        boolean moved = subjectChanged
+                || !student.getId().equals(enrollment.getStudent().getId())
+                || enrollment.getTerm() != null && !term.getId().equals(enrollment.getTerm().getId());
+        // Grades and attendance belong to this student, subject and term; moving them would rewrite records.
+        if (moved) {
+            for (EnrollmentRecords records : recordedAgainst) {
+                records.assertNone(id);
+            }
+        }
+
+        enrollment.setStudent(student);
+        enrollment.setSubject(subject);
+        enrollment.setTerm(term);
         enrollment.setEnrolledDate(request.getEnrolledDate());
         enrollment.setStatus(request.getStatus());
+        if (subjectChanged) {
+            enrollment.takeSubjectSnapshot();
+        }
 
         Enrollment saved = enrollmentRepository.save(enrollment);
         return toResponse(saved);
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
+        enrollmentRepository.findById(id)
+                .ifPresent(enrollment -> academicYearGuard.assertOpen(enrollment.getTerm()));
         enrollmentRepository.deleteById(id);
     }
 
@@ -135,6 +177,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         }
         if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
             throw new AccessDeniedException("Parents can only access their own children's enrollments");
+        }
+        if (currentUserProvider.isTeacher() && !currentUserProvider.getTeacherStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("Teachers can only access enrollments of students in their own classes");
         }
     }
 

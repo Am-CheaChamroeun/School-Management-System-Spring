@@ -32,8 +32,11 @@ Table students {
   phone_number varchar
   class_room_id bigint [ref: > class_rooms.id]
   user_id bigint [unique, ref: > users.id]
-  // ACTIVE or GRADUATED - set to GRADUATED (and class_room_id cleared) by the year-end rollover.
+  // ACTIVE, GRADUATED or WITHDRAWN. Every change is kept in student_status_history.
   status varchar [not null, default: 'ACTIVE']
+  // Issued by the database: STU-<year>-<sequence>.
+  student_number varchar(30) [not null, unique]
+  admission_date date
 }
 
 Table class_rooms {
@@ -69,6 +72,12 @@ Table enrollments {
   term_id bigint [ref: > terms.id]
   enrolled_date date [not null]
   status varchar [not null]
+  // The subject as it was when the student enrolled; transcripts and report cards
+  // read these, so editing a subject does not change old documents (V60).
+  subject_code varchar
+  subject_name varchar
+  credits int
+  snapshot_backfilled boolean [not null, default: false, note: 'true when copied by V60, not at enrollment']
 
   indexes {
     (student_id, subject_id, term_id) [unique]
@@ -86,6 +95,8 @@ Table terms {
   end_date date [not null]
   is_current boolean [not null, default: false]
   registration_open boolean [not null, default: false]
+  // At most one row may have is_current = true (partial unique index).
+  academic_year_id bigint [ref: > academic_years.id]
 }
 
 // A scheduled exam window within a term (e.g. "Final Exams Week"). Validated
@@ -107,6 +118,8 @@ Table attendances {
   enrollment_id bigint [not null, ref: > enrollments.id]
   attendance_date date [not null]
   status varchar [not null]
+  // Classroom the student was in on the day (kept for reports after rollover).
+  class_room_id bigint [ref: > class_rooms.id]
 
   indexes {
     (enrollment_id, attendance_date) [unique]
@@ -114,13 +127,23 @@ Table attendances {
 }
 
 // Grade hangs off Enrollment for the same reason Attendance does.
-// letter_grade is NOT stored here - it's computed in the Service layer from score.
+// letter_grade and grade_point are fixed when the grade is published.
 Table grades {
   id bigint [pk, increment]
   enrollment_id bigint [not null, ref: > enrollments.id]
   exam_type varchar [not null]
   score integer [not null]
   exam_date date [not null]
+  // Classroom the student was in when the grade was recorded (kept for reports after rollover).
+  class_room_id bigint [ref: > class_rooms.id]
+  // Unique (enrollment_id, exam_type, exam_date) unless flagged as a pre-existing duplicate.
+  legacy_duplicate boolean [not null, default: false]
+  // DRAFT, SUBMITTED, PUBLISHED or LOCKED. Students and parents see the last two.
+  status varchar(20) [not null, default: 'PUBLISHED']
+  published_at timestamp
+  published_by bigint [ref: > users.id]
+  letter_grade varchar(5)
+  grade_point decimal(3,2)
 }
 
 // Timetable: classroom/subject/teacher relations plus qualification and
@@ -135,17 +158,28 @@ Table timetables {
   class_room_id bigint [ref: > class_rooms.id]
   subject_id bigint [ref: > subjects.id]
   teacher_id bigint [ref: > teachers.id]
+  // No overlap per teacher, classroom or room (exclusion constraints), unless exempt.
+  // Slots only clash when their date ranges overlap too (V61).
+  conflict_exempt boolean [not null, default: false]
+  valid_from date // blank: since always
+  valid_to date // blank: no end; never before valid_from
 }
 
 // Auth: refresh tokens are NOT in this schema - they live in Redis, keyed by
 // token hash with a TTL (see auth.RedisRefreshTokenStore), not a DB table.
 Table users {
+  suspended_at timestamp
+  suspended_by bigint [ref: > users.id]
+  suspension_reason varchar(500)
   id bigint [pk, increment]
   email varchar [not null, unique]
   password_hash varchar [not null]
   role varchar [not null]
   enabled boolean [not null, default: true]
   created_at timestamp [not null]
+  // Raising token_version invalidates every access token issued before.
+  token_version integer [not null, default: 0]
+  password_changed_at timestamp
 }
 
 // Fee/Payment: an Invoice's status is derived from its Payments (sum of
@@ -161,6 +195,17 @@ Table invoices {
   amount decimal [not null]
   due_date date [not null]
   status varchar [not null]
+  // amount + adjustment_amount is what is owed; paid_amount is the sum of payments and reversals.
+  paid_amount decimal(10,2) [not null, default: 0]
+  adjustment_amount decimal(10,2) [not null, default: 0]
+  legacy_overpaid boolean [not null, default: false]
+  legacy_duplicate boolean [not null, default: false]
+  cancelled_at timestamp
+  cancelled_by bigint [ref: > users.id]
+  cancellation_reason varchar(500)
+  overdue_notified_at timestamp
+  created_at timestamp [not null]
+  // Unique (student_id, fee_structure_id) for non-cancelled, non-legacy generated invoices.
 }
 
 // gradeLevel (not a specific classroom) so one rule like "Grade 5 Term Fee"
@@ -182,6 +227,14 @@ Table payments {
   amount decimal [not null]
   paid_date date [not null]
   method varchar [not null]
+  // PAYMENT (positive) or REVERSAL (negative, linked to the payment it corrects). Rows are never deleted.
+  kind varchar(20) [not null, default: 'PAYMENT']
+  reversed_payment_id bigint [ref: > payments.id]
+  reason varchar(500)
+  reference varchar(100)
+  idempotency_key varchar(100) [unique]
+  recorded_by bigint [ref: > users.id]
+  created_at timestamp [not null]
 }
 
 // recipient_id is a plain FK to users.id (not a JPA relation on the entity) -
@@ -197,6 +250,9 @@ Table in_app_notifications {
 }
 
 Table assignments {
+  status varchar(20) [not null]
+  published_at timestamp
+  max_score decimal(6,2)
   id bigint [pk, increment]
   subject_id bigint [not null, ref: > subjects.id]
   teacher_id bigint [not null, ref: > teachers.id]
@@ -210,6 +266,13 @@ Table assignments {
 // feature. status (ON_TIME/LATE) is computed at submission time from
 // submitted_at vs. the assignment's due_date, not supplied by the client.
 Table submissions {
+  review_state varchar(20) [not null]
+  attempt integer [not null]
+  score decimal(6,2)
+  feedback varchar(2000)
+  reviewed_by bigint [ref: > users.id]
+  reviewed_at timestamp
+  resubmit_by date
   id bigint [pk, increment]
   assignment_id bigint [not null, ref: > assignments.id]
   student_id bigint [not null, ref: > students.id]
@@ -280,6 +343,8 @@ Table check_ins {
   check_in_ip_address varchar [not null]
   check_out_time timestamp
   check_out_ip_address varchar
+  // One open session per student or teacher, unless flagged as a pre-existing duplicate.
+  legacy_duplicate boolean [not null, default: false]
 }
 
 // Standalone, not linked to a term - a holiday (e.g. a national day) can fall
@@ -353,5 +418,458 @@ Table messages {
 
   indexes {
     (conversation_id, sent_at)
+  }
+}
+
+// Rows that broke a new rule when a migration ran; nothing is deleted, they are listed here.
+Table data_migration_notes {
+  id bigint [pk, increment]
+  migration varchar(20) [not null]
+  table_name varchar(63) [not null]
+  row_id bigint
+  note varchar(500) [not null]
+  created_at timestamp [not null]
+}
+
+// Charges (positive) and discounts, scholarships or credits (negative) on an invoice.
+Table invoice_adjustments {
+  id bigint [pk, increment]
+  invoice_id bigint [not null, ref: > invoices.id]
+  type varchar(20) [not null]
+  amount decimal(10,2) [not null]
+  reason varchar(500) [not null]
+  idempotency_key varchar(100) [unique]
+  created_by bigint [ref: > users.id]
+  created_at timestamp [not null]
+}
+
+// One year-end outcome per student per cycle, so a rollover cannot be applied twice.
+Table rollover_records {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  cycle varchar(100) [not null]
+  from_class_room_id bigint [ref: > class_rooms.id]
+  to_class_room_id bigint [ref: > class_rooms.id]
+  outcome varchar(20) [not null]
+  executed_by bigint [ref: > users.id]
+  executed_at timestamp [not null]
+
+  indexes {
+    (student_id, cycle) [unique]
+  }
+}
+
+// Notification emails waiting to be sent, retried with growing delays.
+Table email_outbox {
+  id bigint [pk, increment]
+  recipient varchar(255) [not null]
+  subject varchar(255) [not null]
+  body varchar(4000) [not null]
+  status varchar(20) [not null]
+  attempts integer [not null, default: 0]
+  next_attempt_at timestamp [not null]
+  last_error varchar(500)
+  created_at timestamp [not null]
+  sent_at timestamp
+}
+
+// ---------- Academic years, admissions and student history (V51) ----------
+
+// Year ranges cannot overlap and only one year is ACTIVE. A CLOSED year is read-only.
+Table academic_years {
+  id bigint [pk, increment]
+  name varchar(50) [not null, unique]
+  start_date date [not null]
+  end_date date [not null]
+  status varchar(20) [not null, default: 'PLANNED']
+  closed_at timestamp
+  closed_by bigint [ref: > users.id]
+}
+
+Table emergency_contacts {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  name varchar(150) [not null]
+  relationship varchar(50) [not null]
+  phone_number varchar(30) [not null]
+  alternate_phone_number varchar(30)
+  priority integer [not null, default: 1]
+  notes varchar(500)
+}
+
+Table student_status_history {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  from_status varchar(20)
+  to_status varchar(20) [not null]
+  effective_date date [not null]
+  reason varchar(500)
+  changed_by bigint [ref: > users.id]
+  changed_at timestamp [not null]
+}
+
+// Which classroom a student sat in and when. One open row per student.
+Table class_room_memberships {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  class_room_id bigint [not null, ref: > class_rooms.id]
+  start_date date [not null]
+  end_date date
+  start_reason varchar(500)
+  end_reason varchar(500)
+  // True for rows created by the migration: the real start date is unknown.
+  backfilled boolean [not null, default: false]
+  recorded_by bigint [ref: > users.id]
+  recorded_at timestamp [not null]
+}
+
+// Homeroom teachers over time. One open row per classroom.
+Table homeroom_assignments {
+  id bigint [pk, increment]
+  class_room_id bigint [not null, ref: > class_rooms.id]
+  teacher_id bigint [not null, ref: > teachers.id]
+  start_date date [not null]
+  end_date date
+  backfilled boolean [not null, default: false]
+  recorded_by bigint [ref: > users.id]
+  recorded_at timestamp [not null]
+}
+
+// One application in progress per email address.
+Table admission_applications {
+  id bigint [pk, increment]
+  academic_year_id bigint [ref: > academic_years.id]
+  first_name varchar(100) [not null]
+  last_name varchar(100) [not null]
+  email varchar(255) [not null]
+  date_of_birth date
+  phone_number varchar(30)
+  desired_grade_level integer [not null]
+  guardian_name varchar(150) [not null]
+  guardian_relationship varchar(50) [not null]
+  guardian_phone_number varchar(30) [not null]
+  notes varchar(1000)
+  status varchar(20) [not null]
+  review_note varchar(500)
+  reviewed_by bigint [ref: > users.id]
+  decided_at timestamp
+  student_id bigint [ref: > students.id]
+  created_at timestamp [not null]
+}
+
+// ---------- Scheduling (V52) ----------
+
+// A one-off cancellation, move or substitution, with a copy of the lesson as it was.
+Table timetable_exceptions {
+  id bigint [pk, increment]
+  timetable_id bigint [ref: > timetables.id]
+  lesson_date date [not null]
+  type varchar(20) [not null]
+  title varchar(255)
+  class_room_id bigint [ref: > class_rooms.id]
+  subject_id bigint [ref: > subjects.id]
+  original_teacher_id bigint [ref: > teachers.id]
+  original_start_time time [not null]
+  original_end_time time [not null]
+  new_date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  room varchar(255)
+  teacher_id bigint [ref: > teachers.id]
+  reason varchar(500) [not null]
+  created_by bigint [ref: > users.id]
+  created_at timestamp [not null]
+
+  indexes {
+    (timetable_id, lesson_date) [unique]
+  }
+}
+
+// Names are unique ignoring case and surrounding spaces.
+Table rooms {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+  capacity integer [not null]
+}
+
+// A classroom, room or invigilator cannot be in two sessions at once.
+Table exam_sessions {
+  id bigint [pk, increment]
+  exam_period_id bigint [not null, ref: > exam_periods.id]
+  subject_id bigint [not null, ref: > subjects.id]
+  class_room_id bigint [not null, ref: > class_rooms.id]
+  room_id bigint [not null, ref: > rooms.id]
+  invigilator_id bigint [ref: > teachers.id]
+  exam_date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+
+  indexes {
+    (exam_period_id, subject_id, class_room_id) [unique]
+  }
+}
+
+// ---------- Grading (V53) ----------
+
+// academic_year_id NULL is the default scale; a year may have one of its own.
+Table grading_scales {
+  id bigint [pk, increment]
+  academic_year_id bigint [unique, ref: > academic_years.id]
+  name varchar(100) [not null]
+}
+
+Table grade_bands {
+  id bigint [pk, increment]
+  grading_scale_id bigint [not null, ref: > grading_scales.id]
+  letter varchar(5) [not null]
+  min_score integer [not null]
+  grade_point decimal(3,2) [not null]
+
+  indexes {
+    (grading_scale_id, min_score) [unique]
+    (grading_scale_id, letter) [unique]
+  }
+}
+
+// subject_id NULL applies to every subject of the term without weights of its own.
+Table assessment_weights {
+  id bigint [pk, increment]
+  term_id bigint [not null, ref: > terms.id]
+  subject_id bigint [ref: > subjects.id]
+  exam_type varchar(20) [not null]
+  weight decimal(5,2) [not null]
+}
+
+// Every change to a grade. No foreign keys to grades, so it outlives a deleted draft.
+Table grade_history {
+  id bigint [pk, increment]
+  grade_id bigint [not null]
+  enrollment_id bigint [not null]
+  action varchar(20) [not null]
+  old_score integer
+  new_score integer
+  old_status varchar(20)
+  new_status varchar(20)
+  reason varchar(500)
+  changed_by bigint [ref: > users.id]
+  changed_at timestamp [not null]
+}
+
+// ---------- Attendance workflow (V54) ----------
+
+// Exactly one row.
+Table attendance_policy {
+  id integer [pk]
+  notify_on_absence boolean [not null]
+  absence_threshold integer
+  late_threshold integer
+  teacher_edit_window_days integer
+}
+
+// No foreign key to attendances, so history outlives a deleted record.
+Table attendance_history {
+  id bigint [pk, increment]
+  attendance_id bigint [not null]
+  enrollment_id bigint [not null]
+  action varchar(20) [not null]
+  old_date date
+  new_date date
+  old_status varchar(20)
+  new_status varchar(20)
+  reason varchar(500)
+  changed_by bigint [ref: > users.id]
+  changed_at timestamp [not null]
+}
+
+// One PENDING request per attendance record.
+Table attendance_corrections {
+  id bigint [pk, increment]
+  attendance_id bigint [ref: > attendances.id]
+  enrollment_id bigint [not null, ref: > enrollments.id]
+  attendance_date date [not null]
+  status_at_request varchar(20) [not null]
+  requested_status varchar(20) [not null]
+  reason varchar(500) [not null]
+  status varchar(20) [not null]
+  requested_by bigint [not null, ref: > users.id]
+  requested_by_role varchar(20) [not null]
+  created_at timestamp [not null]
+  reviewed_by bigint [ref: > users.id]
+  review_note varchar(500)
+  decided_at timestamp
+}
+
+// Alerts already sent.
+Table attendance_alerts {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  type varchar(30) [not null]
+  reference_key varchar(50) [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (student_id, type, reference_key) [unique]
+  }
+}
+
+// ---------- Scholarships, installments, reminders (V55) ----------
+
+Table scholarships {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  type varchar(20) [not null]
+  mode varchar(10) [not null]
+  value decimal(10,2) [not null]
+  active boolean [not null]
+}
+
+// One award that is not revoked per (student, scholarship).
+Table student_scholarships {
+  id bigint [pk, increment]
+  student_id bigint [not null, ref: > students.id]
+  scholarship_id bigint [not null, ref: > scholarships.id]
+  valid_from date [not null]
+  valid_to date
+  assigned_by bigint [ref: > users.id]
+  assigned_at timestamp [not null]
+  revoked_at timestamp
+  revoked_by bigint [ref: > users.id]
+  revoke_reason varchar(500)
+}
+
+// Rows with superseded_at belong to a replaced plan.
+Table installments {
+  id bigint [pk, increment]
+  invoice_id bigint [not null, ref: > invoices.id]
+  sequence integer [not null]
+  due_date date [not null]
+  amount decimal(10,2) [not null]
+  created_by bigint [ref: > users.id]
+  created_at timestamp [not null]
+  superseded_at timestamp
+}
+
+Table payment_reminders {
+  id bigint [pk, increment]
+  invoice_id bigint [not null, ref: > invoices.id]
+  due_date date [not null]
+  kind varchar(20) [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (invoice_id, due_date, kind) [unique]
+  }
+}
+
+// ---------- Accounts, audit, settings (V56) ----------
+
+// No foreign keys, so entries outlive what they mention.
+Table audit_log {
+  id bigint [pk, increment]
+  occurred_at timestamp [not null]
+  actor_user_id bigint
+  actor_role varchar(20)
+  method varchar(10) [not null]
+  route varchar(200) [not null]
+  path_parameters varchar(500)
+  status integer [not null]
+  client_address varchar(64)
+  request_id varchar(64)
+
+  indexes {
+    occurred_at
+    (actor_user_id, occurred_at)
+  }
+}
+
+// Exactly one row.
+Table school_settings {
+  id integer [pk]
+  school_name varchar(150) [not null]
+  address varchar(300)
+  phone_number varchar(30)
+  email varchar(150)
+  currency varchar(3) [not null]
+  document_footer varchar(300)
+}
+
+// ---------- Assignment workflow (V57) ----------
+
+Table submission_attempts {
+  id bigint [pk, increment]
+  submission_id bigint [not null, ref: > submissions.id]
+  attempt integer [not null]
+  content varchar(4000) [not null]
+  submitted_at timestamp [not null]
+  status varchar(20) [not null]
+  score decimal(6,2)
+  feedback varchar(2000)
+  reviewed_by bigint [ref: > users.id]
+  reviewed_at timestamp
+
+  indexes {
+    (submission_id, attempt) [unique]
+  }
+}
+
+// Exactly one of assignment_id and submission_id is set. Contents are on disk.
+Table attachments {
+  id bigint [pk, increment]
+  assignment_id bigint [ref: > assignments.id]
+  submission_id bigint [ref: > submissions.id]
+  attempt integer
+  original_name varchar(200) [not null]
+  content_type varchar(100) [not null]
+  size_bytes bigint [not null]
+  storage_key varchar(40) [not null, unique]
+  uploaded_by bigint [not null]
+  uploaded_at timestamp [not null]
+}
+
+// ---------- Notification preferences (V58) ----------
+
+Table notification_preferences {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  category varchar(20) [not null]
+  in_app boolean [not null]
+  email boolean [not null]
+
+  indexes {
+    (user_id, category) [unique]
+  }
+}
+
+// V59 adds single-column indexes on searched foreign keys; no tables or relationships change.
+
+// ---------- Assignment gradebook link and grade appeals (V62, V63) ----------
+
+// Which draft grade was made from which submission; one of each.
+Table assignment_grades {
+  id bigint [pk, increment]
+  submission_id bigint [not null, unique, ref: > submissions.id]
+  grade_id bigint [not null, unique, ref: > grades.id]
+  source_score decimal(8, 2) [not null]
+  synced_by bigint
+  synced_at timestamp [not null]
+}
+
+// grade_id has no foreign key: the appeal outlives a deleted draft grade.
+// A partial unique index allows one PENDING appeal per grade.
+Table grade_appeals {
+  id bigint [pk, increment]
+  grade_id bigint [not null]
+  student_id bigint [not null, ref: > students.id]
+  requested_by bigint [not null]
+  reason varchar(1000) [not null]
+  status varchar(20) [not null] // PENDING, ACCEPTED, REJECTED, WITHDRAWN
+  decision_note varchar(1000)
+  decided_by bigint
+  decided_at timestamp
+  created_at timestamp [not null]
+
+  indexes {
+    student_id
+    status
   }
 }

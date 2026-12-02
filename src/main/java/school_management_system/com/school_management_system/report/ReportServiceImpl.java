@@ -1,13 +1,25 @@
 package school_management_system.com.school_management_system.report;
 
+import school_management_system.com.school_management_system.settings.SchoolProfile;
+import school_management_system.com.school_management_system.grading.WeightPlan;
+import school_management_system.com.school_management_system.grading.ResultCalculator;
+import school_management_system.com.school_management_system.grading.AssessmentWeightRepository;
+import school_management_system.com.school_management_system.grade.ExamType;
+import java.util.Objects;
+import java.math.BigDecimal;
+import school_management_system.com.school_management_system.grade.GradeStatus;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.lowagie.text.Document;
@@ -22,13 +34,14 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 
 import school_management_system.com.school_management_system.attendance.AttendanceRepository;
-import school_management_system.com.school_management_system.attendance.AttendanceStatus;
 import school_management_system.com.school_management_system.classroom.ClassRoom;
 import school_management_system.com.school_management_system.classroom.ClassRoomNotFoundException;
 import school_management_system.com.school_management_system.classroom.ClassRoomRepository;
+import school_management_system.com.school_management_system.common.exception.ApiException;
 import school_management_system.com.school_management_system.common.security.CurrentUserProvider;
 import school_management_system.com.school_management_system.enrollment.Enrollment;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
 import school_management_system.com.school_management_system.grade.Grade;
 import school_management_system.com.school_management_system.grade.GradeRepository;
 import school_management_system.com.school_management_system.student.Student;
@@ -49,6 +62,8 @@ public class ReportServiceImpl implements ReportService {
     private final StudentRepository studentRepository;
     private final TermRepository termRepository;
     private final CurrentUserProvider currentUserProvider;
+    private final AssessmentWeightRepository weightRepository;
+    private final SchoolProfile schoolProfile;
 
     public ReportServiceImpl(
             ClassRoomRepository classRoomRepository,
@@ -57,7 +72,9 @@ public class ReportServiceImpl implements ReportService {
             AttendanceRepository attendanceRepository,
             StudentRepository studentRepository,
             TermRepository termRepository,
-            CurrentUserProvider currentUserProvider) {
+            CurrentUserProvider currentUserProvider,
+            AssessmentWeightRepository weightRepository,
+            SchoolProfile schoolProfile) {
         this.classRoomRepository = classRoomRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.gradeRepository = gradeRepository;
@@ -65,32 +82,32 @@ public class ReportServiceImpl implements ReportService {
         this.studentRepository = studentRepository;
         this.termRepository = termRepository;
         this.currentUserProvider = currentUserProvider;
+        this.weightRepository = weightRepository;
+        this.schoolProfile = schoolProfile;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ClassPerformanceResponse getClassPerformance(Long classRoomId) {
         ClassRoom classRoom = classRoomRepository.findById(classRoomId)
                 .orElseThrow(() -> new ClassRoomNotFoundException(classRoomId));
-
-        List<Enrollment> enrollments = enrollmentRepository.findByStudent_ClassRoom_Id(classRoomId);
-
-        Map<Long, Subject> subjectsById = new LinkedHashMap<>();
-        Map<Long, List<Long>> enrollmentIdsBySubjectId = new LinkedHashMap<>();
-        for (Enrollment enrollment : enrollments) {
-            Subject subject = enrollment.getSubject();
-            subjectsById.putIfAbsent(subject.getId(), subject);
-            enrollmentIdsBySubjectId.computeIfAbsent(subject.getId(), id -> new ArrayList<>()).add(enrollment.getId());
+        if (currentUserProvider.isTeacher() && !currentUserProvider.isHomeroomTeacherOf(classRoom)) {
+            throw new AccessDeniedException("Only the homeroom teacher can view this class's performance");
         }
 
-        List<Long> allEnrollmentIds = enrollments.stream().map(Enrollment::getId).toList();
-        Map<Long, List<Grade>> gradesByEnrollmentId = allEnrollmentIds.isEmpty()
-                ? Map.of()
-                : gradeRepository.findByEnrollment_IdIn(allEnrollmentIds).stream()
-                        .collect(Collectors.groupingBy(g -> g.getEnrollment().getId()));
-
-        List<SubjectAverageScore> subjectAverages = subjectsById.values().stream()
-                .map(subject -> buildSubjectAverage(subject, enrollmentIdsBySubjectId.get(subject.getId()), gradesByEnrollmentId))
-                .toList();
+        // Results come from the classroom recorded on each grade, not from who sits there today.
+        Map<Long, SubjectAverageScore> bySubjectId = new TreeMap<>();
+        for (SubjectScoreTotals totals : gradeRepository.summariseByClassRoom(classRoomId)) {
+            bySubjectId.put(totals.getSubjectId(), new SubjectAverageScore(totals.getSubjectId(),
+                    totals.getSubjectName(), round2(totals.getAverageScore()), totals.getGradeCount()));
+        }
+        // Subjects today's class is taking but has no grade in yet are listed as empty.
+        for (Enrollment enrollment : enrollmentRepository.findByStudent_ClassRoom_Id(classRoomId)) {
+            Subject subject = enrollment.getSubject();
+            bySubjectId.putIfAbsent(subject.getId(),
+                    new SubjectAverageScore(subject.getId(), subject.getName(), null, 0));
+        }
+        List<SubjectAverageScore> subjectAverages = List.copyOf(bySubjectId.values());
 
         ClassPerformanceResponse response = new ClassPerformanceResponse();
         response.setClassRoomId(classRoom.getId());
@@ -100,9 +117,15 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public AttendanceSummaryResponse getAttendanceSummary(LocalDate from, LocalDate to) {
-        List<ClassRoomAttendanceRate> rates = classRoomRepository.findAll().stream()
-                .map(classRoom -> buildAttendanceRate(classRoom, from, to))
+        if (from.isAfter(to)) {
+            throw ApiException.badRequest("from must not be after to");
+        }
+        Map<Long, ClassRoomAttendanceTotals> totalsById = attendanceRepository.summariseByClassRoom(from, to).stream()
+                .collect(Collectors.toMap(ClassRoomAttendanceTotals::getClassRoomId, totals -> totals));
+        List<ClassRoomAttendanceRate> rates = classRoomRepository.findAll(Sort.by("id")).stream()
+                .map(classRoom -> buildAttendanceRate(classRoom, totalsById.get(classRoom.getId())))
                 .toList();
 
         AttendanceSummaryResponse response = new AttendanceSummaryResponse();
@@ -113,13 +136,23 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public byte[] generateReportCard(Long studentId, Long termId) {
+        // Checked before the lookup, so a parent cannot probe which student ids exist.
+        if (currentUserProvider.isParent() && !currentUserProvider.getOwnStudentIds().contains(studentId)) {
+            throw new AccessDeniedException("You can only download your own children's report cards");
+        }
         Student student = findStudent(studentId);
+        // A report card covers every subject, so among teachers only the homeroom teacher may read it.
+        if (currentUserProvider.isTeacher() && !currentUserProvider.isHomeroomTeacherOf(student.getClassRoom())) {
+            throw new AccessDeniedException("Only the homeroom teacher can download this student's report card");
+        }
         Term term = findTerm(termId);
         return buildReportCardPdf(student, term);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public byte[] generateMyReportCard(Long termId) {
         Student student = findStudent(currentUserProvider.getOwnStudentId());
         Term term = findTerm(termId);
@@ -128,34 +161,44 @@ public class ReportServiceImpl implements ReportService {
 
     //   ========================= Private Helper Methods ========================
 
-    private record SubjectReportSection(Subject subject, List<Grade> grades, Double averageScore) {
+    private record SubjectReportSection(
+            String subjectName, List<Grade> grades, Double averageScore, boolean weighted, boolean dropped) {
     }
 
     private byte[] buildReportCardPdf(Student student, Term term) {
         List<Enrollment> enrollments = enrollmentRepository.findByStudent_IdAndTerm_Id(student.getId(), term.getId());
 
-        Map<Long, Subject> subjectsById = new LinkedHashMap<>();
-        Map<Long, List<Long>> enrollmentIdsBySubjectId = new LinkedHashMap<>();
+        Map<Long, List<Enrollment>> bySubjectId = new LinkedHashMap<>();
         for (Enrollment enrollment : enrollments) {
-            Subject subject = enrollment.getSubject();
-            subjectsById.putIfAbsent(subject.getId(), subject);
-            enrollmentIdsBySubjectId.computeIfAbsent(subject.getId(), id -> new ArrayList<>()).add(enrollment.getId());
+            bySubjectId.computeIfAbsent(enrollment.getSubject().getId(), id -> new ArrayList<>()).add(enrollment);
         }
 
         List<Long> allEnrollmentIds = enrollments.stream().map(Enrollment::getId).toList();
         Map<Long, List<Grade>> gradesByEnrollmentId = allEnrollmentIds.isEmpty()
                 ? Map.of()
-                : gradeRepository.findByEnrollment_IdIn(allEnrollmentIds).stream()
+                : gradeRepository
+                        .findByEnrollment_IdInAndStatusInOrderByExamDateAscIdAsc(allEnrollmentIds, GradeStatus.VISIBLE)
+                        .stream()
+                        .filter(g -> !g.isLegacyDuplicate())
                         .collect(Collectors.groupingBy(g -> g.getEnrollment().getId()));
 
-        List<SubjectReportSection> sections = subjectsById.values().stream()
-                .map(subject -> {
-                    List<Grade> grades = enrollmentIdsBySubjectId.get(subject.getId()).stream()
-                            .flatMap(id -> gradesByEnrollmentId.getOrDefault(id, List.of()).stream())
+        WeightPlan weights = new WeightPlan(weightRepository.findByTermIdIn(List.of(term.getId())));
+        List<SubjectReportSection> sections = bySubjectId.entrySet().stream()
+                .map(entry -> {
+                    List<Enrollment> ofSubject = entry.getValue();
+                    List<Grade> grades = ofSubject.stream()
+                            .flatMap(e -> gradesByEnrollmentId.getOrDefault(e.getId(), List.of()).stream())
                             .toList();
-                    Double average = grades.isEmpty() ? null : round2(grades.stream().mapToInt(Grade::getScore).average().orElse(0));
-                    return new SubjectReportSection(subject, grades, average);
+                    Map<ExamType, BigDecimal> subjectWeights = weights.weightsFor(term.getId(), entry.getKey());
+                    BigDecimal result = ResultCalculator.subjectResult(grades.stream()
+                            .map(g -> new ResultCalculator.Score(g.getExamType(), g.getScore()))
+                            .toList(), subjectWeights).score();
+                    boolean dropped = ofSubject.stream().allMatch(e -> e.getStatus() == EnrollmentStatus.DROPPED);
+                    return new SubjectReportSection(ofSubject.get(0).recordedSubjectName(), grades,
+                            result == null ? null : result.doubleValue(), !subjectWeights.isEmpty(), dropped);
                 })
+                // As on the transcript: a dropped subject appears only if it has results.
+                .filter(section -> !section.dropped() || !section.grades().isEmpty())
                 .toList();
 
         return renderReportCardPdf(student, term, sections);
@@ -173,6 +216,7 @@ public class ReportServiceImpl implements ReportService {
             Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 12);
             Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12);
 
+            schoolProfile.addLetterhead(document);
             document.add(new Paragraph("Report Card", titleFont));
             document.add(new Paragraph(" "));
             document.add(new Paragraph("Student: " + student.getFirstName() + " " + student.getLastName(), normalFont));
@@ -193,7 +237,7 @@ public class ReportServiceImpl implements ReportService {
 
                 for (SubjectReportSection section : sections) {
                     for (Grade grade : section.grades()) {
-                        gradesTable.addCell(section.subject().getName());
+                        gradesTable.addCell(section.subjectName());
                         gradesTable.addCell(grade.getExamType().toString());
                         gradesTable.addCell(String.valueOf(grade.getScore()));
                         gradesTable.addCell(grade.getExamDate().toString());
@@ -208,16 +252,24 @@ public class ReportServiceImpl implements ReportService {
                 addHeaderCell(averagesTable, "Subject");
                 addHeaderCell(averagesTable, "Average Score");
                 for (SubjectReportSection section : sections) {
-                    averagesTable.addCell(section.subject().getName());
+                    averagesTable.addCell(section.subjectName());
                     averagesTable.addCell(section.averageScore() == null ? "-" : String.valueOf(section.averageScore()));
                 }
                 document.add(averagesTable);
                 document.add(new Paragraph(" "));
 
-                double overallAverage = round2(allGrades.stream().mapToInt(Grade::getScore).average().orElse(0));
+                // With weights in play, averaging raw scores would contradict the subject results.
+                // A dropped subject is listed but, as in the GPA, does not count.
+                List<SubjectReportSection> counted = sections.stream().filter(s -> !s.dropped()).toList();
+                double overallAverage = round2(counted.stream().anyMatch(SubjectReportSection::weighted)
+                        ? counted.stream().map(SubjectReportSection::averageScore).filter(Objects::nonNull)
+                                .mapToDouble(Double::doubleValue).average().orElse(0)
+                        : counted.stream().flatMap(s -> s.grades().stream())
+                                .mapToInt(Grade::getScore).average().orElse(0));
                 document.add(new Paragraph("Overall Average: " + overallAverage, boldFont));
             }
 
+            schoolProfile.addFooter(document);
             document.close();
         } catch (DocumentException e) {
             throw new ReportCardGenerationException(e);
@@ -244,29 +296,13 @@ public class ReportServiceImpl implements ReportService {
                 .orElseThrow(() -> new TermNotFoundException(termId));
     }
 
-    private SubjectAverageScore buildSubjectAverage(
-            Subject subject, List<Long> enrollmentIds, Map<Long, List<Grade>> gradesByEnrollmentId) {
-        List<Grade> subjectGrades = enrollmentIds.stream()
-                .flatMap(id -> gradesByEnrollmentId.getOrDefault(id, List.of()).stream())
-                .toList();
-
-        Double averageScore = subjectGrades.isEmpty()
-                ? null
-                : Math.round(subjectGrades.stream().mapToInt(Grade::getScore).average().orElse(0) * 100.0) / 100.0;
-
-        return new SubjectAverageScore(subject.getId(), subject.getName(), averageScore, subjectGrades.size());
-    }
-
-    private ClassRoomAttendanceRate buildAttendanceRate(ClassRoom classRoom, LocalDate from, LocalDate to) {
-        long total = attendanceRepository.countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetween(
-                classRoom.getId(), from, to);
-
-        Double rate = null;
-        if (total > 0) {
-            long present = attendanceRepository.countByEnrollment_Student_ClassRoom_IdAndAttendanceDateBetweenAndStatus(
-                    classRoom.getId(), from, to, AttendanceStatus.PRESENT);
-            rate = Math.round((present * 10000.0 / total)) / 100.0;
+    private ClassRoomAttendanceRate buildAttendanceRate(ClassRoom classRoom, ClassRoomAttendanceTotals totals) {
+        if (totals == null || totals.getTotal() == 0) {
+            return new ClassRoomAttendanceRate(classRoom.getId(), classRoom.getName(), null, 0, 0, 0, 0, 0);
         }
-        return new ClassRoomAttendanceRate(classRoom.getId(), classRoom.getName(), rate);
+        double rate = Math.round(totals.getPresent() * 10000.0 / totals.getTotal()) / 100.0;
+        long absent = totals.getTotal() - totals.getPresent() - totals.getLate() - totals.getExcused();
+        return new ClassRoomAttendanceRate(classRoom.getId(), classRoom.getName(), rate, totals.getTotal(),
+                totals.getPresent(), totals.getLate(), totals.getExcused(), absent);
     }
 }

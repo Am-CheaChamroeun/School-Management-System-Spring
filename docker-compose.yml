@@ -8,7 +8,8 @@ services:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      # Bound to this machine only: nothing else on the network can reach the database.
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +23,7 @@ services:
     container_name: school-management-system-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -42,9 +43,49 @@ services:
       # eats a flat 5s delay for no reason.
       MP_SMTP_DISABLE_RDNS: "1"
     ports:
-      - "${MAIL_SMTP_PORT:-1025}:1025"
-      - "${MAIL_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAIL_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
+
+  # The application itself. Not started by a plain "docker compose up":
+  #   docker compose --profile app up --build
+  app:
+    profiles: [app]
+    build: .
+    container_name: school-management-system-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      # Mail goes to Mailpit, which keeps it on this machine.
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_SMTP_AUTH: "false"
+      MAIL_STARTTLS: "false"
+      # Set these in .env. The application refuses to start without JWT_SECRET.
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      PUBLIC_API_DOCS: ${PUBLIC_API_DOCS:-false}
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-Asia/Phnom_Penh}
+      GRADES_INITIAL_STATUS: ${GRADES_INITIAL_STATUS:-PUBLISHED}
+      FINANCE_REMINDER_DAYS_BEFORE: ${FINANCE_REMINDER_DAYS_BEFORE:-3}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
+      FILES_ORPHAN_CLEANUP: ${FILES_ORPHAN_CLEANUP:-false}
+      FILES_MAX_SIZE: ${FILES_MAX_SIZE:-5MB}
+      FILES_MAX_REQUEST_SIZE: ${FILES_MAX_REQUEST_SIZE:-6MB}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      - uploads:/data/uploads
 
 volumes:
   pgdata:
   redisdata:
+  uploads:

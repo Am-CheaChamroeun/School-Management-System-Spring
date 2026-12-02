@@ -12,4 +12,5 @@ public class TermResponse {
     private LocalDate endDate;
     private boolean current;
     private boolean registrationOpen;
+    private Long academicYearId;
 }

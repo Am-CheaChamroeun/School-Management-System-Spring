@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.feestructure;
 
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 import jakarta.validation.constraints.DecimalMin;
@@ -17,6 +18,7 @@ public class FeeStructureRequest {
     private Long termId;
 
     @NotBlank(message = "description is required")
+    @Size(max = 255, message = "description must be at most 255 characters")
     private String description;
 
     @NotNull(message = "amount is required")

@@ -13,5 +13,8 @@ public interface PasswordResetTokenStore {
 
     Optional<Long> findUserId(String tokenHash);
 
+    /** Reads and deletes atomically: a reset token works exactly once. */
+    Optional<Long> consume(String tokenHash);
+
     void invalidate(String tokenHash);
 }

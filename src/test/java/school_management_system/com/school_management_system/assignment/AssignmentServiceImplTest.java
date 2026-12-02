@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.assignment;
 
+import org.springframework.data.domain.Sort;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,9 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -50,8 +51,23 @@ class AssignmentServiceImplTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
-    @InjectMocks
+    @Mock
+    private SubmissionRepository submissionRepository;
+
+    @Mock
+    private AssignmentPublisher publisher;
+
+    @Mock
+    private AttachmentStore attachmentStore;
+
     private AssignmentServiceImpl assignmentService;
+
+    @BeforeEach
+    void createService() {
+        assignmentService = new AssignmentServiceImpl(assignmentRepository, subjectRepository, teacherRepository,
+                currentUserProvider, new AssignmentAccess(currentUserProvider, enrollmentRepository),
+                submissionRepository, publisher, attachmentStore);
+    }
 
     private Subject buildSubject() {
         Subject subject = new Subject();
@@ -159,12 +175,12 @@ class AssignmentServiceImplTest {
         assignment.setTitle("Homework 1");
         assignment.setDueDate(LocalDate.of(2026, 10, 30));
 
-        Page<Assignment> page = new PageImpl<>(List.of(assignment), PageRequest.of(0, 10), 1);
+        Page<Assignment> page = new PageImpl<>(List.of(assignment), PageRequest.of(0, 10, Sort.by("id")), 1);
 
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
         when(enrollmentRepository.findByStudent_IdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(List.of(enrollment));
-        when(assignmentRepository.findBySubject_IdIn(eq(Set.of(10L)), any(PageRequest.class))).thenReturn(page);
+        when(assignmentRepository.findBySubject_IdInAndStatus(eq(Set.of(10L)), eq(AssignmentStatus.PUBLISHED), any(PageRequest.class))).thenReturn(page);
 
         PageResponse<AssignmentResponse> result = assignmentService.getAll(1, 10);
 
@@ -180,7 +196,7 @@ class AssignmentServiceImplTest {
         PageResponse<AssignmentResponse> result = assignmentService.getAll(1, 10);
 
         assertThat(result.getData()).isEmpty();
-        verify(assignmentRepository, never()).findBySubject_IdIn(any(), any());
+        verify(assignmentRepository, never()).findBySubject_IdInAndStatus(any(), any(), any());
     }
 
     @Test
@@ -192,8 +208,8 @@ class AssignmentServiceImplTest {
         assignment.setTitle("Homework 1");
         assignment.setDueDate(LocalDate.of(2026, 10, 30));
 
-        Page<Assignment> page = new PageImpl<>(List.of(assignment), PageRequest.of(0, 10), 1);
-        when(assignmentRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Assignment> page = new PageImpl<>(List.of(assignment), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(assignmentRepository.findAll(PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
         PageResponse<AssignmentResponse> result = assignmentService.getAll(1, 10);
 
@@ -205,5 +221,52 @@ class AssignmentServiceImplTest {
         assignmentService.delete(1L);
 
         verify(assignmentRepository).deleteById(1L);
+    }
+
+    // ---- Audit C3: the stored owner decides who may edit ----
+
+    @Test
+    void shouldNotLetATeacherTakeOverAnotherTeachersAssignment() {
+        Subject subject = buildSubject();
+        Assignment assignment = new Assignment();
+        assignment.setId(1L);
+        assignment.setSubject(subject);
+        assignment.setTeacher(buildTeacher(Set.of(subject)));
+        assignment.setTitle("Original");
+
+        AssignmentRequest request = new AssignmentRequest();
+        request.setSubjectId(10L);
+        request.setTeacherId(99L); // the attacker names themselves
+        request.setTitle("Hijacked");
+        request.setDueDate(LocalDate.of(2026, 10, 30));
+
+        when(assignmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(assignment));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.getOwnTeacherId()).thenReturn(99L);
+
+        assertThatThrownBy(() -> assignmentService.update(1L, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        assertThat(assignment.getTitle()).isEqualTo("Original");
+        assertThat(assignment.getTeacher().getId()).isEqualTo(20L);
+        verify(assignmentRepository, never()).save(any(Assignment.class));
+    }
+
+    @Test
+    void shouldHideAssignmentsOfSubjectsAParentsChildrenAreNotEnrolledIn() {
+        Assignment assignment = new Assignment();
+        assignment.setId(1L);
+        assignment.setSubject(buildSubject());
+        assignment.setTeacher(buildTeacher(Set.of()));
+
+        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(currentUserProvider.isParent()).thenReturn(true);
+        when(currentUserProvider.getOwnStudentIds()).thenReturn(Set.of(1L));
+        when(enrollmentRepository.findByStudent_IdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> assignmentService.getById(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        assertThat(assignmentService.getAll(1, 10).getData()).isEmpty();
+        verify(assignmentRepository, never()).findAll(any(org.springframework.data.domain.Pageable.class));
     }
 }

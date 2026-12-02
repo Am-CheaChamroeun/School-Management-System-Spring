@@ -26,7 +26,7 @@ import school_management_system.com.school_management_system.user.User;
 class GradeNotificationListenerTest {
 
     @Mock
-    private EmailService emailService;
+    private EmailOutbox emailOutbox;
 
     @Mock
     private NotificationService notificationService;
@@ -34,11 +34,14 @@ class GradeNotificationListenerTest {
     @Mock
     private GuardianRepository guardianRepository;
 
+    @Mock
+    private NotificationMutes mutes;
+
     @InjectMocks
     private GradeNotificationListener listener;
 
     @Test
-    void shouldSendEmailWithGradeDetailsWhenGradePosted() {
+    void shouldQueueEmailWithGradeDetailsWhenGradePosted() {
         GradePostedEvent event = new GradePostedEvent(
                 1L,
                 "olivia.harris@student.school.edu",
@@ -57,7 +60,7 @@ class GradeNotificationListenerTest {
         ArgumentCaptor<String> toCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> subjectCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
-        verify(emailService).send(toCaptor.capture(), subjectCaptor.capture(), bodyCaptor.capture());
+        verify(emailOutbox).enqueue(toCaptor.capture(), subjectCaptor.capture(), bodyCaptor.capture());
 
         assertThat(toCaptor.getValue()).isEqualTo("olivia.harris@student.school.edu");
         assertThat(subjectCaptor.getValue()).contains("Mathematics");
@@ -122,5 +125,19 @@ class GradeNotificationListenerTest {
                 org.mockito.ArgumentMatchers.eq(NotificationType.GRADE_POSTED),
                 anyString());
         verify(notificationService, org.mockito.Mockito.times(2)).notify(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), anyString());
+    }
+
+    @Test
+    void shouldSayThatAGradeWasChangedWhenItIsAnUpdate() {
+        GradePostedEvent event = new GradePostedEvent(1L, "olivia@test.invalid", "Olivia", 7L, "Mathematics",
+                ExamType.MIDTERM, 70, "C", LocalDate.of(2026, 10, 1), true);
+        when(guardianRepository.findByStudents_Id(1L)).thenReturn(List.of());
+
+        listener.onGradePosted(event);
+
+        ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailOutbox).enqueue(org.mockito.ArgumentMatchers.eq("olivia@test.invalid"),
+                org.mockito.ArgumentMatchers.startsWith("Grade updated"), bodyCaptor.capture());
+        assertThat(bodyCaptor.getValue()).contains("has been changed").contains("70").doesNotContain("A new");
     }
 }

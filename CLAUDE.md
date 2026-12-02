@@ -4,7 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-This is a freshly-generated Spring Boot skeleton (Spring Initializr) for a "school management system." There is no business logic yet — only the generated application entry point, an empty `application.properties`, and the default placeholder test. When implementing features, you are establishing the architecture from scratch; there are no existing patterns (controllers, entities, services, repositories) to conform to yet, so ask the user about their intended structure/stack (e.g. web layer, persistence, security) before assuming one.
+A working Spring Boot backend for a single school (accounts, students, teachers, guardians, terms, enrollment, timetables, attendance, grades, assignments, communication, fees). `SUMMARY.md` is the source of truth for what exists and `docs/AUDIT.md` tracks known findings; read both before changing behaviour. Follow the patterns already in the code.
+
+## Session workflow (Cowork and any other AI assistant)
+
+Follow this to avoid re-reading the whole repository.
+
+1. Read `SUMMARY.md` for implementation status. It is long: list its headings (`grep -n "^## " SUMMARY.md`) and read only the sections the task needs.
+2. Read `docs/AUDIT.md`, section 6, for unresolved findings.
+3. Before any broad search, query the code graph:
+   ```bash
+   bash scripts/graph.sh query "overdue invoices" --budget 800
+   bash scripts/graph.sh affected "InvoiceRepository" --depth 1   # who depends on it
+   bash scripts/graph.sh explain "PaymentServiceImpl.java"        # one file's connections
+   bash scripts/graph.sh path "<node id>" "<node id>" --undirected
+   ```
+4. Use the results to pick the source files that matter.
+5. Open and read those files before changing anything. **The source code is the truth.** The graph can be stale, and edges marked `INFERRED` are guesses. If a query finds nothing, search the source normally.
+6. Make the change and verify it with tests.
+7. Update `SUMMARY.md` and `docs/AUDIT.md`.
+8. After meaningful source changes run `bash scripts/graph.sh refresh` (add `--force` after deleting or moving code).
+
+Rules for the graph:
+
+- Never load `graphify-out/graph.json`, `graph.html` or the Obsidian notes into context in bulk. Use the commands above with a small `--budget`.
+- If `graphify-out/graph.json` is missing, run `bash scripts/graph.sh build` (about half a minute).
+- Keep it code-only and local. Do not run `graphify extract` without `--code-only`, `graphify label`, `graphify add`, or any `graphify ... install` / `hook install` command.
+- In Cowork, run the script where the project folder is available as a shell (the device shell). A new session installs Graphify by itself, which needs network access to PyPI and may need it to download Python. If that fails, say so and work from the source.
+- If Cowork reports `Operation not permitted` while refreshing, old generated files could not be deleted. Ask for delete permission only if stale files are a problem.
+- A class name that also has a constructor is ambiguous to `explain` and `path`: use the file name, or the full node id the command prints.
 
 ## This is a learning project
 
@@ -37,16 +65,17 @@ docker compose down              # stop Postgres
 
 - Java 17 (compile target; builds fine on newer JDKs, e.g. 26 — Lombok is registered explicitly as an annotation processor in `pom.xml` because JDK 23+ stopped running classpath processors automatically)
 - Spring Boot 4.1.1 (via `spring-boot-starter-parent`)
-- Dependencies currently declared: `spring-boot-starter` (core), `spring-boot-starter-data-jpa`, `postgresql` (JDBC driver, runtime scope), and `spring-boot-starter-test` (test scope) — no web (`spring-boot-starter-web`) or security starter has been added yet.
+- Web MVC, Spring Security (stateless JWT), Spring Data JPA, Flyway, PostgreSQL, Redis, Bean Validation, Mail, springdoc, OpenPDF, Lombok; JUnit, Mockito and Testcontainers for tests. `pom.xml` is the authority.
 - Build tool: Maven (wrapper committed at `./mvnw` / `./mvnw.cmd`)
 
 ## Code structure
 
-- Base package: `school_management_system.com.school_management_system`
+- Base package: `school_management_system.com.school_management_system`, one package per feature (controller, service interface and implementation, entity, repository, DTOs, exceptions); shared code in `common`
   - Main source: `src/main/java/school_management_system/com/school_management_system/`
-  - Test source: `src/test/java/school_management_system/com/school_management_system/`
+  - Test source: `src/test/java/school_management_system/com/school_management_system/` (whole-application tests at the top level, helpers in `support`)
   - Application entry point: `SchoolManagementSystemApplication.java`
-- Configuration: `src/main/resources/application.properties` (currently only sets `spring.application.name`)
+- Configuration: `application.properties`, `application-prod.properties`, and the ignored `application-local.properties`
+- Database changes: add a new Flyway migration; never edit an applied one
 
 ## Database schema diagram
 

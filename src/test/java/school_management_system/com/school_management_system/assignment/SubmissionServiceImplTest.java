@@ -1,5 +1,7 @@
 package school_management_system.com.school_management_system.assignment;
 
+import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
+import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,13 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -37,8 +40,21 @@ class SubmissionServiceImplTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
-    @InjectMocks
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    private SubmissionAttemptRepository attemptRepository;
+
     private SubmissionServiceImpl submissionService;
+
+    @BeforeEach
+    void createService() {
+        submissionService = new SubmissionServiceImpl(submissionRepository, assignmentRepository,
+                studentRepository, currentUserProvider, enrollmentRepository,
+                new AssignmentAccess(currentUserProvider, enrollmentRepository), attemptRepository,
+                new SubmissionResponses(), Clock.systemDefaultZone());
+    }
 
     private Assignment buildAssignment(Long id, LocalDate dueDate) {
         Subject subject = new Subject();
@@ -66,7 +82,9 @@ class SubmissionServiceImplTest {
 
         when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
         when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
-        when(submissionRepository.existsByAssignment_IdAndStudent_Id(1L, 5L)).thenReturn(false);
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndStatus(5L, 10L, EnrollmentStatus.ACTIVE))
+                .thenReturn(true);
+        when(submissionRepository.findForUpdate(1L, 5L)).thenReturn(Optional.empty());
         when(studentRepository.findById(5L)).thenReturn(Optional.of(student));
         when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -89,7 +107,9 @@ class SubmissionServiceImplTest {
 
         when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
         when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
-        when(submissionRepository.existsByAssignment_IdAndStudent_Id(1L, 5L)).thenReturn(false);
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndStatus(5L, 10L, EnrollmentStatus.ACTIVE))
+                .thenReturn(true);
+        when(submissionRepository.findForUpdate(1L, 5L)).thenReturn(Optional.empty());
         when(studentRepository.findById(5L)).thenReturn(Optional.of(student));
         when(submissionRepository.save(any(Submission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -107,7 +127,9 @@ class SubmissionServiceImplTest {
 
         when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
         when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
-        when(submissionRepository.existsByAssignment_IdAndStudent_Id(1L, 5L)).thenReturn(true);
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndStatus(5L, 10L, EnrollmentStatus.ACTIVE))
+                .thenReturn(true);
+        when(submissionRepository.findForUpdate(1L, 5L)).thenReturn(Optional.of(new Submission()));
 
         assertThatThrownBy(() -> submissionService.submit(1L, request))
                 .isInstanceOf(AlreadySubmittedException.class);
@@ -146,6 +168,7 @@ class SubmissionServiceImplTest {
         when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
         when(currentUserProvider.isTeacher()).thenReturn(true);
         when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(currentUserProvider.teacherAssignedTo(10L, null)).thenReturn(true);
         when(submissionRepository.findByAssignment_Id(1L)).thenReturn(List.of(submission));
 
         List<SubmissionResponse> result = submissionService.getForAssignment(1L);
@@ -164,5 +187,23 @@ class SubmissionServiceImplTest {
 
         assertThatThrownBy(() -> submissionService.getForAssignment(1L))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
+    // ---- Audit H2 ----
+
+    @Test
+    void shouldRejectSubmissionFromAStudentNotEnrolledInTheSubject() {
+        Assignment assignment = buildAssignment(1L, LocalDate.now().plusDays(1));
+        SubmissionRequest request = new SubmissionRequest();
+        request.setContent("My answer");
+
+        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(assignment));
+        when(currentUserProvider.getOwnStudentId()).thenReturn(5L);
+        when(enrollmentRepository.existsByStudent_IdAndSubject_IdAndStatus(5L, 10L, EnrollmentStatus.ACTIVE))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> submissionService.submit(1L, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(submissionRepository, never()).save(any(Submission.class));
     }
 }

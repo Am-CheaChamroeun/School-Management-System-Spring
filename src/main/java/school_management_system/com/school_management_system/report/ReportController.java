@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.report;
 
+import io.swagger.v3.oas.annotations.Operation;
 import java.time.LocalDate;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,11 +18,13 @@ public class ReportController {
         this.reportService = reportService;
     }
 
+    @Operation(summary = "Average score and count per subject")
     @GetMapping("/class-performance")
     public ClassPerformanceResponse getClassPerformance(@RequestParam Long classroomId) {
         return reportService.getClassPerformance(classroomId);
     }
 
+    @Operation(summary = "Attendance counts and rate per classroom (only PRESENT counts)")
     @GetMapping("/attendance-summary")
     public AttendanceSummaryResponse getAttendanceSummary(
             @RequestParam LocalDate from,

@@ -16,6 +16,10 @@ public interface AssignmentService {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     AssignmentResponse update(Long id, AssignmentRequest request);
 
+    /** Makes a draft visible to students and tells them. */
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    AssignmentResponse publish(Long id);
+
     @PreAuthorize("hasRole('ADMIN')")
     void delete(Long id);
 }

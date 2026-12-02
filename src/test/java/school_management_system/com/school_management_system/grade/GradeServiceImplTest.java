@@ -1,13 +1,19 @@
 package school_management_system.com.school_management_system.grade;
 
+import school_management_system.com.school_management_system.notification.NotificationService;
+import school_management_system.com.school_management_system.academicyear.AcademicYearGuard;
+import org.springframework.data.domain.Sort;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +24,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -30,6 +37,8 @@ import school_management_system.com.school_management_system.enrollment.Enrollme
 import school_management_system.com.school_management_system.enrollment.EnrollmentNotFoundException;
 import school_management_system.com.school_management_system.enrollment.EnrollmentRepository;
 import school_management_system.com.school_management_system.enrollment.EnrollmentStatus;
+import school_management_system.com.school_management_system.grading.GradingScaleRepository;
+import school_management_system.com.school_management_system.grading.GradingScales;
 import school_management_system.com.school_management_system.student.Student;
 import school_management_system.com.school_management_system.subject.Subject;
 
@@ -47,6 +56,20 @@ class GradeServiceImplTest {
 
     @Mock
     private CurrentUserProvider currentUserProvider;
+
+    @Mock
+    private AcademicYearGuard academicYearGuard;
+
+    @Spy
+    private GradeMarker gradeMarker = new GradeMarker(new GradingScales(mock(GradingScaleRepository.class)));
+
+    @Spy
+    private GradeWorkflow workflow = new GradeWorkflow(GradeStatus.PUBLISHED, mock(GradeHistoryRepository.class),
+            mock(CurrentUserProvider.class), Clock.systemUTC(),
+            mock(NotificationService.class));
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
 
     @InjectMocks
     private GradeServiceImpl gradeService;
@@ -92,12 +115,13 @@ class GradeServiceImplTest {
     void shouldScopeGetAllToOwnGradesForStudent() {
         Grade grade = buildGrade(85);
 
-        Page<Grade> page = new PageImpl<>(List.of(grade), PageRequest.of(0, 10), 1);
+        Page<Grade> page = new PageImpl<>(List.of(grade), PageRequest.of(0, 10, Sort.by("id")), 1);
         when(currentUserProvider.isStudent()).thenReturn(true);
         when(currentUserProvider.getOwnStudentId()).thenReturn(1L);
-        when(gradeRepository.findByEnrollment_Student_Id(1L, PageRequest.of(0, 10))).thenReturn(page);
+        when(gradeRepository.findByEnrollment_Student_IdAndStatusIn(
+                1L, GradeStatus.VISIBLE, PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
-        PageResponse<GradeResponse> result = gradeService.getAll(1, 10);
+        PageResponse<GradeResponse> result = gradeService.getAll(null, 1, 10);
 
         assertThat(result.getData()).hasSize(1);
         verify(gradeRepository, never()).findAll(any(PageRequest.class));
@@ -192,6 +216,7 @@ class GradeServiceImplTest {
         when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(enrollment));
         when(currentUserProvider.isTeacher()).thenReturn(true);
         when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(currentUserProvider.teacherAssignedTo(10L, null)).thenReturn(true);
         when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         GradeResponse result = gradeService.create(request);
@@ -341,10 +366,11 @@ class GradeServiceImplTest {
     void shouldReturnPagedGrades() {
         Grade grade = buildGrade(85);
 
-        Page<Grade> page = new PageImpl<>(List.of(grade), PageRequest.of(0, 10), 1);
-        when(gradeRepository.findAll(PageRequest.of(0, 10))).thenReturn(page);
+        Page<Grade> page = new PageImpl<>(List.of(grade), PageRequest.of(0, 10, Sort.by("id")), 1);
+        when(gradeRepository.findByStatusIn(
+                EnumSet.allOf(GradeStatus.class), PageRequest.of(0, 10, Sort.by("id")))).thenReturn(page);
 
-        PageResponse<GradeResponse> result = gradeService.getAll(1, 10);
+        PageResponse<GradeResponse> result = gradeService.getAll(null, 1, 10);
 
         assertThat(result.getData()).hasSize(1);
         assertThat(result.getMetadata().getTotalElements()).isEqualTo(1);
@@ -360,8 +386,9 @@ class GradeServiceImplTest {
         request.setExamType(grade.getExamType());
         request.setScore(55);
         request.setExamDate(grade.getExamDate());
+        request.setReason("Marking error");
 
-        when(gradeRepository.findById(1L)).thenReturn(Optional.of(grade));
+        when(gradeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(grade));
         when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(grade.getEnrollment()));
         when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -406,5 +433,115 @@ class GradeServiceImplTest {
         grade.setScore(score);
         grade.setExamDate(LocalDate.of(2026, 10, 1));
         return grade;
+    }
+
+    @Test
+    void shouldRequireAReasonToCorrectAPublishedGrade() {
+        Grade grade = buildGrade(85);
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(5L);
+        request.setExamType(grade.getExamType());
+        request.setScore(55);
+        request.setExamDate(grade.getExamDate());
+        when(gradeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(grade));
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(grade.getEnrollment()));
+
+        assertThatThrownBy(() -> gradeService.update(1L, request)).hasMessageContaining("reason is required");
+
+        assertThat(grade.getScore()).isEqualTo(85);
+    }
+
+    @Test
+    void shouldNotDeleteAPublishedGrade() {
+        when(gradeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(buildGrade(85)));
+
+        assertThatThrownBy(() -> gradeService.delete(1L)).hasMessageContaining("cannot be deleted");
+
+        verify(gradeRepository, never()).deleteById(1L);
+    }
+
+    // ---- Audit C1: the stored grade decides who may edit it ----
+
+    @Test
+    void shouldNotLetATeacherOverwriteAnotherTeachersGradeByNamingTheirOwnEnrollment() {
+        Grade someoneElses = buildGrade(85);
+
+        Subject ownSubject = new Subject();
+        ownSubject.setId(11L);
+        Enrollment ownEnrollment = buildEnrollment();
+        ownEnrollment.setId(77L);
+        ownEnrollment.setSubject(ownSubject);
+
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(77L);
+        request.setExamType(ExamType.MIDTERM);
+        request.setScore(1);
+        request.setExamDate(someoneElses.getExamDate());
+
+        when(gradeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(someoneElses));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(false);
+        org.mockito.Mockito.lenient().when(enrollmentRepository.findById(77L)).thenReturn(Optional.of(ownEnrollment));
+        org.mockito.Mockito.lenient().when(currentUserProvider.teacherTeachesSubject(11L)).thenReturn(true);
+
+        assertThatThrownBy(() -> gradeService.update(1L, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+        assertThat(someoneElses.getScore()).isEqualTo(85);
+        verify(gradeRepository, org.mockito.Mockito.never()).save(any(Grade.class));
+    }
+
+    @Test
+    void shouldNotMoveAGradeToAnotherEnrollment() {
+        Grade grade = buildGrade(85);
+        Enrollment other = buildEnrollment();
+        other.setId(6L);
+
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(6L);
+        request.setExamType(grade.getExamType());
+        request.setScore(90);
+        request.setExamDate(grade.getExamDate());
+
+        when(gradeRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(grade));
+        when(enrollmentRepository.findById(6L)).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> gradeService.update(1L, request))
+                .hasMessageContaining("cannot be moved");
+        verify(gradeRepository, org.mockito.Mockito.never()).save(any(Grade.class));
+    }
+
+    @Test
+    void shouldDenyTeacherGradingAStudentInAClassNotAssignedToThem() {
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(5L);
+        request.setExamType(ExamType.MIDTERM);
+        request.setScore(92);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(buildEnrollment()));
+        when(currentUserProvider.isTeacher()).thenReturn(true);
+        when(currentUserProvider.teacherTeachesSubject(10L)).thenReturn(true);
+        when(currentUserProvider.teacherAssignedTo(10L, null)).thenReturn(false);
+
+        assertThatThrownBy(() -> gradeService.create(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(gradeRepository, org.mockito.Mockito.never()).save(any(Grade.class));
+    }
+
+    @Test
+    void shouldRejectASecondGradeForTheSameExam() {
+        GradeRequest request = new GradeRequest();
+        request.setEnrollmentId(5L);
+        request.setExamType(ExamType.MIDTERM);
+        request.setScore(92);
+        request.setExamDate(LocalDate.of(2026, 10, 1));
+
+        when(enrollmentRepository.findById(5L)).thenReturn(Optional.of(buildEnrollment()));
+        when(gradeRepository.existsByEnrollment_IdAndExamTypeAndExamDateAndLegacyDuplicateFalse(
+                5L, ExamType.MIDTERM, LocalDate.of(2026, 10, 1))).thenReturn(true);
+
+        assertThatThrownBy(() -> gradeService.create(request)).hasMessageContaining("already exists");
+        verify(gradeRepository, org.mockito.Mockito.never()).save(any(Grade.class));
     }
 }

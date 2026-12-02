@@ -1,5 +1,6 @@
 package school_management_system.com.school_management_system.invoice;
 
+import school_management_system.com.school_management_system.scholarship.ScholarshipApplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -10,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +41,9 @@ class FeeInvoiceGenerationSchedulerTest {
 
     @Mock
     private InvoiceRepository invoiceRepository;
+
+    @Mock
+    private ScholarshipApplier scholarshipApplier;
 
     @InjectMocks
     private FeeInvoiceGenerationScheduler scheduler;
@@ -87,8 +92,7 @@ class FeeInvoiceGenerationSchedulerTest {
         when(feeStructureRepository.findByTerm_Id(5L)).thenReturn(List.of(feeStructure));
         when(studentRepository.findByClassRoom_GradeLevel(5))
                 .thenReturn(List.of(studentWithoutInvoice, studentWithInvoiceAlready));
-        when(invoiceRepository.existsByStudent_IdAndFeeStructure_Id(1L, 1L)).thenReturn(false);
-        when(invoiceRepository.existsByStudent_IdAndFeeStructure_Id(2L, 1L)).thenReturn(true);
+        when(invoiceRepository.findStudentIdsInvoicedFor(1L)).thenReturn(Set.of(2L));
 
         scheduler.generateInvoicesForCurrentTerm();
 
@@ -116,7 +120,7 @@ class FeeInvoiceGenerationSchedulerTest {
         when(termRepository.findByCurrentTrue()).thenReturn(Optional.of(term));
         when(feeStructureRepository.findByTerm_Id(5L)).thenReturn(List.of(feeStructure));
         when(studentRepository.findByClassRoom_GradeLevel(5)).thenReturn(List.of(student));
-        when(invoiceRepository.existsByStudent_IdAndFeeStructure_Id(1L, 1L)).thenReturn(true);
+        when(invoiceRepository.findStudentIdsInvoicedFor(1L)).thenReturn(Set.of(1L));
 
         scheduler.generateInvoicesForCurrentTerm();
 

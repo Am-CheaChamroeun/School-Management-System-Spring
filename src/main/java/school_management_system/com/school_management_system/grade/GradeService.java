@@ -16,11 +16,30 @@ public interface GradeService {
 
     GradeResponse getById(Long id);
 
-    PageResponse<GradeResponse> getAll(int page, int size);
+    /** Students and parents only ever receive published grades, whatever status is asked for. */
+    PageResponse<GradeResponse> getAll(GradeStatus status, int page, int size);
 
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     GradeResponse update(Long id, GradeRequest request);
 
     @PreAuthorize("hasRole('ADMIN')")
     void delete(Long id);
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    List<GradeResponse> submit(GradeIdsRequest request);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    List<GradeResponse> publish(GradeIdsRequest request);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    List<GradeResponse> returnForCorrection(GradeIdsRequest request);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    List<GradeResponse> lock(GradeIdsRequest request);
+
+    @PreAuthorize("hasRole('ADMIN')")
+    List<GradeResponse> unlock(GradeIdsRequest request);
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    List<GradeHistoryResponse> getHistory(Long id);
 }
