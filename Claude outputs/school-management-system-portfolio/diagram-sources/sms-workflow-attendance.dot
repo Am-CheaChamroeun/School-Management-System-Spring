@@ -1,0 +1,25 @@
+digraph w {
+graph [fontname="Inter", bgcolor="#ffffff", pad="0.6", nodesep=0.45, ranksep=0.7, labelloc=t, fontsize=26, fontcolor="#1d1d1f"];
+node [fontname="Inter", fontsize=13, fontcolor="#1d1d1f", color="#c7c7cc", style="rounded,filled", fillcolor="#f5f5f7", shape=box, margin="0.22,0.14", penwidth=1.2];
+edge [fontname="Inter", fontsize=11, fontcolor="#6e6e73", color="#6e6e73", arrowsize=0.7, penwidth=1.1];
+
+rankdir=TB; splines=true; label="Attendance and absence excuse"; ranksep=0.9; nodesep=0.5;
+node [fillcolor="white", margin="0.2,0.12"];
+a [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#34a853" POINT-SIZE="10"><B>TEACHER</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Take attendance</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">single or bulk</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">only for their own subjects, never future dates</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">PRESENT · ABSENT · LATE</FONT></TD></TR></TABLE>>, color="#34a853", penwidth=1.4];
+b [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="10"><B>SYSTEM</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Record kept</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">every change stored in attendance history</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">alert rules flag repeated absence</FONT></TD></TR></TABLE>>, color="#6e6e73", penwidth=1.4];
+c [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#7c3aed" POINT-SIZE="10"><B>PARENT</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Submit absence excuse</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">linked child only</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">PENDING</FONT></TD></TR></TABLE>>, color="#7c3aed", penwidth=1.4];
+d [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#34a853" POINT-SIZE="10"><B>TEACHER</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Homeroom teacher or admin decides</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">approve: ABSENT becomes EXCUSED</FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">reject: a note is required</FONT></TD></TR></TABLE>>, color="#34a853", penwidth=1.4];
+e [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#7c3aed" POINT-SIZE="10"><B>PARENT</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Notified of the decision</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">rejection reason included</FONT></TD></TR></TABLE>>, color="#7c3aed", penwidth=1.4];
+f [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#b45309" POINT-SIZE="10"><B>STUDENT</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Request a correction</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">student or parent, for a wrong mark</FONT></TD></TR></TABLE>>, color="#b45309", penwidth=1.4];
+g [label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD ALIGN="LEFT"><FONT COLOR="#34a853" POINT-SIZE="10"><B>TEACHER</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><B>Approve or reject correction</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">approved change written to history</FONT></TD></TR></TABLE>>, color="#34a853", penwidth=1.4];
+a -> b [label=""];
+b -> c [label="absent day" style=dashed];
+c -> d [label=""];
+d -> e [label=""];
+b -> f [label="wrong mark" style=dashed];
+f -> g [label=""];
+g -> b [label="updates" style=dashed];
+{rank=same; a; b; c; d; e}
+{rank=same; f; g}
+legend [shape=plain, style="", label=<<TABLE BORDER="0" CELLSPACING="4"><TR><TD BGCOLOR="#34a853" WIDTH="12" HEIGHT="12"></TD><TD ALIGN="LEFT"> Teacher</TD></TR><TR><TD BGCOLOR="#b45309" WIDTH="12" HEIGHT="12"></TD><TD ALIGN="LEFT"> Student</TD></TR><TR><TD BGCOLOR="#7c3aed" WIDTH="12" HEIGHT="12"></TD><TD ALIGN="LEFT"> Parent</TD></TR><TR><TD BGCOLOR="#6e6e73" WIDTH="12" HEIGHT="12"></TD><TD ALIGN="LEFT"> System</TD></TR></TABLE>>]; legend -> a [style=invis];
+}

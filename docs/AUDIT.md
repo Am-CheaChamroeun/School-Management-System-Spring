@@ -252,6 +252,8 @@ The earlier sections are unchanged records.
 
 **Phase 7 verification (schema V63, build environment):** 550 tests, 0 failures, 0 errors, 0 skipped, `ActuatorApiTest` (3 tests) not run there. Details and coverage are in [SUMMARY.md](../SUMMARY.md), section 20. Not yet repeated on the developer's machine.
 
+**Post-merge verification, 2 December 2026 (`main` at `5698e14`):** 550 tests and 92.9% line coverage re-measured; 85 live role and workflow checks passed on an isolated demo database. One defect found and fixed: a PDF receipt requested as JSON returned 500 and now returns 406 (test added). Not run: `./mvnw clean verify`, Docker, Actuator, CI, executable-jar check. Details are in [SUMMARY.md](../SUMMARY.md), section 20.
+
 Status words are those of section 7.
 
 | ID | Severity | Finding | Status | Change and evidence | Remaining limitation |

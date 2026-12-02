@@ -1,0 +1,67 @@
+digraph ov {
+graph [fontname="Inter", bgcolor="#ffffff", pad="0.6", nodesep=0.45, ranksep=0.7, labelloc=t, fontsize=26, fontcolor="#1d1d1f"];
+node [fontname="Inter", fontsize=13, fontcolor="#1d1d1f", color="#c7c7cc", style="rounded,filled", fillcolor="#f5f5f7", shape=box, margin="0.22,0.14", penwidth=1.2];
+edge [fontname="Inter", fontsize=11, fontcolor="#6e6e73", color="#6e6e73", arrowsize=0.7, penwidth=1.1];
+
+rankdir=LR; splines=spline; label="School Management System — database overview (core relationships)"; ranksep=1.2; nodesep=0.35;
+node [shape=box, style="rounded,filled", fillcolor="white", color="#c7c7cc", margin="0.18,0.1"]; edge [color="#a1a1a6", arrowsize=0.7];
+subgraph cluster_0 { label="People and accounts"; labeljust=l; fontsize=16; style="rounded,filled"; fillcolor="#f5f5f7"; color="#c7c7cc"; margin=16;
+  users [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>users</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">role · account status</FONT></TD></TR></TABLE>>];
+  students [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>students</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">student number</FONT></TD></TR></TABLE>>];
+  teachers [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>teachers</B></TD></TR></TABLE>>];
+  guardians [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>guardians</B></TD></TR></TABLE>>];
+  guardian_students [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>guardian_students</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">parent ↔ child link</FONT></TD></TR></TABLE>>];
+  admission_applications [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>admission_applications</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">SUBMITTED → … → ENROLLED</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_1 { label="Academic structure"; labeljust=l; fontsize=16; style="rounded,filled"; fillcolor="#f5f5f7"; color="#c7c7cc"; margin=16;
+  academic_years [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>academic_years</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">PLANNED → ACTIVE → CLOSED</FONT></TD></TR></TABLE>>];
+  terms [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>terms</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">registration window</FONT></TD></TR></TABLE>>];
+  class_rooms [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>class_rooms</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">grade level · capacity</FONT></TD></TR></TABLE>>];
+  subjects [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>subjects</B></TD></TR></TABLE>>];
+}
+subgraph cluster_2 { label="Teaching and assessment"; labeljust=l; fontsize=16; style="rounded,filled"; fillcolor="#f5f5f7"; color="#c7c7cc"; margin=16;
+  enrollments [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>enrollments</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">subject snapshot per term</FONT></TD></TR></TABLE>>];
+  timetables [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>timetables</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">valid_from · valid_to</FONT></TD></TR></TABLE>>];
+  attendances [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>attendances</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">PRESENT · ABSENT · LATE · EXCUSED</FONT></TD></TR></TABLE>>];
+  absence_excuses [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>absence_excuses</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">PENDING → APPROVED | REJECTED</FONT></TD></TR></TABLE>>];
+  grades [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>grades</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">DRAFT → SUBMITTED → PUBLISHED → LOCKED</FONT></TD></TR></TABLE>>];
+  grade_appeals [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>grade_appeals</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">one pending per grade</FONT></TD></TR></TABLE>>];
+  assignments [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>assignments</B></TD></TR></TABLE>>];
+  submissions [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>submissions</B></TD></TR></TABLE>>];
+}
+subgraph cluster_3 { label="Finance"; labeljust=l; fontsize=16; style="rounded,filled"; fillcolor="#f5f5f7"; color="#c7c7cc"; margin=16;
+  invoices [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>invoices</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">amount + adjustments − payments</FONT></TD></TR></TABLE>>];
+  payments [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>payments</B></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#6e6e73" POINT-SIZE="11">reversals instead of edits</FONT></TD></TR></TABLE>>];
+  installments [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD ALIGN="LEFT"><B>installments</B></TD></TR></TABLE>>];
+}
+teachers -> users;
+students -> class_rooms;
+students -> users;
+class_rooms -> teachers;
+enrollments -> students;
+enrollments -> subjects;
+enrollments -> terms;
+terms -> academic_years;
+attendances -> enrollments;
+attendances -> class_rooms;
+grades -> enrollments;
+grades -> class_rooms;
+timetables -> class_rooms;
+timetables -> subjects;
+timetables -> teachers;
+invoices -> students;
+payments -> invoices;
+assignments -> subjects;
+assignments -> teachers;
+submissions -> assignments;
+submissions -> students;
+guardians -> users;
+absence_excuses -> students;
+absence_excuses -> guardians;
+admission_applications -> academic_years;
+admission_applications -> students;
+installments -> invoices;
+grade_appeals -> students;
+guardian_students -> guardians;
+guardian_students -> students;
+}

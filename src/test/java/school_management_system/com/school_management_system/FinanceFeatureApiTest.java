@@ -101,6 +101,8 @@ class FinanceFeatureApiTest extends ApiTestBase {
         ApiClient.Response pdf = parent.api().get(receipt).expect(200);
         assertThat(pdf.header("Content-Type")).startsWith("application/pdf");
         assertThat(pdf.text()).startsWith("%PDF");
+        // Asking for JSON from a PDF endpoint is the caller's mistake: 406, never a 500.
+        parent.api().get(receipt, Map.of("Accept", "application/json")).expect(406);
         other.api().get(receipt).expect(403);
         teacher.api().get(receipt).expect(403);
         admin.get("/api/invoices/" + cancelled + "/payments/" + payment + "/receipt").expect(404);

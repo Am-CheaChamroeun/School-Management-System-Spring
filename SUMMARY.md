@@ -1,7 +1,7 @@
 # School Management System — Project Summary
 
 > Central source of truth for the backend's current state.
-> Updated **1 December 2026** on branch `development`. Phases 1–6 are committed (`0a9c23b`); the Phase 7 role and workflow refinement described here sits on top of it and is **not committed**.
+> Updated **2 December 2026**. The Phase 7 role and workflow refinement is committed (`94bb954`) and merged into `main` (merge commit `5698e14`); `development` is one merge commit behind `main`.
 > **283 API operations · 59 controllers · 59 application tables · 63 Flyway migrations.**
 > Phase 6 code (schema V60) was verified by the developer: **536 tests passed**. Phase 7 code (schema V63): **550 tests passed** in the build environment, with the 3 Actuator tests not run there. The developer's `./mvnw clean verify` for Phase 7, the GitHub Actions run and a signed-in walkthrough of every role are **still pending**. See sections 20, 23 and 24 and the [audit report](docs/AUDIT.md), section 8.
 
@@ -1536,6 +1536,16 @@ Reported by the developer; the test and coverage figures were also read from the
 | Postman | 308 requests; every one of the 283 operations has a matching request (compared with the controllers). The new requests were **not run** in Newman or Postman |
 | `./mvnw clean verify`, Docker, CI, upgrade of the existing database to V63 | **Not run** for Phase 7 |
 
+### Post-merge verification, 2 December 2026 (`main` at `5698e14`, build environment)
+
+| Item | Result |
+| --- | --- |
+| Tests (reduced offline build, `ActuatorApiTest` excluded) | **550 tests, 0 failures, 0 errors, 0 skipped** (re-run on the merged code) |
+| Coverage (JaCoCo) | instructions 91.8%, branches 77.2%, lines 92.9% (7860/8464), methods 88.4% |
+| Live workflow and role checks on an isolated demo database | **85 of 85** behaved as designed: admissions, excuses and corrections, assignment to gradebook, grade lifecycle, appeals, finance with reversal and idempotent payment, password reset and session revocation, messaging, role boundaries |
+| Defect fixed | A PDF receipt requested with `Accept: application/json` returned 500; it now returns 406 (`GlobalExceptionHandler`, assertion added to `FinanceFeatureApiTest`) |
+| Still not run | `./mvnw clean verify`, Docker, Actuator, CI, `scripts/check-jar.sh` on the executable jar, dependency scan |
+
 ### Earlier phases
 
 | Item | Result on 30 November 2026 |
@@ -1592,7 +1602,7 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 | 30 Nov 2026 | Audit only. Added `docs/AUDIT.md`, rebuilt this summary, ignored `.m2-local/`. No source, test, migration or API change. No breaking changes. |
 | Earlier | Previous summary reviewed `main` at `26a647b` (same source as current `development`; only the summary differed). |
 
-**Files changed in Phase 7** (`git diff 0a9c23b` is the full record)
+**Files changed in Phase 7** (`git diff 0a9c23b 94bb954` is the full record)
 
 - New: package `gradeappeal`; `assignment/{AssignmentGrade,AssignmentProgress*,Gradebook*}` with their records; `auth/{PasswordResetMailer,PasswordResetRequestedEvent,PasswordResetSender}`; `dashboard/{StudentOverview,StudentOverviews}`; `notification/NotificationText`; `rollover/RolloverCycles`; `schedule/SlotRoster*`; `timetable/EndTimetableRequest`; migrations V61–V63.
 - Changed: `absence, assignment, attendance, attendancecorrection, auth, common/security, dashboard, enrollment, examsession, grade, leave, messaging, notification, report, rollover, schedule, student, teacher, timetable`; `api-permissions.properties`.
@@ -1645,7 +1655,7 @@ Indexes on foreign keys and common filters (V48, V50); grouped queries replace p
 7. With Docker running: `./mvnw clean verify`, then `bash scripts/check-jar.sh`, then `docker compose --profile app up --build` and open `http://localhost:8080/actuator/health/readiness`.
 8. Walk through the signed-in workflows for each role (section 27).
 9. Take the screenshots in [docs/SWAGGER_SCREENSHOTS.md](docs/SWAGGER_SCREENSHOTS.md) and paste `schema.dbml` into a DBML viewer to confirm it opens.
-10. Commit and push when satisfied, then confirm the CI run succeeds. On GitHub, enable the dependency graph for the dependency-review job.
+10. Confirm the CI run on `main` succeeds. On GitHub, enable the dependency graph for the dependency-review job.
 
 ## 25. Remaining improvements
 

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1590" height="1450" viewBox="0 0 1590 1450" font-family="Inter">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="795.0" y="64" text-anchor="middle" font-size="30" fill="#1d1d1f">Authentication and authorization</text>
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#6e6e73"/></marker><marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0071e3"/></marker></defs>
+<rect x="90" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="170" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">Client</text>
+<line x1="170" y1="142" x2="170" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="340" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="420" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">Security filters</text>
+<line x1="420" y1="142" x2="420" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="590" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="670" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">Auth service</text>
+<line x1="670" y1="142" x2="670" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="840" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="920" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">Redis</text>
+<line x1="920" y1="142" x2="920" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="1090" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="1170" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">PostgreSQL</text>
+<line x1="1170" y1="142" x2="1170" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="1340" y="100" width="160" height="42" rx="12" fill="#f5f5f7" stroke="#c7c7cc"/><text x="1420" y="127" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1d1f">Business service</text>
+<line x1="1420" y1="142" x2="1420" y2="1420" stroke="#c7c7cc" stroke-dasharray="4 5"/>
+<rect x="40" y="148" width="1510" height="34" rx="8" fill="#f5f5f7"/><text x="58" y="170" font-size="15" font-weight="600" fill="#0071e3">1 · Sign in</text>
+<line x1="170" y1="224" x2="412" y2="224" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="295.0" y="215" text-anchor="middle" font-size="13" fill="#1d1d1f">POST /api/auth/login  {email, password}</text>
+<line x1="420" y1="286" x2="662" y2="286" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="545.0" y="277" text-anchor="middle" font-size="13" fill="#1d1d1f">public route: no token needed</text>
+<line x1="670" y1="348" x2="912" y2="348" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="795.0" y="339" text-anchor="middle" font-size="13" fill="#1d1d1f">sign-in throttle check (429 after repeated failures)</text>
+<line x1="670" y1="410" x2="1162" y2="410" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="920.0" y="401" text-anchor="middle" font-size="13" fill="#1d1d1f">load account, check hashed password, enabled and not suspended</text>
+<line x1="670" y1="472" x2="912" y2="472" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="795.0" y="463" text-anchor="middle" font-size="13" fill="#1d1d1f">store refresh token as a hash (works once, 7 days)</text>
+<line x1="670" y1="534" x2="178" y2="534" stroke="#0071e3" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="420.0" y="525" text-anchor="middle" font-size="13" fill="#1d1d1f">access token (15 min) + refresh token</text>
+<rect x="40" y="574" width="1510" height="34" rx="8" fill="#f5f5f7"/><text x="58" y="596" font-size="15" font-weight="600" fill="#0071e3">2 · Call a protected endpoint</text>
+<line x1="170" y1="650" x2="412" y2="650" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="295.0" y="641" text-anchor="middle" font-size="13" fill="#1d1d1f">request with  Authorization: Bearer &lt;access token&gt;</text>
+<line x1="420" y1="712" x2="912" y2="712" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="670.0" y="703" text-anchor="middle" font-size="13" fill="#1d1d1f">is this session revoked?</text>
+<line x1="420" y1="774" x2="1162" y2="774" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="795.0" y="765" text-anchor="middle" font-size="13" fill="#1d1d1f">token version still matches the account?</text>
+<line x1="420" y1="836" x2="1412" y2="836" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="920.0" y="827" text-anchor="middle" font-size="13" fill="#1d1d1f">signed-in user and role</text>
+<path d="M1420,898 h46 v26 h-46" fill="none" stroke="#6e6e73" stroke-width="1.4" marker-end="url(#a)"/><text x="1408" y="906" text-anchor="end" font-size="13" fill="#1d1d1f">@PreAuthorize role check, then record-level ownership check</text>
+<line x1="1420" y1="960" x2="1178" y2="960" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1295.0" y="951" text-anchor="middle" font-size="13" fill="#1d1d1f">read or write in one transaction</text>
+<line x1="1420" y1="1022" x2="178" y2="1022" stroke="#0071e3" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="795.0" y="1013" text-anchor="middle" font-size="13" fill="#1d1d1f">JSON response, or 401 / 403 / 404 / 409 via one handler</text>
+<rect x="40" y="1062" width="1510" height="34" rx="8" fill="#f5f5f7"/><text x="58" y="1084" font-size="15" font-weight="600" fill="#0071e3">3 · Refresh, sign out and administrator reset</text>
+<line x1="170" y1="1138" x2="662" y2="1138" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="420.0" y="1129" text-anchor="middle" font-size="13" fill="#1d1d1f">POST /api/auth/refresh: old refresh token is used up, a new pair is issued</text>
+<line x1="170" y1="1200" x2="662" y2="1200" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="420.0" y="1191" text-anchor="middle" font-size="13" fill="#1d1d1f">POST /api/auth/logout: the session is ended</text>
+<line x1="670" y1="1262" x2="912" y2="1262" stroke="#6e6e73" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="795.0" y="1253" text-anchor="middle" font-size="13" fill="#1d1d1f">Admin reset: void password, raise token version, revoke refresh tokens</text>
+<line x1="670" y1="1324" x2="178" y2="1324" stroke="#0071e3" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="420.0" y="1315" text-anchor="middle" font-size="13" fill="#1d1d1f">reset link by email (15 min); old tokens stop working at once</text>
+</svg>

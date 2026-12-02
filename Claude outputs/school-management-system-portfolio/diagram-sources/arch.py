@@ -1,0 +1,20 @@
+from common import *
+def lab(t,sub=None):
+    if not sub: return f'<<B>{t}</B>>'
+    return f'<<TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT"><B>{t}</B></TD></TR>'+''.join(f'<TR><TD ALIGN="LEFT"><FONT COLOR="{MUTE}" POINT-SIZE="11">{x}</FONT></TD></TR>' for x in sub)+'</TABLE>>'
+d=f'digraph arch {{\n{GRAPH}\nrankdir=LR; splines=true; label="School Management System — system architecture"; ranksep=0.9; nodesep=0.35;\n'
+d+=f'node [fillcolor="white"];\n'
+d+=f'subgraph cluster_c {{ label="Clients"; style="rounded,filled"; fillcolor="{PANEL}"; color="{LINE}"; fontsize=15; margin=16;\n swagger [label={lab("Swagger UI")}]; postman [label={lab("Postman collection")}]; http [label={lab("Any HTTP client")}]; }}\n'
+d+=f'subgraph cluster_a {{ label="Spring Boot 4 application · Java 17 · modular monolith, one package per feature"; style="rounded,filled"; fillcolor="{PANEL}"; color="{LINE}"; fontsize=15; margin=20;\n'
+d+=f' filters [label={lab("Request pipeline",["request ID","JWT filter: signature, expiry, session","sign-in rate limit"])}];\n'
+d+=f' ctrl [label={lab("Controllers",["59 controllers · 283 operations","validated request DTOs","one exception handler"])}];\n'
+d+=f' svc [label={lab("Services",["@PreAuthorize on interfaces","record-level ownership checks","business rules · @Transactional"])}, color="{BLUE}", penwidth=1.8];\n'
+d+=f' repo [label={lab("Persistence",["Spring Data JPA","SQL for reports and locks","Flyway migrations V1–V63"])}];\n'
+d+=f' evt [label={lab("Events and jobs",["after-commit async listeners","nightly invoice, overdue, reminder jobs","PDF receipts and report cards"])}];\n'
+d+=f' filters -> ctrl -> svc -> repo; svc -> evt [style=dashed];\n}}\n'
+d+=f'subgraph cluster_d {{ label="Infrastructure"; style="rounded,filled"; fillcolor="{PANEL}"; color="{LINE}"; fontsize=15; margin=16;\n'
+d+=f' pg [label={lab("PostgreSQL",["59 tables","exclusion constraints","partial unique indexes"])}, shape=box]; redis [label={lab("Redis",["refresh and reset tokens (hashed)","sign-in throttling"])}]; smtp [label={lab("SMTP / Mailpit",["queued in email_outbox"])}]; files [label={lab("Upload directory",["assignment files"])}]; }}\n'
+d+='swagger -> filters [label="HTTPS + JWT"]; postman -> filters; http -> filters;\n'
+d+='repo -> pg; filters -> redis [style=dashed]; svc -> redis [style=dashed]; evt -> smtp [style=dashed]; svc -> files [style=dashed];\n'
+d+=f'probe [label={lab("Docker / CI",["Actuator health, readiness, liveness"])}, style="rounded,dashed"]; probe -> filters [style=dotted];\n}}\n'
+svg=render('sms-architecture',d); print(to_webp(svg,'sms-architecture',min_w=3600))
